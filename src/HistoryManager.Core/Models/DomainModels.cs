@@ -62,8 +62,17 @@ public sealed record BrowserProfileInfo(
 
 public sealed record HistoryCursor(long VisitedAtUtcUs, string Id);
 
+public enum SearchFieldKind
+{
+    All,
+    Title,
+    Url,
+    Domain
+}
+
 public sealed record HistoryQuery(
     string? SearchText = null,
+    SearchFieldKind SearchField = SearchFieldKind.All,
     string? DeviceId = null,
     string? Browser = null,
     string? ProfileId = null,

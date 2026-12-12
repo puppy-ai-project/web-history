@@ -16,7 +16,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HistoryManager.App.ViewModels;
 
-public sealed class VisitItemViewModel
+public partial class VisitItemViewModel : ObservableObject
 {
     public string Id { get; }
     public string Title { get; }
@@ -25,7 +25,13 @@ public sealed class VisitItemViewModel
     public string DomainInitial { get; }
     public string Browser { get; }
     public string ProfileId { get; }
-    public string LocalTimeLabel { get; }
+    public string TimeOnlyLabel { get; }
+    public string DateGroupKey { get; }
+    public string SubtitleLabel { get; }
+    public Avalonia.Thickness RowBorderThickness { get; set; } = new(0, 0, 0, 1);
+
+    [ObservableProperty]
+    private bool _isSelected;
 
     public VisitItemViewModel(Visit visit)
     {
@@ -36,7 +42,49 @@ public sealed class VisitItemViewModel
         DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = visit.Browser;
         ProfileId = visit.ProfileId;
-        LocalTimeLabel = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs).ToString("MM-dd HH:mm");
+
+        var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
+        TimeOnlyLabel = local.ToString("HH:mm");
+        DateGroupKey = FormatDateHeader(local.Date);
+        SubtitleLabel = $"{Domain} · {Browser} / {ProfileId}";
+    }
+
+    private static string FormatDateHeader(DateTime date)
+    {
+        var today = DateTime.Now.Date;
+        var dow = date.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "周一",
+            DayOfWeek.Tuesday => "周二",
+            DayOfWeek.Wednesday => "周三",
+            DayOfWeek.Thursday => "周四",
+            DayOfWeek.Friday => "周五",
+            DayOfWeek.Saturday => "周六",
+            _ => "周日"
+        };
+        if (date == today) return $"今天 — {date:yyyy年MM月dd日} {dow}";
+        if (date == today.AddDays(-1)) return $"昨天 — {date:yyyy年MM月dd日} {dow}";
+        return $"{date:yyyy年MM月dd日} {dow}";
+    }
+}
+
+public sealed class HistoryDayGroupViewModel
+{
+    public string DateHeader { get; }
+    public string CountLabel => $"{Items.Count} 条记录";
+    public ObservableCollection<VisitItemViewModel> Items { get; }
+
+    public HistoryDayGroupViewModel(string dateHeader, IEnumerable<VisitItemViewModel> items)
+    {
+        DateHeader = dateHeader;
+        var list = items.ToList();
+        for (var i = 0; i < list.Count; i++)
+        {
+            list[i].RowBorderThickness = i == list.Count - 1
+                ? new Avalonia.Thickness(0)
+                : new Avalonia.Thickness(0, 0, 0, 1);
+        }
+        Items = new ObservableCollection<VisitItemViewModel>(list);
     }
 }
 
@@ -79,7 +127,7 @@ public partial class DeviceItemViewModel : ObservableObject
 public partial class MainWindowViewModel : ObservableObject
 {
     private readonly IWindowPlatform _windowPlatform;
-    private readonly ITursoPipelineClient _tursoClient;
+    private readonly ICloudProviderRegistry _cloudProviders;
     private readonly IConnectionSettingsStore _settingsStore;
     private readonly ICredentialStore _credentialStore;
     private readonly IDeviceRepository _deviceRepository;
@@ -111,6 +159,20 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isConnected;
 
     [ObservableProperty]
+    private bool _isSearching;
+
+    public bool CanFilterHistory => IsConnected && !IsSearching;
+
+    [ObservableProperty]
+    private bool _isSearchPanelExpanded = true;
+
+    [ObservableProperty]
+    private string _selectedSearchField = "全部";
+
+    public string SearchPanelToggleLabel => IsSearchPanelExpanded ? "收起筛选" : "展开筛选";
+    public IReadOnlyList<string> SearchFieldOptions { get; } = ["全部", "标题", "网址", "域名"];
+
+    [ObservableProperty]
     private string _searchQuery = string.Empty;
 
     [ObservableProperty]
@@ -129,6 +191,66 @@ public partial class MainWindowViewModel : ObservableObject
     private string _backgroundStatus = "后台采集待机";
 
     public string BackgroundToggleLabel => IsBackgroundPaused ? "恢复后台采集" : "暂停后台采集";
+    [ObservableProperty]
+    private string _selectedDateRange = "all";
+
+    public IReadOnlyList<string> HourOptions { get; } = Enumerable.Range(0, 24).Select(i => i.ToString("00")).ToList();
+    public IReadOnlyList<string> MinuteOptions { get; } = Enumerable.Range(0, 60).Select(i => i.ToString("00")).ToList();
+
+    [ObservableProperty]
+    private DateTime? _filterStartDate;
+
+    [ObservableProperty]
+    private string _filterStartHour = "00";
+
+    [ObservableProperty]
+    private string _filterStartMinute = "00";
+
+    [ObservableProperty]
+    private DateTime? _filterEndDate;
+
+    [ObservableProperty]
+    private string _filterEndHour = "23";
+
+    [ObservableProperty]
+    private string _filterEndMinute = "59";
+
+    private bool _suppressDateSync;
+
+    public bool HasStartDate => FilterStartDate.HasValue;
+    public bool HasEndDate => FilterEndDate.HasValue;
+    public bool HasDateRangeFilter => FilterStartDate.HasValue || FilterEndDate.HasValue;
+
+    [ObservableProperty]
+    private string _selectedDeviceFilterId = "all";
+
+    [ObservableProperty]
+    private int _selectedVisitCount;
+
+    [ObservableProperty]
+    private bool _isBatchMode;
+
+    [ObservableProperty]
+    private bool _isStickyHeaderVisible;
+
+    [ObservableProperty]
+    private string _stickyDateHeaderTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _stickyDateHeaderCount = string.Empty;
+
+    public string BatchModeLabel => IsBatchMode ? "退出批量" : "批量操作";
+
+    public bool IsDateAll => SelectedDateRange == "all";
+    public bool IsDateToday => SelectedDateRange == "today";
+    public bool IsDateYesterday => SelectedDateRange == "yesterday";
+    public bool IsDateWeek => SelectedDateRange == "week";
+    public bool IsDeviceAll => SelectedDeviceFilterId == "all";
+    public bool HasSelectedVisits => SelectedVisitCount > 0;
+    public string SelectedVisitsLabel => $"已选择 {SelectedVisitCount} 项";
+    public string VisibleHistoryCountLabel => $"共 {HistoryItems.Count} 条记录";
+
+    public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups { get; } = [];
     public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
     public ObservableCollection<VisitItemViewModel> HistoryItems { get; } = [];
 
@@ -177,7 +299,14 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsCollectionTabVisible => SelectedNavIndex == 2;
     public bool IsHistoryTabVisible => SelectedNavIndex == 3;
 
-    public string ConnectionBadgeLabel => IsConnected ? "已连接 Turso" : "未连接";
+    [ObservableProperty]
+    private ICloudStorageProvider? _selectedCloudProvider;
+
+    public IReadOnlyList<ICloudStorageProvider> AvailableCloudProviders => _cloudProviders.Providers;
+
+    public string ConnectionBadgeLabel => IsConnected
+        ? $"已连接 · {SelectedCloudProvider?.DisplayName ?? "云端"}"
+        : "未连接";
     public bool IsHistoryEmpty => HistoryItems.Count == 0;
 
     public event Action? MinimizeRequested;
@@ -188,7 +317,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public MainWindowViewModel(
         IWindowPlatform windowPlatform,
-        ITursoPipelineClient tursoClient,
+        ICloudProviderRegistry cloudProviders,
         IConnectionSettingsStore settingsStore,
         ICredentialStore credentialStore,
         IDeviceRepository deviceRepository,
@@ -202,7 +331,7 @@ public partial class MainWindowViewModel : ObservableObject
         IBackgroundCollectionService backgroundCollector)
     {
         _windowPlatform = windowPlatform;
-        _tursoClient = tursoClient;
+        _cloudProviders = cloudProviders;
         _settingsStore = settingsStore;
         _credentialStore = credentialStore;
         _deviceRepository = deviceRepository;
@@ -219,7 +348,12 @@ public partial class MainWindowViewModel : ObservableObject
             Dispatcher.UIThread.Post(() => BackgroundStatus = msg);
         _backgroundCollector.VisitsUploaded += count =>
             Dispatcher.UIThread.Post(() => _ = LoadHistoryAsync(reset: true, CancellationToken.None));
+
+        _selectedCloudProvider = _cloudProviders.GetProvider(null);
     }
+
+    partial void OnSelectedCloudProviderChanged(ICloudStorageProvider? value)
+        => OnPropertyChanged(nameof(ConnectionBadgeLabel));
 
     partial void OnIsBackgroundPausedChanged(bool value)
     {
@@ -228,9 +362,236 @@ public partial class MainWindowViewModel : ObservableObject
         BackgroundStatus = value ? "后台采集已暂停" : "后台采集运行中";
     }
 
-    partial void OnSearchQueryChanged(string value) => TriggerDebouncedHistorySearch();
-    partial void OnSelectedBrowserFilterChanged(string value) => TriggerDebouncedHistorySearch();
-    partial void OnDomainFilterChanged(string value) => TriggerDebouncedHistorySearch();
+    partial void OnSelectedDateRangeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDateAll));
+        OnPropertyChanged(nameof(IsDateToday));
+        OnPropertyChanged(nameof(IsDateYesterday));
+        OnPropertyChanged(nameof(IsDateWeek));
+
+        if (_suppressDateSync) return;
+
+        _suppressDateSync = true;
+        try
+        {
+            var today = DateTime.Now.Date;
+            switch (value)
+            {
+                case "today":
+                    FilterStartDate = today;
+                    FilterStartHour = "00";
+                    FilterStartMinute = "00";
+                    FilterEndDate = today;
+                    FilterEndHour = "23";
+                    FilterEndMinute = "59";
+                    break;
+                case "yesterday":
+                    FilterStartDate = today.AddDays(-1);
+                    FilterStartHour = "00";
+                    FilterStartMinute = "00";
+                    FilterEndDate = today.AddDays(-1);
+                    FilterEndHour = "23";
+                    FilterEndMinute = "59";
+                    break;
+                case "week":
+                    FilterStartDate = today.AddDays(-7);
+                    FilterStartHour = "00";
+                    FilterStartMinute = "00";
+                    FilterEndDate = today;
+                    FilterEndHour = "23";
+                    FilterEndMinute = "59";
+                    break;
+                case "all":
+                    FilterStartDate = null;
+                    FilterStartHour = "00";
+                    FilterStartMinute = "00";
+                    FilterEndDate = null;
+                    FilterEndHour = "23";
+                    FilterEndMinute = "59";
+                    break;
+            }
+        }
+        finally
+        {
+            _suppressDateSync = false;
+        }
+
+        OnPropertyChanged(nameof(HasDateRangeFilter));
+        TriggerImmediateHistorySearch();
+    }
+
+    partial void OnFilterStartDateChanged(DateTime? value)
+    {
+        OnPropertyChanged(nameof(HasStartDate));
+        OnPropertyChanged(nameof(HasDateRangeFilter));
+        if (_suppressDateSync) return;
+        SyncManualDateToSidebar();
+    }
+
+    partial void OnFilterEndDateChanged(DateTime? value)
+    {
+        OnPropertyChanged(nameof(HasEndDate));
+        OnPropertyChanged(nameof(HasDateRangeFilter));
+        if (_suppressDateSync) return;
+        SyncManualDateToSidebar();
+    }
+
+    private void SyncManualDateToSidebar()
+    {
+        _suppressDateSync = true;
+        try
+        {
+            var today = DateTime.Now.Date;
+            if (!FilterStartDate.HasValue && !FilterEndDate.HasValue)
+                SelectedDateRange = "all";
+            else if (FilterStartDate?.Date == today && FilterEndDate?.Date == today)
+                SelectedDateRange = "today";
+            else if (FilterStartDate?.Date == today.AddDays(-1) && FilterEndDate?.Date == today.AddDays(-1))
+                SelectedDateRange = "yesterday";
+            else if (FilterStartDate?.Date == today.AddDays(-7) && FilterEndDate?.Date == today)
+                SelectedDateRange = "week";
+            else
+                SelectedDateRange = "custom";
+        }
+        finally
+        {
+            _suppressDateSync = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearStartDate()
+    {
+        FilterStartDate = null;
+        FilterStartHour = "00";
+        FilterStartMinute = "00";
+    }
+
+    [RelayCommand]
+    private void ClearEndDate()
+    {
+        FilterEndDate = null;
+        FilterEndHour = "23";
+        FilterEndMinute = "59";
+    }
+
+    [RelayCommand]
+    private void ClearDateRange()
+    {
+        SelectedDateRange = "all";
+    }
+
+    [RelayCommand]
+    private void ExecuteSearch()
+    {
+        TriggerImmediateHistorySearch();
+    }
+
+    partial void OnSelectedDeviceFilterIdChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDeviceAll));
+        TriggerImmediateHistorySearch();
+    }
+
+    partial void OnSelectedVisitCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasSelectedVisits));
+        OnPropertyChanged(nameof(SelectedVisitsLabel));
+    }
+
+    partial void OnIsBatchModeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(BatchModeLabel));
+        if (!value)
+        {
+            ClearVisitSelection();
+        }
+    }
+
+    partial void OnIsSearchPanelExpandedChanged(bool value)
+        => OnPropertyChanged(nameof(SearchPanelToggleLabel));
+
+    [RelayCommand]
+    private void ToggleSearchPanel() => IsSearchPanelExpanded = !IsSearchPanelExpanded;
+
+    [RelayCommand]
+    private void ToggleBatchMode() => IsBatchMode = !IsBatchMode;
+
+    [RelayCommand]
+    private void SelectDateRange(string range)
+    {
+        SelectedNavIndex = 3;
+        SelectedDateRange = range;
+    }
+
+    [RelayCommand]
+    private void SelectDeviceFilter(string deviceId)
+    {
+        SelectedNavIndex = 3;
+        SelectedDeviceFilterId = deviceId;
+    }
+
+    [RelayCommand]
+    private void SelectBrowserChip(string browser)
+    {
+        SelectedBrowserFilter = browser;
+    }
+
+    [RelayCommand]
+    private void ClearVisitSelection()
+    {
+        foreach (var item in HistoryItems) item.IsSelected = false;
+        SelectedVisitCount = 0;
+    }
+
+    [RelayCommand]
+    private async Task BatchDeleteSelectedAsync(CancellationToken ct)
+    {
+        var selected = HistoryItems.Where(x => x.IsSelected).ToList();
+        if (selected.Count == 0 || IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
+            await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs, ct);
+            foreach (var item in selected) HistoryItems.Remove(item);
+            RebuildHistoryGroups();
+            SelectedVisitCount = 0;
+            StatusMessage = $"已批量软删除 {selected.Count} 条记录。";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"批量删除失败：{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void RebuildHistoryGroups()
+    {
+        HistoryDayGroups.Clear();
+        foreach (var g in HistoryItems.GroupBy(x => x.DateGroupKey))
+        {
+            HistoryDayGroups.Add(new HistoryDayGroupViewModel(g.Key, g));
+        }
+        OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(VisibleHistoryCountLabel));
+    }
+
+    partial void OnSelectedBrowserFilterChanged(string value) => TriggerImmediateHistorySearch();
+
+    private void TriggerImmediateHistorySearch()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = new CancellationTokenSource();
+        var ct = _searchDebounceCts.Token;
+
+        IsSearching = true;
+        _ = LoadHistoryAsync(reset: true, ct);
+    }
 
     private void TriggerDebouncedHistorySearch()
     {
@@ -298,6 +659,8 @@ public partial class MainWindowViewModel : ObservableObject
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             await _historyRepository.SoftDeleteAsync([item.Id], nowUs, ct);
             HistoryItems.Remove(item);
+            RebuildHistoryGroups();
+            SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
             StatusMessage = "已软删除记录（内容已清空并保留防复活标记）。";
         }
         catch (Exception ex)
@@ -343,12 +706,55 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private static TimeSpan TryParseHourMinute(string? text, TimeSpan fallback)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return fallback;
+        var trimmed = text.Trim();
+        if (TimeSpan.TryParseExact(trimmed, @"hh\:mm", null, out var ts) ||
+            TimeSpan.TryParseExact(trimmed, @"h\:mm", null, out ts))
+        {
+            return ts;
+        }
+        return fallback;
+    }
+
     private HistoryQuery BuildCurrentHistoryQuery(HistoryCursor? cursor)
     {
+        long? fromUtcUs = null;
+        long? toUtcUs = null;
+        var offset = DateTimeOffset.Now.Offset;
+
+        if (FilterStartDate.HasValue)
+        {
+            var sh = int.TryParse(FilterStartHour, out var h) ? h : 0;
+            var sm = int.TryParse(FilterStartMinute, out var m) ? m : 0;
+            var startLocal = new DateTimeOffset(FilterStartDate.Value.Date.AddHours(sh).AddMinutes(sm), offset);
+            fromUtcUs = TimestampConverter.ToUnixUtcMicroseconds(startLocal);
+        }
+
+        if (FilterEndDate.HasValue)
+        {
+            var eh = int.TryParse(FilterEndHour, out var h) ? h : 23;
+            var em = int.TryParse(FilterEndMinute, out var m) ? m : 59;
+            var endExclusive = new DateTimeOffset(FilterEndDate.Value.Date.AddHours(eh).AddMinutes(em + 1), offset);
+            toUtcUs = TimestampConverter.ToUnixUtcMicroseconds(endExclusive) - 1;
+        }
+
+        var searchField = SelectedSearchField switch
+        {
+            "标题" => SearchFieldKind.Title,
+            "网址" => SearchFieldKind.Url,
+            "域名" => SearchFieldKind.Domain,
+            _ => SearchFieldKind.All
+        };
+
         return new HistoryQuery(
             SearchText: string.IsNullOrWhiteSpace(SearchQuery) ? null : SearchQuery.Trim(),
+            SearchField: searchField,
+            DeviceId: SelectedDeviceFilterId == "all" ? null : SelectedDeviceFilterId,
             Browser: SelectedBrowserFilter == "全部" ? null : SelectedBrowserFilter,
-            Domain: string.IsNullOrWhiteSpace(DomainFilter) ? null : DomainFilter.Trim(),
+            FromUtcUs: fromUtcUs,
+            ToUtcUs: toUtcUs,
             Cursor: cursor,
             Limit: 100);
     }
@@ -383,6 +789,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        IsSearching = true;
         try
         {
             if (reset)
@@ -396,16 +803,23 @@ public partial class MainWindowViewModel : ObservableObject
             if (reset)
             {
                 HistoryItems.Clear();
+                SelectedVisitCount = 0;
             }
 
             foreach (var v in page.Items)
             {
-                HistoryItems.Add(new VisitItemViewModel(v));
+                var vm = new VisitItemViewModel(v);
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(VisitItemViewModel.IsSelected))
+                        SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
+                };
+                HistoryItems.Add(vm);
             }
 
             _nextHistoryCursor = page.NextCursor;
             HasMoreHistory = page.HasMore;
-            OnPropertyChanged(nameof(IsHistoryEmpty));
+            RebuildHistoryGroups();
             StatusMessage = $"已加载 {HistoryItems.Count} 条历史记录" + (HasMoreHistory ? "（可加载更多）" : "（已全部加载）");
         }
         catch (OperationCanceledException)
@@ -416,11 +830,24 @@ public partial class MainWindowViewModel : ObservableObject
         {
             StatusMessage = $"查询历史失败：{ex.Message}";
         }
+        finally
+        {
+            IsSearching = false;
+        }
     }
 
     partial void OnIsMaximizedChanged(bool value) => OnPropertyChanged(nameof(MaximizeButtonLabel));
 
-    partial void OnIsConnectedChanged(bool value) => OnPropertyChanged(nameof(ConnectionBadgeLabel));
+    partial void OnIsConnectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ConnectionBadgeLabel));
+        OnPropertyChanged(nameof(CanFilterHistory));
+    }
+
+    partial void OnIsSearchingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanFilterHistory));
+    }
 
     partial void OnHasInaccessibleProfilesChanged(bool value) => OnPropertyChanged(nameof(ShowMacPermissionGuide));
 
@@ -576,6 +1003,7 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             var settings = await _settingsStore.LoadAsync(ct);
+            SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))
             {
                 TursoUrl = settings.TursoUrl;
@@ -603,8 +1031,9 @@ public partial class MainWindowViewModel : ObservableObject
 
                     IsConnected = true;
                     SelectedNavIndex = 3; // 全部历史
-                    StatusMessage = $"已自动连接到 Turso（{registered.Name}），正在加载历史并启动后台采集...";
+                    StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
                     _backgroundCollector.Start(TimeSpan.FromSeconds(15));
+                    await RefreshDevicesAsync(ct);
                     await LoadHistoryAsync(reset: true, ct);
                 }
                 catch (Exception connEx)
@@ -634,15 +1063,16 @@ public partial class MainWindowViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var normalized = TursoUriValidator.NormalizeToPipelineUri(TursoUrl);
+            var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
+            var normalizedEndpoint = provider.NormalizeEndpoint(TursoUrl);
             if (string.IsNullOrWhiteSpace(TursoToken))
                 throw new ArgumentException("Auth Token 不能为空。");
 
             var existing = await _settingsStore.LoadAsync(ct);
-            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim() }, ct);
+            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim(), CloudProviderId = provider.ProviderId }, ct);
             await _credentialStore.SaveSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, TursoToken.Trim(), ct);
 
-            StatusMessage = $"连接信息已保存（{normalized.Host}，Token 已存入系统安全存储）。";
+            StatusMessage = $"连接信息已保存（{provider.DisplayName}，Token 已存入系统安全存储）。";
         }
         catch (Exception ex)
         {
@@ -662,20 +1092,24 @@ public partial class MainWindowViewModel : ObservableObject
         var logs = new List<string>();
         try
         {
-            logs.Add("[1/3] 校验并保存连接信息...");
-            var pipelineUri = TursoUriValidator.NormalizeToPipelineUri(TursoUrl);
+            var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
+            logs.Add($"[1/3] 校验并保存 {provider.DisplayName} 连接信息...");
+            var normalizedEndpoint = provider.NormalizeEndpoint(TursoUrl);
             if (string.IsNullOrWhiteSpace(TursoToken))
                 throw new ArgumentException("Auth Token 不能为空。");
 
+            var profile = new CloudConnectionProfile(provider.ProviderId, TursoUrl.Trim(), TursoToken.Trim());
+            await provider.TestConnectionAsync(profile, ct);
+
             var existing = await _settingsStore.LoadAsync(ct);
-            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim() }, ct);
+            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim(), CloudProviderId = provider.ProviderId }, ct);
             await _credentialStore.SaveSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, TursoToken.Trim(), ct);
-            logs.Add($"      Endpoint: {pipelineUri.Host}/v2/pipeline");
+            logs.Add($"      Endpoint: {normalizedEndpoint}");
             VerificationLog = string.Join(Environment.NewLine, logs);
 
             logs.Add("[2/3] 幂等初始化核心表 (devices / visits)...");
             VerificationLog = string.Join(Environment.NewLine, logs);
-            await _historyRepository.InitializeSchemaAsync(ct);
+            await provider.InitializeSchemaAsync(profile, ct);
             logs.Add("      核心表与部分索引已就绪。");
             VerificationLog = string.Join(Environment.NewLine, logs);
 

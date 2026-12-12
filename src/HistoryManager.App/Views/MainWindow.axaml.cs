@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     {
         var platform = new Platform.DefaultWindowPlatform();
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
+        var registry = new Infrastructure.Turso.CloudProviderRegistry([new Infrastructure.Turso.TursoCloudStorageProvider(turso)]);
         var settings = new Infrastructure.Settings.JsonConnectionSettingsStore();
         var creds = new Platform.OsCredentialStore();
         var connProvider = new Infrastructure.Turso.SavedTursoConnectionProvider(settings, creds);
@@ -30,7 +31,7 @@ public partial class MainWindow : Window
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
         var bg = new Services.BackgroundCollectionService(discovery, identity, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<Services.BackgroundCollectionService>.Instance);
-        return new MainWindowViewModel(platform, turso, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
+        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
     }
 
     public MainWindow(MainWindowViewModel viewModel)
@@ -98,6 +99,43 @@ public partial class MainWindow : Window
             Enum.TryParse<WindowEdge>(edgeName, out var edge))
         {
             BeginResizeDrag(edge, e);
+        }
+    }
+
+    private void OnHistoryScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        var scrollViewer = this.FindControl<ScrollViewer>("HistoryScrollViewer");
+        var dayGroupsControl = this.FindControl<ItemsControl>("DayGroupsControl");
+        if (scrollViewer is null || dayGroupsControl is null || _viewModel.HistoryDayGroups.Count == 0)
+        {
+            _viewModel.IsStickyHeaderVisible = false;
+            return;
+        }
+
+        if (scrollViewer.Offset.Y <= 12)
+        {
+            _viewModel.IsStickyHeaderVisible = false;
+            return;
+        }
+
+        HistoryDayGroupViewModel? activeGroup = _viewModel.HistoryDayGroups[0];
+        for (var i = 0; i < _viewModel.HistoryDayGroups.Count; i++)
+        {
+            if (dayGroupsControl.ContainerFromIndex(i) is Control container)
+            {
+                var pos = container.TranslatePoint(new Point(0, 0), scrollViewer);
+                if (pos.HasValue && pos.Value.Y <= 16)
+                {
+                    activeGroup = _viewModel.HistoryDayGroups[i];
+                }
+            }
+        }
+
+        if (activeGroup is not null)
+        {
+            _viewModel.StickyDateHeaderTitle = activeGroup.DateHeader;
+            _viewModel.StickyDateHeaderCount = activeGroup.CountLabel;
+            _viewModel.IsStickyHeaderVisible = true;
         }
     }
 }

@@ -68,6 +68,7 @@ public sealed class MainWindowHeadlessTests
     {
         var platform = new DefaultWindowPlatform(platformKind);
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
+        var registry = new Infrastructure.Turso.CloudProviderRegistry([new Infrastructure.Turso.TursoCloudStorageProvider(turso)]);
         var settings = new InMemorySettingsStore();
         var creds = new InMemoryCredentialStore();
         var connProvider = new Infrastructure.Turso.SavedTursoConnectionProvider(settings, creds);
@@ -80,7 +81,7 @@ public sealed class MainWindowHeadlessTests
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
         var bg = new App.Services.BackgroundCollectionService(discovery, identity, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<App.Services.BackgroundCollectionService>.Instance);
-        return new MainWindowViewModel(platform, turso, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
+        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
     }
 
     private sealed class InMemorySettingsStore : Core.Interfaces.IConnectionSettingsStore

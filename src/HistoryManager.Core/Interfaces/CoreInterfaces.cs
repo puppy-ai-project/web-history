@@ -51,7 +51,11 @@ public interface ICredentialStore
     Task DeleteSecretAsync(string key, CancellationToken ct = default);
 }
 
-public sealed record ConnectionSettings(string? TursoUrl, string? DeviceId = null, string? DeviceName = null);
+public sealed record ConnectionSettings(
+    string? TursoUrl,
+    string? DeviceId = null,
+    string? DeviceName = null,
+    string CloudProviderId = "turso");
 
 public interface IConnectionSettingsStore
 {

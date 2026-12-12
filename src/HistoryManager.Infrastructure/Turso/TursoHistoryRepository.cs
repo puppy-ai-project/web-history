@@ -83,9 +83,27 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         if (!string.IsNullOrWhiteSpace(query.SearchText))
         {
             var pattern = $"%{QuerySanitizer.EscapeLikePattern(query.SearchText.Trim())}%";
-            sql.Append(" AND (url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\')");
-            args.Add(TursoArg.Text(pattern));
-            args.Add(TursoArg.Text(pattern));
+            switch (query.SearchField)
+            {
+                case SearchFieldKind.Title:
+                    sql.Append(" AND title LIKE ? ESCAPE '\\'");
+                    args.Add(TursoArg.Text(pattern));
+                    break;
+                case SearchFieldKind.Url:
+                    sql.Append(" AND url LIKE ? ESCAPE '\\'");
+                    args.Add(TursoArg.Text(pattern));
+                    break;
+                case SearchFieldKind.Domain:
+                    sql.Append(" AND domain LIKE ? ESCAPE '\\'");
+                    args.Add(TursoArg.Text(pattern));
+                    break;
+                default:
+                    sql.Append(" AND (url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR domain LIKE ? ESCAPE '\\')");
+                    args.Add(TursoArg.Text(pattern));
+                    args.Add(TursoArg.Text(pattern));
+                    args.Add(TursoArg.Text(pattern));
+                    break;
+            }
         }
 
         if (query.Cursor is not null)

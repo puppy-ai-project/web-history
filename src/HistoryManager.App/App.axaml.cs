@@ -63,6 +63,8 @@ public partial class App : Application
         services.AddSingleton<IConnectionSettingsStore, JsonConnectionSettingsStore>();
         services.AddSingleton<ICredentialStore, OsCredentialStore>();
         services.AddSingleton<ITursoConnectionProvider, SavedTursoConnectionProvider>();
+        services.AddSingleton<ICloudStorageProvider, TursoCloudStorageProvider>();
+        services.AddSingleton<ICloudProviderRegistry, CloudProviderRegistry>();
         services.AddSingleton<IDeviceRepository, TursoDeviceRepository>();
         services.AddSingleton<IHistoryRepository, TursoHistoryRepository>();
         services.AddSingleton<IInstallationIdentityService, InstallationIdentityService>();
