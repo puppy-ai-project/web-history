@@ -116,6 +116,8 @@
       <Setter Property="CornerRadius" Value="999" />
       <Setter Property="Padding" Value="12,5" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
@@ -130,6 +132,8 @@
       <Setter Property="CornerRadius" Value="999" />
       <Setter Property="Padding" Value="9,5" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighBrush}" />
@@ -143,10 +147,89 @@
       <Setter Property="CornerRadius" Value="999" />
       <Setter Property="Padding" Value="9,5" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.ghost-danger:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource OnErrorContainerBrush}" />
+    </Style>
+
+    <!-- Colored Row Action Icon Buttons -->
+    <Style Selector="Button.row-icon">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.row-icon.fav.favorited:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WarningContainerBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.fav">
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.fav PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.fav.favorited">
+      <Setter Property="Background" Value="{DynamicResource WarningContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.fav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WarningContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.edit">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.edit PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.edit:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.copy">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.copy PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.copy:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.open">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.open PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.open:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.delete">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.delete PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Button.row-icon.delete:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
     </Style>
 
     <!-- Colored Row Action Pills -->
@@ -189,6 +272,69 @@
     </Style>
     <Style Selector="Button.row-delete:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.row-fav">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="10,4" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="Button.row-fav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.row-fav.favorited">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Capsule Segmented Tab Button -->
+    <Style Selector="Button.cap-tab">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cap-tab:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cap-tab.active">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.cap-tab.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+
+    <!-- Primary Danger Button (for Confirm Delete Modal) -->
+    <Style Selector="Button.danger-solid">
+      <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="16,7" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.danger-solid:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource OnErrorContainerBrush}" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
 
@@ -412,6 +558,11 @@
       <StreamGeometry x:Key="IconSettings">M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z</StreamGeometry>
       <StreamGeometry x:Key="IconCopy">M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z</StreamGeometry>
       <StreamGeometry x:Key="IconEdit">M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z</StreamGeometry>
+      <StreamGeometry x:Key="IconStar">M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z</StreamGeometry>
+      <StreamGeometry x:Key="IconStarOutline">M12,15.39L8.24,17.66L9.23,13.38L5.91,10.5L10.29,10.13L12,6.09L13.71,10.13L18.09,10.5L14.77,13.38L15.76,17.66M22,9.24L14.81,8.63L12,2L9.19,8.63L2,9.24L7.45,13.97L5.82,21L12,17.27L18.18,21L16.54,13.97L22,9.24Z</StreamGeometry>
+      <StreamGeometry x:Key="IconOpenExternal">M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z</StreamGeometry>
+      <StreamGeometry x:Key="IconDelete">M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z</StreamGeometry>
+      <StreamGeometry x:Key="IconFolder">M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z</StreamGeometry>
 
       <ResourceDictionary.ThemeDictionaries>
         <!-- Modern Blue Light Palette -->
@@ -426,6 +577,7 @@
           <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#991B1B" />
           <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
           <SolidColorBrush x:Key="WarningBrush" Color="#D97706" />
+          <SolidColorBrush x:Key="WarningContainerBrush" Color="#FEF3C7" />
 
           <SolidColorBrush x:Key="SurfaceBrush" Color="#F8FAFC" />
           <SolidColorBrush x:Key="SurfaceContainerLowestBrush" Color="#FFFFFF" />
@@ -461,6 +613,7 @@
           <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#FCA5A5" />
           <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
           <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+          <SolidColorBrush x:Key="WarningContainerBrush" Color="#3B280D" />
 
           <SolidColorBrush x:Key="SurfaceBrush" Color="#0B1120" />
           <SolidColorBrush x:Key="SurfaceContainerLowestBrush" Color="#111827" />

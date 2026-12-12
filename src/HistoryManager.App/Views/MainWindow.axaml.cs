@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         var connProvider = new Infrastructure.Turso.SavedTursoConnectionProvider(settings, creds);
         var deviceRepo = new Infrastructure.Turso.TursoDeviceRepository(turso, connProvider);
         var historyRepo = new Infrastructure.Turso.TursoHistoryRepository(turso, connProvider, deviceRepo);
+        var favoriteRepo = new Infrastructure.Turso.TursoFavoriteRepository(turso, connProvider);
         var identity = new Infrastructure.Settings.InstallationIdentityService(settings, deviceRepo, platform);
         var discovery = new Collectors.Chromium.ChromiumBrowserDiscovery();
         var queue = new Infrastructure.Queue.EncryptedSqlitePendingQueue(creds);
@@ -39,7 +40,7 @@ public partial class MainWindow : Window
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
         var bg = new Services.BackgroundCollectionService(discovery, identity, deviceRepo, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<Services.BackgroundCollectionService>.Instance);
-        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
+        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg, favoriteRepository: favoriteRepo);
     }
 
     public MainWindow(MainWindowViewModel viewModel)
@@ -247,6 +248,14 @@ public partial class MainWindow : Window
     private void OnTimelineRowDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (sender is Control { DataContext: VisitItemViewModel item })
+        {
+            item.IsExpanded = !item.IsExpanded;
+        }
+    }
+
+    private void OnFavoriteRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: FavoriteItemViewModel item })
         {
             item.IsExpanded = !item.IsExpanded;
         }

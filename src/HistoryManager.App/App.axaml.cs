@@ -98,6 +98,7 @@ public partial class App : Application
         services.AddSingleton<ICloudProviderRegistry, CloudProviderRegistry>();
         services.AddSingleton<IDeviceRepository, TursoDeviceRepository>();
         services.AddSingleton<IHistoryRepository, TursoHistoryRepository>();
+        services.AddSingleton<IFavoriteRepository, TursoFavoriteRepository>();
         services.AddSingleton<IInstallationIdentityService, InstallationIdentityService>();
         services.AddSingleton<IBrowserDiscovery, MultiBrowserDiscovery>();
         services.AddSingleton<IPendingQueue, EncryptedSqlitePendingQueue>();

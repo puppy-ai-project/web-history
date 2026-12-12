@@ -148,6 +148,39 @@ public static class TursoSchema
         """,
         "CREATE INDEX IF NOT EXISTS idx_visits_device_time ON visits(device_id,visited_at DESC,id DESC) WHERE deleted_at IS NULL",
         "CREATE INDEX IF NOT EXISTS idx_visits_time ON visits(visited_at DESC,id DESC) WHERE deleted_at IS NULL",
-        "CREATE INDEX IF NOT EXISTS idx_visits_domain ON visits(domain,visited_at DESC) WHERE deleted_at IS NULL"
+        "CREATE INDEX IF NOT EXISTS idx_visits_domain ON visits(domain,visited_at DESC) WHERE deleted_at IS NULL",
+        """
+        CREATE TABLE IF NOT EXISTS favorite_groups (
+         id TEXT PRIMARY KEY,
+         name TEXT NOT NULL,
+         is_default INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL
+        )
+        """,
+        """
+        INSERT OR IGNORE INTO favorite_groups (id, name, is_default, created_at, updated_at)
+        VALUES ('default', '默认分组', 1, 0, 0)
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS favorites (
+         id TEXT PRIMARY KEY,
+         visit_id TEXT,
+         group_id TEXT NOT NULL DEFAULT 'default',
+         custom_title TEXT NOT NULL,
+         original_title TEXT,
+         url TEXT NOT NULL,
+         domain TEXT,
+         browser TEXT NOT NULL,
+         profile_id TEXT NOT NULL,
+         device_id TEXT NOT NULL,
+         visited_at INTEGER NOT NULL,
+         favorited_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_favorites_favorited_at ON favorites(favorited_at DESC, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_favorites_group_time ON favorites(group_id, favorited_at DESC, id DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_favorites_visit_id ON favorites(visit_id)"
     ];
 }

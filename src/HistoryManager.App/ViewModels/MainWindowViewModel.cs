@@ -25,8 +25,10 @@ public partial class VisitItemViewModel : ObservableObject
     public string Domain { get; }
     public string DomainInitial { get; }
     public string Browser { get; }
+    public string DeviceId { get; }
     public string DeviceName { get; }
     public string ProfileId { get; }
+    public long VisitedAtUtcUs { get; }
     public string TimeOnlyLabel { get; }
     public string FullTimeLabel { get; }
     public DateOnly LocalDate { get; }
@@ -39,6 +41,16 @@ public partial class VisitItemViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isExpanded;
+
+    [ObservableProperty]
+    private bool _isFavorited;
+
+    [ObservableProperty]
+    private string? _favoriteId;
+
+    public string FavoriteActionLabel => IsFavorited ? "已收藏" : "收藏";
+
+    partial void OnIsFavoritedChanged(bool value) => OnPropertyChanged(nameof(FavoriteActionLabel));
 
     [ObservableProperty]
     private Bitmap? _favicon;
@@ -55,8 +67,10 @@ public partial class VisitItemViewModel : ObservableObject
         Domain = visit.Domain ?? string.Empty;
         DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = visit.Browser;
+        DeviceId = visit.DeviceId;
         DeviceName = string.IsNullOrWhiteSpace(deviceName) ? visit.DeviceId : deviceName;
         ProfileId = visit.ProfileId;
+        VisitedAtUtcUs = visit.VisitedAtUtcUs;
 
         var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
         TimeOnlyLabel = local.ToString("HH:mm");
@@ -187,6 +201,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IBackgroundCollectionService _backgroundCollector;
     private readonly IFaviconService? _faviconService;
     private readonly IAppUpdateService? _updateService;
+    private readonly IFavoriteRepository? _favoriteRepository;
 
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _toastCts;
@@ -445,6 +460,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsDevicesTabVisible => SelectedNavIndex == 1;
     public bool IsCollectionTabVisible => SelectedNavIndex == 2;
     public bool IsHistoryTabVisible => SelectedNavIndex == 3;
+    public bool IsManagementTabVisible => SelectedNavIndex is 0 or 1 or 2;
 
     [ObservableProperty]
     private ICloudStorageProvider? _selectedCloudProvider;
@@ -478,7 +494,8 @@ public partial class MainWindowViewModel : ObservableObject
         IExternalLauncher externalLauncher,
         IBackgroundCollectionService backgroundCollector,
         IFaviconService? faviconService = null,
-        IAppUpdateService? updateService = null)
+        IAppUpdateService? updateService = null,
+        IFavoriteRepository? favoriteRepository = null)
     {
         _windowPlatform = windowPlatform;
         _cloudProviders = cloudProviders;
@@ -495,6 +512,7 @@ public partial class MainWindowViewModel : ObservableObject
         _backgroundCollector = backgroundCollector;
         _faviconService = faviconService;
         _updateService = updateService;
+        _favoriteRepository = favoriteRepository;
 
         if (_updateService is not null)
         {
@@ -588,6 +606,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnFilterStartDateChanged(DateTime? value)
     {
+        if (!value.HasValue)
+        {
+            FilterStartHour = "00";
+            FilterStartMinute = "00";
+        }
         OnPropertyChanged(nameof(HasStartDate));
         OnPropertyChanged(nameof(HasDateRangeFilter));
         if (_suppressDateSync) return;
@@ -596,6 +619,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnFilterEndDateChanged(DateTime? value)
     {
+        if (!value.HasValue)
+        {
+            FilterEndHour = "23";
+            FilterEndMinute = "59";
+        }
         OnPropertyChanged(nameof(HasEndDate));
         OnPropertyChanged(nameof(HasDateRangeFilter));
         if (_suppressDateSync) return;
@@ -720,34 +748,43 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task BatchDeleteSelectedAsync(CancellationToken ct)
+    private void BatchDeleteSelected()
     {
         var selected = HistoryItems.Where(x => x.IsSelected).ToList();
         if (selected.Count == 0 || IsBusy) return;
-        IsBusy = true;
-        try
-        {
-            var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
-            await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs, ct);
-            foreach (var item in selected)
+
+        RequestConfirm(
+            title: "批量删除历史记录",
+            message: $"确定要删除选中的 {selected.Count} 条历史记录吗？此操作会清空记录内容并保留防复活标记。",
+            confirmLabel: "确认删除",
+            onConfirm: async _ =>
             {
-                HistoryItems.Remove(item);
-                if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
-                    _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
-            }
-            TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - selected.Count);
-            RebuildHistoryGroups();
-            SelectedVisitCount = 0;
-            StatusMessage = $"已批量软删除 {selected.Count} 条记录。";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"批量删除失败：{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+                if (IsBusy) return;
+                IsBusy = true;
+                try
+                {
+                    var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
+                    await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs);
+                    foreach (var item in selected)
+                    {
+                        HistoryItems.Remove(item);
+                        if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                            _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
+                    }
+                    TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - selected.Count);
+                    RebuildHistoryGroups();
+                    SelectedVisitCount = 0;
+                    StatusMessage = $"已批量软删除 {selected.Count} 条记录。";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"批量删除失败：{ex.Message}";
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+            });
     }
 
     private void RebuildHistoryGroups()
@@ -933,30 +970,39 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task DeleteVisitAsync(VisitItemViewModel? item, CancellationToken ct)
+    private void DeleteVisit(VisitItemViewModel? item)
     {
         if (item is null || IsBusy) return;
-        IsBusy = true;
-        try
-        {
-            var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
-            await _historyRepository.SoftDeleteAsync([item.Id], nowUs, ct);
-            HistoryItems.Remove(item);
-            if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
-                _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
-            TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - 1);
-            RebuildHistoryGroups();
-            SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
-            StatusMessage = "已软删除记录（内容已清空并保留防复活标记）。";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"删除失败：{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+
+        RequestConfirm(
+            title: "删除历史记录",
+            message: $"确定要删除「{item.Title}」吗？此操作会清空记录内容并保留防复活标记。",
+            confirmLabel: "确认删除",
+            onConfirm: async _ =>
+            {
+                if (IsBusy) return;
+                IsBusy = true;
+                try
+                {
+                    var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
+                    await _historyRepository.SoftDeleteAsync([item.Id], nowUs);
+                    HistoryItems.Remove(item);
+                    if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                        _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
+                    TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - 1);
+                    RebuildHistoryGroups();
+                    SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
+                    StatusMessage = "已软删除记录（内容已清空并保留防复活标记）。";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"删除失败：{ex.Message}";
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+            });
     }
 
     [RelayCommand]
@@ -1059,9 +1105,11 @@ public partial class MainWindowViewModel : ObservableObject
                 try
                 {
                     var current = SelectedBrowserFilter;
+                    var currentFav = FavSelectedBrowserFilter;
                     BrowserFilterOptions.Clear();
                     foreach (var b in desired) BrowserFilterOptions.Add(b);
                     SelectedBrowserFilter = desired.Contains(current) ? current : "全部";
+                    FavSelectedBrowserFilter = desired.Contains(currentFav) ? currentFav : "全部";
                 }
                 finally
                 {
@@ -1151,6 +1199,11 @@ public partial class MainWindowViewModel : ObservableObject
                 PopulateFaviconsAsync(addedItems);
             }
 
+            if (addedItems.Count > 0 && _favoriteRepository is not null)
+            {
+                _ = PopulateFavoritedStatesAsync(addedItems);
+            }
+
             if (page.DailyCounts is not null)
             {
                 _dailyTotalCounts = new Dictionary<DateOnly, long>(page.DailyCounts);
@@ -1220,6 +1273,32 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private async Task PopulateFavoritedStatesAsync(IReadOnlyList<VisitItemViewModel> items)
+    {
+        if (_favoriteRepository is null) return;
+        try
+        {
+            var map = await _favoriteRepository.GetByVisitIdsAsync(items.Select(x => x.Id).ToList());
+            if (map.Count == 0) return;
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                foreach (var item in items)
+                {
+                    if (map.TryGetValue(item.Id, out var fav))
+                    {
+                        item.IsFavorited = true;
+                        item.FavoriteId = fav.Id;
+                    }
+                }
+            });
+        }
+        catch
+        {
+            // Non-fatal: favorite indicator is best-effort
+        }
+    }
+
     partial void OnHasMoreHistoryChanged(bool value)
         => OnPropertyChanged(nameof(ShowEndOfHistory));
 
@@ -1250,6 +1329,8 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDevicesTabVisible));
         OnPropertyChanged(nameof(IsCollectionTabVisible));
         OnPropertyChanged(nameof(IsHistoryTabVisible));
+        OnPropertyChanged(nameof(IsFavoritesTabVisible));
+        OnPropertyChanged(nameof(IsManagementTabVisible));
     }
 
     [RelayCommand]
@@ -1809,7 +1890,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task DeleteDeviceAsync(DeviceItemViewModel? item, CancellationToken ct)
+    private void DeleteDevice(DeviceItemViewModel? item)
     {
         if (item is null || IsBusy) return;
 
@@ -1819,27 +1900,35 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        IsBusy = true;
-        try
-        {
-            var deleted = await _deviceRepository.DeleteDisabledEmptyDeviceAsync(item.Id, ct);
-            if (deleted)
+        RequestConfirm(
+            title: "删除设备",
+            message: $"确定要删除已停用的设备「{item.Name}」吗？（仅当该设备下无关联历史记录时才可删除）",
+            confirmLabel: "确认删除",
+            onConfirm: async _ =>
             {
-                Devices.Remove(item);
-                StatusMessage = $"已删除已停用的空设备：{item.Name}";
-            }
-            else
-            {
-                StatusMessage = $"无法删除「{item.Name}」：该设备仍有关联的历史记录（为保护数据未删除）。";
-            }
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"删除设备失败：{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+                if (IsBusy) return;
+                IsBusy = true;
+                try
+                {
+                    var deleted = await _deviceRepository.DeleteDisabledEmptyDeviceAsync(item.Id);
+                    if (deleted)
+                    {
+                        Devices.Remove(item);
+                        StatusMessage = $"已删除已停用的空设备：{item.Name}";
+                    }
+                    else
+                    {
+                        StatusMessage = $"无法删除「{item.Name}」：该设备仍有关联的历史记录（为保护数据未删除）。";
+                    }
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"删除设备失败：{ex.Message}";
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+            });
     }
 }

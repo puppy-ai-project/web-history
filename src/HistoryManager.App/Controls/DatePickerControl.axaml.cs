@@ -23,6 +23,11 @@ public partial class DatePickerControl : UserControl
             nameof(DisplayLabel),
             o => o.DisplayLabel);
 
+    public static readonly DirectProperty<DatePickerControl, bool> HasSelectedDateProperty =
+        AvaloniaProperty.RegisterDirect<DatePickerControl, bool>(
+            nameof(HasSelectedDate),
+            o => o.HasSelectedDate);
+
     private int _viewYear = DateTime.Now.Year;
     private int _viewMonth = DateTime.Now.Month;
     private DateTime? _pendingDate;
@@ -44,6 +49,8 @@ public partial class DatePickerControl : UserControl
         ? SelectedDate.Value.ToString("yyyy-MM-dd")
         : Watermark;
 
+    public bool HasSelectedDate => SelectedDate.HasValue;
+
     public DatePickerControl()
     {
         InitializeComponent();
@@ -52,6 +59,10 @@ public partial class DatePickerControl : UserControl
             if (args.Property == SelectedDateProperty || args.Property == WatermarkProperty)
             {
                 RaisePropertyChanged(DisplayLabelProperty, string.Empty, DisplayLabel);
+                if (args.Property == SelectedDateProperty)
+                {
+                    RaisePropertyChanged(HasSelectedDateProperty, !HasSelectedDate, HasSelectedDate);
+                }
                 UpdateDisplayStyle();
                 if (CalendarPopup.IsOpen && args.Property == SelectedDateProperty)
                 {
@@ -72,6 +83,17 @@ public partial class DatePickerControl : UserControl
     {
         if (DisplayText is null) return;
         DisplayText.Opacity = SelectedDate.HasValue ? 1.0 : 0.55;
+    }
+
+    private void OnInlineClearClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _pendingDate = null;
+        SelectedDate = null;
+        if (CalendarPopup.IsOpen)
+        {
+            CalendarPopup.IsOpen = false;
+        }
     }
 
     private void OnTriggerClick(object? sender, RoutedEventArgs e)

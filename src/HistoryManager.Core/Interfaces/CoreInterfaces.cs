@@ -28,6 +28,18 @@ public interface IDeviceRepository
     Task<bool> DeleteDisabledEmptyDeviceAsync(string deviceId, CancellationToken ct = default);
 }
 
+public interface IFavoriteRepository
+{
+    Task<IReadOnlyList<FavoriteGroup>> ListGroupsAsync(CancellationToken ct = default);
+    Task<FavoriteGroup> CreateGroupAsync(string name, CancellationToken ct = default);
+    Task RenameGroupAsync(string groupId, string newName, CancellationToken ct = default);
+    Task DeleteGroupAsync(string groupId, bool deleteFavorites, CancellationToken ct = default);
+    Task<PagedResult<FavoriteItem>> QueryFavoritesAsync(FavoriteQuery query, CancellationToken ct = default);
+    Task<FavoriteItem> UpsertFavoriteAsync(FavoriteItem item, CancellationToken ct = default);
+    Task DeleteFavoriteAsync(string favoriteId, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<string, FavoriteItem>> GetByVisitIdsAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default);
+}
+
 public interface IBrowserDiscovery
 {
     Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default);

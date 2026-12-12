@@ -387,7 +387,19 @@
                     </StackPanel>
                   </Border>
 
-                  <!-- 2. 采集与浏览器 -->
+                  <!-- 2. 已收藏 -->
+                  <Button Classes="nav"
+                          Classes.active="{Binding IsFavoritesTabVisible}"
+                          IsEnabled="{Binding IsConnected}"
+                          Command="{Binding SelectFavoritesTabCommand}"
+                          AutomationProperties.Name="已收藏">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <PathIcon Data="{StaticResource IconStar}" Width="15" Height="15" />
+                      <TextBlock Text="已收藏" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <!-- 3. 采集与浏览器 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsCollectionTabVisible}"
                           IsEnabled="{Binding IsConnected}"
@@ -488,8 +500,8 @@
 
                   <!-- Collapsible Search & Filter Panel -->
                   <StackPanel Spacing="10" IsVisible="{Binding IsSearchPanelExpanded}">
-                    <!-- Row 2: Input Group (Search Type + Search Input) + Browser + Search Button -->
-                    <Grid ColumnDefinitions="*,Auto,Auto">
+                    <!-- Row 2: Input Group (Search Type + Search Input + Search Button) + Browser -->
+                    <Grid ColumnDefinitions="*,Auto">
                       <!-- Unified Input Group -->
                       <Border Grid.Column="0"
                               Height="36"
@@ -500,7 +512,7 @@
                               CornerRadius="8"
                               Margin="0,0,10,0"
                               ClipToBounds="True">
-                        <Grid ColumnDefinitions="Auto,1,*">
+                        <Grid ColumnDefinitions="Auto,1,*,Auto">
                           <ComboBox Grid.Column="0"
                                     Classes="input-group-prefix"
                                     Height="34"
@@ -523,28 +535,28 @@
                               <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}" />
                             </TextBox.KeyBindings>
                           </TextBox>
+                          <Button Grid.Column="3"
+                                  Classes="primary"
+                                  Content="搜索"
+                                  Height="28"
+                                  Padding="14,0"
+                                  Margin="0,0,4,0"
+                                  FontSize="12"
+                                  VerticalAlignment="Center"
+                                  Command="{Binding ExecuteSearchCommand}"
+                                  IsEnabled="{Binding CanFilterHistory}"
+                                  AutomationProperties.Name="执行搜索" />
                         </Grid>
                       </Border>
 
                       <ComboBox Grid.Column="1"
                                 Classes="pill-combo"
                                 MinWidth="116"
-                                Margin="0,0,10,0"
                                 VerticalAlignment="Center"
                                 IsEnabled="{Binding CanFilterHistory}"
                                 ItemsSource="{Binding BrowserFilterOptions}"
                                 SelectedItem="{Binding SelectedBrowserFilter}"
                                 AutomationProperties.Name="浏览器筛选" />
-
-                      <Button Grid.Column="2"
-                              Classes="primary"
-                              Height="36"
-                              Padding="20,0"
-                              Content="搜索"
-                              VerticalAlignment="Center"
-                              Command="{Binding ExecuteSearchCommand}"
-                              IsEnabled="{Binding CanFilterHistory}"
-                              AutomationProperties.Name="执行搜索" />
                     </Grid>
 
                     <!-- Row 3: Start & End Date + Compact HH:mm Dropdowns -->
@@ -584,15 +596,6 @@
                                       AutomationProperties.Name="开始分钟" />
                           </StackPanel>
                         </Border>
-                        <Button Classes="ghost"
-                                Content="✕"
-                                Padding="6,4"
-                                FontSize="11"
-                                IsVisible="{Binding HasStartDate}"
-                                IsEnabled="{Binding CanFilterHistory}"
-                                Command="{Binding ClearStartDateCommand}"
-                                ToolTip.Tip="清空开始时间"
-                                AutomationProperties.Name="清空开始时间" />
                       </StackPanel>
 
                       <TextBlock Text="至"
@@ -635,15 +638,6 @@
                                       AutomationProperties.Name="结束分钟" />
                           </StackPanel>
                         </Border>
-                        <Button Classes="ghost"
-                                Content="✕"
-                                Padding="6,4"
-                                FontSize="11"
-                                IsVisible="{Binding HasEndDate}"
-                                IsEnabled="{Binding CanFilterHistory}"
-                                Command="{Binding ClearEndDateCommand}"
-                                ToolTip.Tip="清空结束时间"
-                                AutomationProperties.Name="清空结束时间" />
                       </StackPanel>
 
                       <Button Classes="ghost"
@@ -782,19 +776,39 @@
                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                             </StackPanel>
                                           </StackPanel>
-                                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <Button Classes="row-copy"
-                                                    Content="复制"
+                                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                            <Button Classes="row-icon fav"
+                                                    Classes.favorited="{Binding IsFavorited}"
+                                                    ToolTip.Tip="{Binding FavoriteActionLabel}"
+                                                    AutomationProperties.Name="{Binding FavoriteActionLabel}"
+                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFavoriteModalForVisitCommand}"
+                                                    CommandParameter="{Binding}">
+                                              <Panel>
+                                                <PathIcon Data="{StaticResource IconStar}" Width="14" Height="14" IsVisible="{Binding IsFavorited}" />
+                                                <PathIcon Data="{StaticResource IconStarOutline}" Width="14" Height="14" IsVisible="{Binding !IsFavorited}" />
+                                              </Panel>
+                                            </Button>
+                                            <Button Classes="row-icon copy"
+                                                    ToolTip.Tip="复制网址"
+                                                    AutomationProperties.Name="复制网址"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Classes="row-open"
-                                                    Content="打开"
+                                                    CommandParameter="{Binding}">
+                                              <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
+                                            </Button>
+                                            <Button Classes="row-icon open"
+                                                    ToolTip.Tip="打开链接"
+                                                    AutomationProperties.Name="打开链接"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenVisitUrlCommand}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Classes="row-delete"
-                                                    Content="删除"
+                                                    CommandParameter="{Binding}">
+                                              <PathIcon Data="{StaticResource IconOpenExternal}" Width="14" Height="14" />
+                                            </Button>
+                                            <Button Classes="row-icon delete"
+                                                    ToolTip.Tip="删除"
+                                                    AutomationProperties.Name="删除"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteVisitCommand}"
-                                                    CommandParameter="{Binding}" />
+                                                    CommandParameter="{Binding}">
+                                              <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14" />
+                                            </Button>
                                           </StackPanel>
                                         </Grid>
 
@@ -987,8 +1001,473 @@
               </Grid>
             </Grid>
 
+            <!-- Tab 4: Favorites (Capsule Switcher: 收藏列表 | 分组管理) -->
+            <Grid IsVisible="{Binding IsFavoritesTabVisible}" RowDefinitions="Auto,*">
+              <!-- Sticky Header -->
+              <Border Grid.Row="0"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                      BorderThickness="0,1,0,1"
+                      Padding="24,14">
+                <StackPanel Spacing="12">
+                  <!-- Row 1: Capsule Segmented Switcher (收藏列表 | 分组管理) + Filter Toggle -->
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Border Grid.Column="0"
+                            HorizontalAlignment="Left"
+                            Background="{DynamicResource SurfaceContainerLowBrush}"
+                            BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                            BorderThickness="1"
+                            CornerRadius="999"
+                            Padding="3"
+                            VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="cap-tab"
+                                Classes.active="{Binding IsFavoritesListSubTab}"
+                                Content="收藏列表"
+                                Command="{Binding SelectFavoritesListSubTabCommand}" />
+                        <Button Classes="cap-tab"
+                                Classes.active="{Binding IsFavoritesGroupsSubTab}"
+                                Content="分组管理"
+                                Command="{Binding SelectFavoritesGroupsSubTabCommand}" />
+                      </StackPanel>
+                    </Border>
+
+                    <Button Grid.Column="1"
+                            Classes="secondary"
+                            Content="{Binding FavFilterToggleLabel}"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsFavoritesListSubTab}"
+                            Command="{Binding ToggleFavFilterPanelCommand}" />
+                  </Grid>
+
+                  <!-- Collapsible Search & Filter Panel (收藏列表 only) -->
+                  <StackPanel Spacing="10" IsVisible="{Binding IsFavoritesListSubTab}">
+                    <StackPanel Spacing="10" IsVisible="{Binding IsFavFilterPanelExpanded}">
+                      <!-- Filter Row 1: Input Group + Group Dropdown + Browser Dropdown + Clear -->
+                      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                        <Border Grid.Column="0"
+                                Height="36"
+                                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                ClipToBounds="True"
+                                Margin="0,0,10,0">
+                          <Grid ColumnDefinitions="Auto,1,*,Auto">
+                            <ComboBox Grid.Column="0"
+                                      Classes="input-group-prefix"
+                                      Height="34"
+                                      MinWidth="82"
+                                      ItemsSource="{Binding SearchFieldOptions}"
+                                      SelectedItem="{Binding FavSearchField}"
+                                      AutomationProperties.Name="收藏搜索字段" />
+                            <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
+                            <TextBox Grid.Column="2"
+                                     Classes="search-bare"
+                                     FontSize="12.5"
+                                     Margin="10,0"
+                                     VerticalAlignment="Center"
+                                     Text="{Binding FavSearchQuery}"
+                                     Watermark="搜索收藏标题、域名或网址..."
+                                     AutomationProperties.Name="搜索收藏">
+                              <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding ExecuteFavoriteSearchCommand}" />
+                              </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="3"
+                                    Classes="primary"
+                                    Content="搜索"
+                                    Height="28"
+                                    Padding="14,0"
+                                    Margin="0,0,4,0"
+                                    FontSize="12"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding ExecuteFavoriteSearchCommand}" />
+                          </Grid>
+                        </Border>
+
+                        <!-- Group Filter Dropdown -->
+                        <ComboBox Grid.Column="1"
+                                  Classes="pill-combo"
+                                  Height="36"
+                                  MinWidth="128"
+                                  Margin="0,0,8,0"
+                                  CornerRadius="8"
+                                  ItemsSource="{Binding FavoriteGroupFilterOptions}"
+                                  SelectedItem="{Binding FavSelectedGroupFilter}"
+                                  AutomationProperties.Name="按收藏分组筛选" />
+
+                        <!-- Browser Filter Dropdown -->
+                        <ComboBox Grid.Column="2"
+                                  Classes="pill-combo"
+                                  Height="36"
+                                  MinWidth="104"
+                                  Margin="0,0,8,0"
+                                  CornerRadius="8"
+                                  ItemsSource="{Binding BrowserFilterOptions}"
+                                  SelectedItem="{Binding FavSelectedBrowserFilter}"
+                                  AutomationProperties.Name="按浏览器筛选收藏" />
+
+                        <Button Grid.Column="3"
+                                Classes="secondary"
+                                Content="清空筛选"
+                                Height="36"
+                                Padding="14,0"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding HasFavFilters}"
+                                Command="{Binding ClearFavoriteFiltersCommand}" />
+                      </Grid>
+
+                      <!-- Filter Row 2: Visited Date Range + Favorited Date Range -->
+                      <WrapPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,18,4">
+                          <TextBlock Text="访问日期" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedStartDate}" Watermark="开始日期" />
+                          <TextBlock Text="至" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedEndDate}" Watermark="结束日期" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,4">
+                          <TextBlock Text="收藏日期" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedStartDate}" Watermark="开始日期" />
+                          <TextBlock Text="至" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedEndDate}" Watermark="结束日期" />
+                        </StackPanel>
+                      </WrapPanel>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Body: Sub-View 0 (收藏列表) -->
+              <ScrollViewer Grid.Row="1"
+                            IsVisible="{Binding IsFavoritesListSubTab}"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12" Margin="24,18,24,24">
+                  <!-- Empty State -->
+                  <Border IsVisible="{Binding IsFavoritesEmpty}"
+                          Background="{DynamicResource SurfaceContainerLowBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                          BorderThickness="1"
+                          CornerRadius="12"
+                          Padding="40">
+                    <StackPanel HorizontalAlignment="Center" Spacing="8">
+                      <TextBlock Text="暂无匹配的收藏记录"
+                                 FontSize="16"
+                                 FontWeight="SemiBold"
+                                 HorizontalAlignment="Center"
+                                 Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="可在「历史记录」列表中点击任意记录的「收藏」按钮添加收藏。"
+                                 FontSize="13"
+                                 HorizontalAlignment="Center"
+                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Favorites Count Summary -->
+                  <Grid IsVisible="{Binding !IsFavoritesEmpty}" ColumnDefinitions="*,Auto" Margin="4,0,4,-2">
+                    <TextBlock Grid.Column="0"
+                               Text="按收藏时间倒序"
+                               FontSize="12"
+                               Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding VisibleFavoritesCountLabel}"
+                               FontFamily="Menlo, Consolas, monospace"
+                               FontSize="12"
+                               Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                  </Grid>
+
+                  <!-- Favorites Card List -->
+                  <Grid IsVisible="{Binding !IsFavoritesEmpty}">
+                    <Border Background="{DynamicResource SurfaceContainerLowestBrush}"
+                            CornerRadius="12"
+                            ClipToBounds="True">
+                      <ItemsControl ItemsSource="{Binding FavoriteItems}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FavoriteItemViewModel">
+                            <Border Classes="timeline-row"
+                                    BorderThickness="{Binding RowBorderThickness}"
+                                    DoubleTapped="OnFavoriteRowDoubleTapped">
+                              <StackPanel Spacing="0">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                  <!-- Favicon / Fallback -->
+                                  <Panel Grid.Column="0" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
+                                      <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                    </Border>
+                                    <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SurfaceVariantTintBrush}" IsVisible="{Binding !HasFavicon}">
+                                      <TextBlock Text="{Binding DomainInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                                    </Border>
+                                  </Panel>
+
+                                  <!-- Title + Group Pill + Browser + Meta -->
+                                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                      <TextBlock Text="{Binding CustomTitle}"
+                                                 FontSize="13.5"
+                                                 FontWeight="SemiBold"
+                                                 TextTrimming="CharacterEllipsis"
+                                                 VerticalAlignment="Center"
+                                                 Foreground="{DynamicResource OnSurfaceBrush}" />
+                                      <Border Background="{DynamicResource SurfaceVariantTintBrush}"
+                                              CornerRadius="999"
+                                              Padding="8,1.5"
+                                              VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding GroupName}"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryBrush}" />
+                                      </Border>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                      <Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="4" Padding="5,1">
+                                        <TextBlock Text="{Binding Browser}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}" />
+                                      </Border>
+                                      <TextBlock Text="{Binding SubtitleLabel}"
+                                                 FontFamily="Menlo, Consolas, monospace"
+                                                 FontSize="11"
+                                                 VerticalAlignment="Center"
+                                                 TextTrimming="CharacterEllipsis"
+                                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                    </StackPanel>
+                                  </StackPanel>
+
+                                  <!-- Actions -->
+                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Button Classes="row-icon edit"
+                                            ToolTip.Tip="编辑收藏"
+                                            AutomationProperties.Name="编辑收藏"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFavoriteModalForEditCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconEdit}" Width="14" Height="14" />
+                                    </Button>
+                                    <Button Classes="row-icon copy"
+                                            ToolTip.Tip="复制网址"
+                                            AutomationProperties.Name="复制网址"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
+                                    </Button>
+                                    <Button Classes="row-icon open"
+                                            ToolTip.Tip="打开链接"
+                                            AutomationProperties.Name="打开链接"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFavoriteUrlCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconOpenExternal}" Width="14" Height="14" />
+                                    </Button>
+                                    <Button Classes="row-icon delete"
+                                            ToolTip.Tip="移除收藏"
+                                            AutomationProperties.Name="移除收藏"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteFavoriteCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14" />
+                                    </Button>
+                                  </StackPanel>
+                                </Grid>
+
+                                <!-- Double-click Expandable Drawer -->
+                                <Border IsVisible="{Binding IsExpanded}"
+                                        Margin="0,10,0,2"
+                                        Padding="12,10"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource SurfaceContainerLowBrush}">
+                                  <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="Auto,54,*">
+                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制标题"
+                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteTitleCommand}" CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource SecondaryBrush}" />
+                                      </Button>
+                                      <TextBlock Grid.Column="1" Text="标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding CustomTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceBrush}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,54,*">
+                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制原标题"
+                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteOriginalTitleCommand}" CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource SecondaryBrush}" />
+                                      </Button>
+                                      <TextBlock Grid.Column="1" Text="原标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding OriginalTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,54,*">
+                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制网址"
+                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}" CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource PrimaryBrush}" />
+                                      </Button>
+                                      <TextBlock Grid.Column="1" Text="网址" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,54,*">
+                                      <Border Grid.Column="0" Width="26" Height="26" Margin="0,0,6,0" VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource IconClock}" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      </Border>
+                                      <TextBlock Grid.Column="1" Text="访问时间" FontSize="11" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      <TextBlock Grid.Column="2" Text="{Binding VisitedTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
+                                    </Grid>
+                                  </StackPanel>
+                                </Border>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            IsHitTestVisible="False" />
+                  </Grid>
+
+                  <!-- Load More Favorites -->
+                  <Button IsVisible="{Binding HasMoreFavorites}"
+                          Classes="secondary"
+                          Content="加载更多收藏"
+                          HorizontalAlignment="Center"
+                          Padding="20,7"
+                          Command="{Binding LoadMoreFavoritesCommand}" />
+                </StackPanel>
+              </ScrollViewer>
+
+              <!-- Body: Sub-View 1 (分组管理) -->
+              <ScrollViewer Grid.Row="1"
+                            IsVisible="{Binding IsFavoritesGroupsSubTab}"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                <Grid MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,18,24,24">
+                  <Border Background="{DynamicResource SurfaceContainerLowestBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                          BorderThickness="1"
+                          CornerRadius="14"
+                          Padding="24">
+                    <StackPanel Spacing="18">
+                      <StackPanel Spacing="3">
+                        <TextBlock Text="收藏分组管理" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <TextBlock Text="管理你的收藏分类；「默认分组」不可重命名或删除。删除非空分组时可选择将记录移至默认分组或一并移除。"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </StackPanel>
+
+                      <!-- Add New Group Bar -->
+                      <Grid ColumnDefinitions="*,Auto">
+                        <Border Grid.Column="0"
+                                Height="36"
+                                Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,0"
+                                Margin="0,0,10,0">
+                          <TextBox Classes="search-bare"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding NewGroupName}"
+                                   Watermark="输入新分组名称，按回车或点击右侧按钮添加..."
+                                   AutomationProperties.Name="新分组名称">
+                            <TextBox.KeyBindings>
+                              <KeyBinding Gesture="Enter" Command="{Binding CreateFavoriteGroupCommand}" />
+                            </TextBox.KeyBindings>
+                          </TextBox>
+                        </Border>
+                        <Button Grid.Column="1"
+                                Classes="primary"
+                                Content="新增分组"
+                                Height="36"
+                                Padding="18,0"
+                                Command="{Binding CreateFavoriteGroupCommand}" />
+                      </Grid>
+
+                      <!-- Group List -->
+                      <ItemsControl ItemsSource="{Binding FavoriteGroups}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FavoriteGroupItemViewModel">
+                            <Border Classes="row-card" Margin="0,0,0,10">
+                              <Grid ColumnDefinitions="*,Auto,Auto">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                  <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource SurfaceVariantTintBrush}">
+                                    <PathIcon Data="{StaticResource IconFolder}" Width="16" Height="16" Foreground="{DynamicResource PrimaryBrush}" />
+                                  </Border>
+
+                                  <!-- Read-only Name + Edit Icon -->
+                                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding !IsEditingName}">
+                                    <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
+                                    <Border IsVisible="{Binding IsDefault}"
+                                            Background="{DynamicResource SurfaceVariantTintBrush}"
+                                            BorderBrush="{DynamicResource PrimaryBrush}"
+                                            BorderThickness="0.5"
+                                            CornerRadius="6"
+                                            Padding="7,2"
+                                            VerticalAlignment="Center">
+                                      <TextBlock Text="默认" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" />
+                                    </Border>
+                                    <Button Classes="ghost"
+                                            IsVisible="{Binding CanModify}"
+                                            Width="26" Height="26"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            ToolTip.Tip="重命名分组"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BeginEditGroupNameCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
+                                    </Button>
+                                  </StackPanel>
+
+                                  <!-- Inline Edit Group Name -->
+                                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsEditingName}">
+                                    <Border Height="32" MinWidth="180" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1" CornerRadius="8" Padding="10,0">
+                                      <TextBox Classes="search-bare" FontSize="13" VerticalAlignment="Center" Text="{Binding EditingName}">
+                                        <TextBox.KeyBindings>
+                                          <KeyBinding Gesture="Enter" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameFavoriteGroupCommand}" CommandParameter="{Binding}" />
+                                          <KeyBinding Gesture="Escape" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CancelEditGroupNameCommand}" CommandParameter="{Binding}" />
+                                        </TextBox.KeyBindings>
+                                      </TextBox>
+                                    </Border>
+                                    <Button Classes="primary" Content="保存" Height="32" Padding="14,0" FontSize="12"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameFavoriteGroupCommand}" CommandParameter="{Binding}" />
+                                    <Button Classes="secondary" Content="取消" Height="32" Padding="14,0" FontSize="12"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CancelEditGroupNameCommand}" CommandParameter="{Binding}" />
+                                  </StackPanel>
+                                </StackPanel>
+
+                                <!-- Record Count Pill -->
+                                <Border Grid.Column="1"
+                                        Background="{DynamicResource SurfaceContainerLowBrush}"
+                                        CornerRadius="999"
+                                        Padding="10,4"
+                                        Margin="12,0"
+                                        VerticalAlignment="Center">
+                                  <TextBlock Text="{Binding RecordCountLabel}"
+                                             FontFamily="Menlo, Consolas, monospace"
+                                             FontSize="11.5"
+                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                </Border>
+
+                                <!-- Delete Group Button (hidden for default group) -->
+                                <Button Grid.Column="2"
+                                        Classes="danger"
+                                        Content="删除分组"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding CanModify}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteFavoriteGroupCommand}"
+                                        CommandParameter="{Binding}" />
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </ScrollViewer>
+            </Grid>
+
             <!-- Independent Management Pages -->
-            <ScrollViewer IsVisible="{Binding !IsHistoryTabVisible}" Padding="28,22">
+            <ScrollViewer IsVisible="{Binding IsManagementTabVisible}" Padding="28,22">
               <Grid MaxWidth="920" HorizontalAlignment="Stretch">
 
                 <!-- Tab 0: Cloud Connection -->
@@ -1393,6 +1872,120 @@
               Background="#66000000"
               IsVisible="{Binding IsPreferencesOpen}"
               PointerPressed="OnBackdropPointerPressed" />
+
+      <!-- Add / Edit Favorite Modal Dialog -->
+      <Grid IsVisible="{Binding IsFavoriteModalVisible}" Background="#66000000">
+        <Border Width="450"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="24,20"
+                BoxShadow="0 16 40 -6 #380F172A">
+          <StackPanel Spacing="16">
+            <TextBlock Text="{Binding FavoriteModalHeader}"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource OnSurfaceBrush}" />
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="自定义标题" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <Border Height="38"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12,0">
+                <TextBox Classes="search-bare"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         Text="{Binding FavoriteModalTitle}"
+                         Watermark="输入收藏标题..." />
+              </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="收藏分组" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <ComboBox Classes="pill-combo"
+                        Height="38"
+                        CornerRadius="8"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding FavoriteGroups}"
+                        SelectedItem="{Binding FavoriteModalSelectedGroup}"
+                        AutomationProperties.Name="选择收藏分组" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="网址" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+              <Border Background="{DynamicResource SurfaceContainerLowBrush}" CornerRadius="8" Padding="10,8">
+                <TextBlock Text="{Binding FavoriteModalUrl}"
+                           FontFamily="Menlo, Consolas, monospace"
+                           FontSize="11.5"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+              </Border>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+              <Button Grid.Column="0"
+                      Classes="danger"
+                      Content="取消收藏"
+                      Height="34"
+                      Padding="16,0"
+                      IsVisible="{Binding CanRemoveFavoriteInModal}"
+                      Command="{Binding RemoveFavoriteFromModalCommand}" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Classes="secondary" Content="取消" Height="34" Padding="16,0" Command="{Binding CancelFavoriteModalCommand}" />
+                <Button Classes="primary" Content="保存收藏" Height="34" Padding="18,0" Command="{Binding SaveFavoriteModalCommand}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Unified Confirmation Modal Dialog (Delete History / Favorite / Device / Group) -->
+      <Grid IsVisible="{Binding IsConfirmModalVisible}" Background="#66000000">
+        <Border Width="430"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="24,20"
+                BoxShadow="0 16 40 -6 #380F172A">
+          <StackPanel Spacing="14">
+            <TextBlock Text="{Binding ConfirmModalTitle}"
+                       FontSize="17"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource OnSurfaceBrush}" />
+            <TextBlock Text="{Binding ConfirmModalMessage}"
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       LineHeight="20"
+                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+
+            <Border IsVisible="{Binding ShowConfirmCheckbox}"
+                    Background="{DynamicResource SurfaceContainerLowBrush}"
+                    BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12,10">
+              <CheckBox IsChecked="{Binding ConfirmModalCheckboxChecked}"
+                        Content="{Binding ConfirmModalCheckboxLabel}"
+                        FontSize="12.5"
+                        Foreground="{DynamicResource OnSurfaceBrush}" />
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,6,0,0">
+              <Button Classes="secondary" Content="取消" Height="34" Padding="16,0" Command="{Binding CancelConfirmModalCommand}" />
+              <Button Classes="danger-solid" Content="{Binding ConfirmModalConfirmLabel}" Height="34" Padding="18,0" Command="{Binding ConfirmModalOkCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
       </Grid>
     </Border>
 

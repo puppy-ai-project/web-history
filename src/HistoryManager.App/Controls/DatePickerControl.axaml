@@ -193,6 +193,26 @@
       <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
     </Style>
+    <!-- Inline Clear Button inside Trigger -->
+    <Style Selector="Button.cal-inline-clear">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cal-inline-clear:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+    </Style>
+    <Style Selector="Button.cal-inline-clear PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.cal-inline-clear:pointerover PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
   </UserControl.Styles>
 
   <Grid>
@@ -200,7 +220,7 @@
     <Button x:Name="TriggerButton"
             Height="34"
             MinWidth="136"
-            Padding="12,0,10,0"
+            Padding="12,0,30,0"
             CornerRadius="8"
             Background="{DynamicResource SurfaceContainerLowestBrush}"
             BorderBrush="{DynamicResource OutlineVariantBrush}"
@@ -208,19 +228,35 @@
             HorizontalContentAlignment="Stretch"
             VerticalContentAlignment="Center"
             Click="OnTriggerClick">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Grid.Column="0"
-                   x:Name="DisplayText"
-                   Text="{Binding DisplayLabel, RelativeSource={RelativeSource AncestorType=controls:DatePickerControl}}"
-                   FontSize="12"
-                   VerticalAlignment="Center"
-                   Foreground="{DynamicResource OnSurfaceBrush}" />
-        <PathIcon Grid.Column="1"
-                  Data="{StaticResource IconCalendar}"
-                  Width="14" Height="14"
-                  Margin="8,0,0,0"
-                  Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-      </Grid>
+      <TextBlock x:Name="DisplayText"
+                 Text="{Binding DisplayLabel, RelativeSource={RelativeSource AncestorType=controls:DatePickerControl}}"
+                 FontSize="12"
+                 VerticalAlignment="Center"
+                 Foreground="{DynamicResource OnSurfaceBrush}" />
+    </Button>
+
+    <!-- Right Slot: Calendar Icon (when empty) OR Clear Icon (when date selected) -->
+    <PathIcon x:Name="CalendarIcon"
+              Data="{StaticResource IconCalendar}"
+              Width="14" Height="14"
+              Margin="0,0,10,0"
+              HorizontalAlignment="Right"
+              VerticalAlignment="Center"
+              IsHitTestVisible="False"
+              IsVisible="{Binding !HasSelectedDate, RelativeSource={RelativeSource AncestorType=controls:DatePickerControl}}"
+              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+
+    <Button x:Name="InlineClearBtn"
+            Classes="cal-inline-clear"
+            Margin="0,0,6,0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center"
+            IsVisible="{Binding HasSelectedDate, RelativeSource={RelativeSource AncestorType=controls:DatePickerControl}}"
+            Click="OnInlineClearClick"
+            ToolTip.Tip="清空日期"
+            AutomationProperties.Name="清空日期">
+      <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
+                Width="11" Height="11" />
     </Button>
 
     <!-- Custom-Drawn Single-Date Popover Card -->
