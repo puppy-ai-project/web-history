@@ -32,6 +32,8 @@ public partial class DatePickerControl : UserControl
     private int _viewMonth = DateTime.Now.Month;
     private DateTime? _pendingDate;
     private bool _isMonthMode;
+    private DateTime? _lastDayClickDate;
+    private long _lastDayClickTicks;
 
     public DateTime? SelectedDate
     {
@@ -105,6 +107,7 @@ public partial class DatePickerControl : UserControl
         }
 
         _pendingDate = SelectedDate?.Date;
+        _lastDayClickDate = null;
         var baseDate = _pendingDate ?? DateTime.Now.Date;
         _viewYear = baseDate.Year;
         _viewMonth = baseDate.Month;
@@ -309,9 +312,23 @@ public partial class DatePickerControl : UserControl
             var captured = cellDate;
             btn.Click += (_, _) =>
             {
+                var nowTicks = Environment.TickCount64;
+                var isDoubleClick = _lastDayClickDate == captured && (nowTicks - _lastDayClickTicks) <= 450;
+                _lastDayClickDate = captured;
+                _lastDayClickTicks = nowTicks;
+
                 _pendingDate = captured;
                 _viewYear = captured.Year;
                 _viewMonth = captured.Month;
+
+                if (isDoubleClick)
+                {
+                    _lastDayClickDate = null;
+                    SelectedDate = _pendingDate;
+                    CalendarPopup.IsOpen = false;
+                    return;
+                }
+
                 RenderCalendar();
             };
 

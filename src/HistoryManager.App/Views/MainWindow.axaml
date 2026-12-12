@@ -250,7 +250,7 @@
                           AutomationProperties.Name="历史记录">
                     <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconHistory}" Width="15" Height="15" />
+                        <PathIcon Data="{StaticResource IconHistory}" Width="15" Height="15" Foreground="{DynamicResource PrimaryBrush}" />
                         <TextBlock Text="历史记录" VerticalAlignment="Center" />
                       </StackPanel>
                       <Path Grid.Column="1"
@@ -299,7 +299,7 @@
                                 FontSize="12"
                                 AutomationProperties.Name="全部时间">
                           <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="{StaticResource IconCalendar}" Width="14" Height="14" />
+                            <PathIcon Data="{StaticResource IconCalendar}" Width="14" Height="14" Foreground="{DynamicResource PrimaryBrush}" />
                             <TextBlock Text="全部时间" VerticalAlignment="Center" />
                           </StackPanel>
                         </Button>
@@ -312,7 +312,7 @@
                                 FontSize="12"
                                 AutomationProperties.Name="今天">
                           <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="{StaticResource IconToday}" Width="14" Height="14" />
+                            <PathIcon Data="{StaticResource IconToday}" Width="14" Height="14" Foreground="{DynamicResource PrimaryBrush}" />
                             <TextBlock Text="今天" VerticalAlignment="Center" />
                           </StackPanel>
                         </Button>
@@ -325,7 +325,7 @@
                                 FontSize="12"
                                 AutomationProperties.Name="昨天">
                           <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="{StaticResource IconClock}" Width="14" Height="14" />
+                            <PathIcon Data="{StaticResource IconClock}" Width="14" Height="14" Foreground="{DynamicResource PrimaryBrush}" />
                             <TextBlock Text="昨天" VerticalAlignment="Center" />
                           </StackPanel>
                         </Button>
@@ -338,7 +338,7 @@
                                 FontSize="12"
                                 AutomationProperties.Name="过去 7 天">
                           <StackPanel Orientation="Horizontal" Spacing="9">
-                            <PathIcon Data="{StaticResource IconWeek}" Width="14" Height="14" />
+                            <PathIcon Data="{StaticResource IconWeek}" Width="14" Height="14" Foreground="{DynamicResource PrimaryBrush}" />
                             <TextBlock Text="过去 7 天" VerticalAlignment="Center" />
                           </StackPanel>
                         </Button>
@@ -394,7 +394,7 @@
                           Command="{Binding SelectFavoritesTabCommand}"
                           AutomationProperties.Name="已收藏">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconStar}" Width="15" Height="15" />
+                      <PathIcon Data="{StaticResource IconStar}" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" />
                       <TextBlock Text="已收藏" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
@@ -406,30 +406,30 @@
                           Command="{Binding SelectCollectionTabCommand}"
                           AutomationProperties.Name="采集与浏览器">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" />
+                      <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" Foreground="{DynamicResource SuccessBrush}" />
                       <TextBlock Text="采集与浏览器" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
 
-                  <!-- 3. 设备管理 -->
+                  <!-- 4. 设备管理 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsDevicesTabVisible}"
                           IsEnabled="{Binding IsConnected}"
                           Command="{Binding SelectDevicesTabCommand}"
                           AutomationProperties.Name="设备管理">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconDevices}" Width="15" Height="15" />
+                      <PathIcon Data="{StaticResource IconDevices}" Width="15" Height="15" Foreground="{DynamicResource SecondaryBrush}" />
                       <TextBlock Text="设备管理" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
 
-                  <!-- 4. 存储设置 -->
+                  <!-- 5. 存储设置 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsConnectionTabVisible}"
                           Command="{Binding SelectConnectionTabCommand}"
                           AutomationProperties.Name="存储设置">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" />
+                      <PathIcon Data="{StaticResource IconDatabase}" Width="15" Height="15" Foreground="{DynamicResource AccentPurpleBrush}" />
                       <TextBlock Text="存储设置" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
