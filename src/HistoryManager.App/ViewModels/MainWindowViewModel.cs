@@ -28,6 +28,7 @@ public partial class VisitItemViewModel : ObservableObject
     public string ProfileId { get; }
     public string TimeOnlyLabel { get; }
     public string FullTimeLabel { get; }
+    public DateOnly LocalDate { get; }
     public string DateGroupKey { get; }
     public string SubtitleLabel { get; }
     public Avalonia.Thickness RowBorderThickness { get; set; } = new(0, 0, 0, 1);
@@ -52,6 +53,7 @@ public partial class VisitItemViewModel : ObservableObject
         var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
         TimeOnlyLabel = local.ToString("HH:mm");
         FullTimeLabel = local.ToString("yyyy-MM-dd HH:mm:ss");
+        LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
         SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
     }
@@ -78,13 +80,15 @@ public partial class VisitItemViewModel : ObservableObject
 public sealed class HistoryDayGroupViewModel
 {
     public string DateHeader { get; }
-    public string CountLabel => $"{Items.Count} 条记录";
+    public long TotalCount { get; }
+    public string CountLabel => $"{TotalCount:N0} 条记录";
     public ObservableCollection<VisitItemViewModel> Items { get; }
 
-    public HistoryDayGroupViewModel(string dateHeader, IEnumerable<VisitItemViewModel> items)
+    public HistoryDayGroupViewModel(string dateHeader, IEnumerable<VisitItemViewModel> items, long? totalCount = null)
     {
         DateHeader = dateHeader;
         var list = items.ToList();
+        TotalCount = totalCount.HasValue ? Math.Max(totalCount.Value, list.Count) : list.Count;
         for (var i = 0; i < list.Count; i++)
         {
             list[i].RowBorderThickness = i == list.Count - 1
@@ -180,6 +184,7 @@ public partial class MainWindowViewModel : ObservableObject
     private int _loadMoreGate;
     private long _queryGeneration;
     private bool _suppressBrowserFilterSync;
+    private Dictionary<DateOnly, long> _dailyTotalCounts = new();
 
     [ObservableProperty]
     private string _title = "HistoryManager — 浏览历史管理器";
@@ -646,7 +651,12 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs, ct);
-            foreach (var item in selected) HistoryItems.Remove(item);
+            foreach (var item in selected)
+            {
+                HistoryItems.Remove(item);
+                if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                    _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
+            }
             TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - selected.Count);
             RebuildHistoryGroups();
             SelectedVisitCount = 0;
@@ -665,9 +675,11 @@ public partial class MainWindowViewModel : ObservableObject
     private void RebuildHistoryGroups()
     {
         HistoryDayGroups.Clear();
-        foreach (var g in HistoryItems.GroupBy(x => x.DateGroupKey))
+        foreach (var g in HistoryItems.GroupBy(x => x.LocalDate))
         {
-            HistoryDayGroups.Add(new HistoryDayGroupViewModel(g.Key, g));
+            var first = g.First();
+            long? dayTotal = _dailyTotalCounts.TryGetValue(g.Key, out var cnt) ? cnt : null;
+            HistoryDayGroups.Add(new HistoryDayGroupViewModel(first.DateGroupKey, g, dayTotal));
         }
         OnPropertyChanged(nameof(IsHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
@@ -852,6 +864,8 @@ public partial class MainWindowViewModel : ObservableObject
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             await _historyRepository.SoftDeleteAsync([item.Id], nowUs, ct);
             HistoryItems.Remove(item);
+            if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
             TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - 1);
             RebuildHistoryGroups();
             SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
@@ -1050,6 +1064,15 @@ public partial class MainWindowViewModel : ObservableObject
                         SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
                 };
                 HistoryItems.Add(vm);
+            }
+
+            if (page.DailyCounts is not null)
+            {
+                _dailyTotalCounts = new Dictionary<DateOnly, long>(page.DailyCounts);
+            }
+            else if (reset)
+            {
+                _dailyTotalCounts.Clear();
             }
 
             if (page.TotalCount.HasValue)

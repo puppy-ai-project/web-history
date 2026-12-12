@@ -127,7 +127,13 @@ public sealed class TursoHistoryRepository : IHistoryRepository
 
         if (query.Cursor is null)
         {
-            statements.Add(new TursoStatement($"SELECT COUNT(*) FROM visits {whereSql}", filterArgs));
+            var tzOffsetMinutes = query.TimezoneOffsetMinutes ?? (int)DateTimeOffset.Now.Offset.TotalMinutes;
+            var offsetUs = tzOffsetMinutes * 60_000_000L;
+            var groupArgs = new List<TursoArg>(filterArgs.Count + 1) { TursoArg.Integer(offsetUs) };
+            groupArgs.AddRange(filterArgs);
+            statements.Add(new TursoStatement(
+                $"SELECT (visited_at + ?) / 86400000000 AS local_day, COUNT(*) FROM visits {whereSql} GROUP BY local_day",
+                groupArgs));
         }
 
         var results = await _client.ExecutePipelineAsync(
@@ -142,19 +148,30 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var visits = pageRows.Select(MapVisit).ToList();
 
         long? totalCount = null;
-        if (query.Cursor is null &&
-            results.Count > 1 &&
-            results[1].Rows.Count > 0 &&
-            long.TryParse(results[1].Rows[0][0], out var parsedCount))
+        Dictionary<DateOnly, long>? dailyCounts = null;
+        if (query.Cursor is null && results.Count > 1)
         {
-            totalCount = parsedCount;
+            dailyCounts = new Dictionary<DateOnly, long>();
+            long sum = 0;
+            foreach (var countRow in results[1].Rows)
+            {
+                if (countRow.Count >= 2 &&
+                    long.TryParse(countRow[0], out var localDay) &&
+                    long.TryParse(countRow[1], out var cnt))
+                {
+                    var date = DateOnly.FromDateTime(DateTime.UnixEpoch.AddDays(localDay));
+                    dailyCounts[date] = cnt;
+                    sum += cnt;
+                }
+            }
+            totalCount = sum;
         }
 
         HistoryCursor? nextCursor = hasMore && visits.Count > 0
             ? new HistoryCursor(visits[^1].VisitedAtUtcUs, visits[^1].Id)
             : null;
 
-        return new PagedResult<Visit>(visits, nextCursor, hasMore, totalCount);
+        return new PagedResult<Visit>(visits, nextCursor, hasMore, totalCount, dailyCounts);
     }
 
     /// <summary>

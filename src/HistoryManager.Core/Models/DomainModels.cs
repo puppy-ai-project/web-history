@@ -80,13 +80,15 @@ public sealed record HistoryQuery(
     long? FromUtcUs = null,
     long? ToUtcUs = null,
     HistoryCursor? Cursor = null,
-    int Limit = 100);
+    int Limit = 100,
+    int? TimezoneOffsetMinutes = null);
 
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Items,
     HistoryCursor? NextCursor,
     bool HasMore,
-    long? TotalCount = null);
+    long? TotalCount = null,
+    IReadOnlyDictionary<DateOnly, long>? DailyCounts = null);
 
 public sealed record PendingBatch(
     string BatchId,
