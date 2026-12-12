@@ -115,141 +115,185 @@
                   Background="{DynamicResource SurfaceContainerLowBrush}"
                   BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                   BorderThickness="0,1,1,0"
-                  Padding="20,20,20,16">
-            <Grid RowDefinitions="*,Auto">
-              <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="22">
+                  Padding="16,20,16,16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="18">
 
-                  <!-- App Identity -->
-                  <StackPanel Orientation="Horizontal" Spacing="12" Margin="4,0">
-                    <Border Width="36" Height="36"
-                            CornerRadius="10"
-                            Background="{DynamicResource PrimaryBrush}">
-                      <PathIcon Data="{StaticResource IconHistory}"
-                                Width="18" Height="18"
-                                Foreground="{DynamicResource OnPrimaryBrush}" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center" Spacing="1">
-                      <TextBlock Text="HistoryManager"
-                                 FontSize="15"
-                                 FontWeight="SemiBold"
-                                 Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <StackPanel Orientation="Horizontal" Spacing="5">
-                        <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                                 Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsConnected}" />
-                        <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                                 Fill="{DynamicResource WarningBrush}" IsVisible="{Binding !IsConnected}" />
-                        <TextBlock Text="{Binding ConnectionBadgeLabel}"
-                                   FontSize="11"
-                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                      </StackPanel>
+                <!-- App Identity -->
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0">
+                  <Border Width="36" Height="36"
+                          CornerRadius="10"
+                          Background="{DynamicResource PrimaryBrush}">
+                    <PathIcon Data="{StaticResource IconHistory}"
+                              Width="18" Height="18"
+                              Foreground="{DynamicResource OnPrimaryBrush}" />
+                  </Border>
+                  <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="HistoryManager"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource OnSurfaceBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                               Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsConnected}" />
+                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                               Fill="{DynamicResource WarningBrush}" IsVisible="{Binding !IsConnected}" />
+                      <TextBlock Text="{Binding ConnectionBadgeLabel}"
+                                 FontSize="11"
+                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                     </StackPanel>
                   </StackPanel>
-
-                  <!-- Date Quick-Jumps -->
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="时间范围"
-                               FontSize="11"
-                               FontWeight="Medium"
-                               Margin="10,0,0,4"
-                               Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                    <Button Classes="nav"
-                            Classes.active="{Binding IsDateAll}"
-                            IsEnabled="{Binding CanFilterHistory}"
-                            Command="{Binding SelectDateRangeCommand}"
-                            CommandParameter="all"
-                            AutomationProperties.Name="全部时间">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
-                        <TextBlock Text="全部时间" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="nav"
-                            Classes.active="{Binding IsDateToday}"
-                            IsEnabled="{Binding CanFilterHistory}"
-                            Command="{Binding SelectDateRangeCommand}"
-                            CommandParameter="today"
-                            AutomationProperties.Name="今天">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconToday}" Width="15" Height="15" />
-                        <TextBlock Text="今天" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="nav"
-                            Classes.active="{Binding IsDateYesterday}"
-                            IsEnabled="{Binding CanFilterHistory}"
-                            Command="{Binding SelectDateRangeCommand}"
-                            CommandParameter="yesterday"
-                            AutomationProperties.Name="昨天">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconClock}" Width="15" Height="15" />
-                        <TextBlock Text="昨天" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="nav"
-                            Classes.active="{Binding IsDateWeek}"
-                            IsEnabled="{Binding CanFilterHistory}"
-                            Command="{Binding SelectDateRangeCommand}"
-                            CommandParameter="week"
-                            AutomationProperties.Name="过去 7 天">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconWeek}" Width="15" Height="15" />
-                        <TextBlock Text="过去 7 天" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-
-                  <!-- Synced Devices Quick-Filter -->
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="同步设备"
-                               FontSize="11"
-                               FontWeight="Medium"
-                               Margin="10,0,0,4"
-                               Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                    <Button Classes="nav"
-                            Classes.device-active="{Binding IsDeviceAll}"
-                            IsEnabled="{Binding CanFilterHistory}"
-                            Command="{Binding SelectDeviceFilterCommand}"
-                            CommandParameter="all"
-                            AutomationProperties.Name="所有设备">
-                      <StackPanel Orientation="Horizontal" Spacing="10">
-                        <PathIcon Data="{StaticResource IconDevices}" Width="15" Height="15" Foreground="{DynamicResource SecondaryBrush}" />
-                        <TextBlock Text="所有设备" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
-                    <ItemsControl ItemsSource="{Binding Devices}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:DeviceItemViewModel">
-                          <Button Classes="nav"
-                                  IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanFilterHistory}"
-                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectDeviceFilterCommand}"
-                                  CommandParameter="{Binding Id}"
-                                  AutomationProperties.Name="{Binding Name}">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                              <PathIcon Data="{StaticResource IconLaptop}" Width="15" Height="15" Foreground="{DynamicResource SecondaryBrush}" />
-                              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                            </StackPanel>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-
                 </StackPanel>
-              </ScrollViewer>
 
-              <!-- Independent Management Section (Footer) -->
-              <Border Grid.Row="1"
-                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                      BorderThickness="0,1,0,0"
-                      Padding="0,12,0,0"
-                      Margin="0,12,0,0">
-                <StackPanel Spacing="2">
-                  <TextBlock Text="独立管理"
-                             FontSize="11"
-                             FontWeight="Medium"
-                             Margin="10,0,0,4"
-                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                <!-- Unified Main Navigation Menus -->
+                <StackPanel Spacing="4">
+
+                  <!-- 1. 历史记录 (Expandable with Quick Filters) -->
+                  <Button Classes="nav"
+                          Classes.active="{Binding IsHistoryTabVisible}"
+                          IsEnabled="{Binding IsConnected}"
+                          Command="{Binding SelectHistoryTabCommand}"
+                          HorizontalContentAlignment="Stretch"
+                          AutomationProperties.Name="历史记录">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+                        <PathIcon Data="{StaticResource IconHistory}" Width="15" Height="15" />
+                        <TextBlock Text="历史记录" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <Path Grid.Column="1"
+                            Data="M4.5,6.5 L8,10 L11.5,6.5"
+                            Stroke="{Binding $parent[Button].Foreground}"
+                            StrokeThickness="1.5"
+                            StrokeLineCap="Round"
+                            StrokeJoin="Round"
+                            Width="14" Height="14"
+                            VerticalAlignment="Center"
+                            Opacity="0.7"
+                            IsVisible="{Binding IsHistoryTabVisible}" />
+                      <Path Grid.Column="1"
+                            Data="M6,4.5 L9.5,8 L6,11.5"
+                            Stroke="{Binding $parent[Button].Foreground}"
+                            StrokeThickness="1.5"
+                            StrokeLineCap="Round"
+                            StrokeJoin="Round"
+                            Width="14" Height="14"
+                            VerticalAlignment="Center"
+                            Opacity="0.55"
+                            IsVisible="{Binding !IsHistoryTabVisible}" />
+                    </Grid>
+                  </Button>
+
+                  <!-- Collapsible Quick Filters under 历史记录 -->
+                  <Border IsVisible="{Binding IsHistoryTabVisible}"
+                          Margin="14,2,0,6"
+                          Padding="10,4,0,4"
+                          BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                          BorderThickness="1.5,0,0,0">
+                    <StackPanel Spacing="12">
+                      <!-- Date Quick-Jumps -->
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="时间范围"
+                                   FontSize="11"
+                                   FontWeight="Medium"
+                                   Margin="10,2,0,3"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <Button Classes="nav"
+                                Classes.active="{Binding IsDateAll}"
+                                IsEnabled="{Binding CanFilterHistory}"
+                                Command="{Binding SelectDateRangeCommand}"
+                                CommandParameter="all"
+                                Padding="10,5"
+                                FontSize="12"
+                                AutomationProperties.Name="全部时间">
+                          <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource IconCalendar}" Width="14" Height="14" />
+                            <TextBlock Text="全部时间" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="nav"
+                                Classes.active="{Binding IsDateToday}"
+                                IsEnabled="{Binding CanFilterHistory}"
+                                Command="{Binding SelectDateRangeCommand}"
+                                CommandParameter="today"
+                                Padding="10,5"
+                                FontSize="12"
+                                AutomationProperties.Name="今天">
+                          <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource IconToday}" Width="14" Height="14" />
+                            <TextBlock Text="今天" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="nav"
+                                Classes.active="{Binding IsDateYesterday}"
+                                IsEnabled="{Binding CanFilterHistory}"
+                                Command="{Binding SelectDateRangeCommand}"
+                                CommandParameter="yesterday"
+                                Padding="10,5"
+                                FontSize="12"
+                                AutomationProperties.Name="昨天">
+                          <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource IconClock}" Width="14" Height="14" />
+                            <TextBlock Text="昨天" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="nav"
+                                Classes.active="{Binding IsDateWeek}"
+                                IsEnabled="{Binding CanFilterHistory}"
+                                Command="{Binding SelectDateRangeCommand}"
+                                CommandParameter="week"
+                                Padding="10,5"
+                                FontSize="12"
+                                AutomationProperties.Name="过去 7 天">
+                          <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource IconWeek}" Width="14" Height="14" />
+                            <TextBlock Text="过去 7 天" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+
+                      <!-- Synced Devices Quick-Filter -->
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="同步设备"
+                                   FontSize="11"
+                                   FontWeight="Medium"
+                                   Margin="10,0,0,3"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <Button Classes="nav"
+                                Classes.device-active="{Binding IsDeviceAll}"
+                                IsEnabled="{Binding CanFilterHistory}"
+                                Command="{Binding SelectDeviceFilterCommand}"
+                                CommandParameter="all"
+                                Padding="10,5"
+                                FontSize="12"
+                                AutomationProperties.Name="所有设备">
+                          <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Data="{StaticResource IconDevices}" Width="14" Height="14" Foreground="{DynamicResource SecondaryBrush}" />
+                            <TextBlock Text="所有设备" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <ItemsControl ItemsSource="{Binding Devices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DeviceItemViewModel">
+                              <Button Classes="nav"
+                                      IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanFilterHistory}"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectDeviceFilterCommand}"
+                                      CommandParameter="{Binding Id}"
+                                      Padding="10,5"
+                                      FontSize="12"
+                                      AutomationProperties.Name="{Binding Name}">
+                                <StackPanel Orientation="Horizontal" Spacing="9">
+                                  <PathIcon Data="{StaticResource IconLaptop}" Width="14" Height="14" Foreground="{DynamicResource SecondaryBrush}" />
+                                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                              </Button>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- 2. 采集与浏览器 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsCollectionTabVisible}"
                           IsEnabled="{Binding IsConnected}"
@@ -260,6 +304,8 @@
                       <TextBlock Text="采集与浏览器" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
+
+                  <!-- 3. 设备管理 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsDevicesTabVisible}"
                           IsEnabled="{Binding IsConnected}"
@@ -270,6 +316,8 @@
                       <TextBlock Text="设备管理" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
+
+                  <!-- 4. 连接与设置 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsConnectionTabVisible}"
                           Command="{Binding SelectConnectionTabCommand}"
@@ -279,9 +327,10 @@
                       <TextBlock Text="连接与设置" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
+
                 </StackPanel>
-              </Border>
-            </Grid>
+              </StackPanel>
+            </ScrollViewer>
           </Border>
 
           <!-- Main Content Area -->
@@ -997,13 +1046,51 @@
                 BorderThickness="0,1,0,0"
                 Padding="14,0">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-            <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
             <TextBlock Grid.Column="1" Text="{Binding BackgroundStatus}" FontSize="11" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
             <Button Grid.Column="2" Classes="secondary" Content="{Binding BackgroundToggleLabel}" FontSize="11" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center" Command="{Binding ToggleBackgroundCollectionCommand}" />
             <TextBlock Grid.Column="3" Text="{Binding Platform}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
           </Grid>
         </Border>
       </Grid>
+    </Border>
+
+    <!-- Floating Toast Notification (Top-Center) -->
+    <Border HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Margin="0,54,0,0"
+            MaxWidth="480"
+            Padding="14,9,10,9"
+            CornerRadius="999"
+            Background="{DynamicResource SurfaceContainerLowestBrush}"
+            BorderBrush="{DynamicResource OutlineVariantBrush}"
+            BorderThickness="1"
+            BoxShadow="0 10 28 -4 #2A0F172A, 0 2 6 -1 #120F172A"
+            IsVisible="{Binding IsToastVisible}"
+            IsHitTestVisible="{Binding IsToastVisible}">
+      <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                 Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsToastSuccess}" />
+        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                 Fill="{DynamicResource ErrorBrush}" IsVisible="{Binding IsToastError}" />
+        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                 Fill="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsToastInfo}" />
+        <TextBlock Text="{Binding ToastMessage}"
+                   FontSize="12"
+                   FontWeight="Medium"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis"
+                   MaxWidth="400"
+                   Foreground="{DynamicResource OnSurfaceBrush}" />
+        <Button Classes="ghost"
+                Content="✕"
+                FontSize="10"
+                Width="20" Height="20"
+                Padding="0"
+                HorizontalContentAlignment="Center"
+                VerticalContentAlignment="Center"
+                Command="{Binding DismissToastCommand}"
+                AutomationProperties.Name="关闭提示" />
+      </StackPanel>
     </Border>
 
     <!-- 8-Direction Resize Grips -->

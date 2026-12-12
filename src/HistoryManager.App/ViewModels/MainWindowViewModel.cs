@@ -146,6 +146,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IBackgroundCollectionService _backgroundCollector;
 
     private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _toastCts;
     private HistoryCursor? _nextHistoryCursor;
 
     [ObservableProperty]
@@ -158,7 +159,7 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isDarkTheme;
 
     [ObservableProperty]
-    private int _selectedNavIndex;
+    private int _selectedNavIndex = 3;
 
     [ObservableProperty]
     private bool _isConnected;
@@ -276,6 +277,20 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private string _statusMessage = "就绪";
+
+    [ObservableProperty]
+    private string _toastMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isToastVisible;
+
+    [ObservableProperty]
+    private bool _isToastError;
+
+    [ObservableProperty]
+    private bool _isToastSuccess;
+
+    public bool IsToastInfo => !IsToastError && !IsToastSuccess;
 
     [ObservableProperty]
     private string _verificationLog = "等待操作...";
@@ -640,7 +655,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (item is null || string.IsNullOrWhiteSpace(item.Title)) return;
         CopyTextRequested?.Invoke(item.Title);
-        StatusMessage = "已复制页面标题。";
+        ShowToast("已复制页面标题。");
     }
 
     [RelayCommand]
@@ -648,7 +663,59 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (item is null || string.IsNullOrWhiteSpace(item.Url)) return;
         CopyTextRequested?.Invoke(item.Url);
-        StatusMessage = $"已复制链接：{item.Domain}";
+        ShowToast($"已复制链接：{item.Domain}");
+    }
+
+    [RelayCommand]
+    private void DismissToast()
+    {
+        _toastCts?.Cancel();
+        IsToastVisible = false;
+    }
+
+    partial void OnStatusMessageChanged(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && value != "就绪")
+        {
+            ShowToast(value);
+        }
+    }
+
+    partial void OnIsToastErrorChanged(bool value) => OnPropertyChanged(nameof(IsToastInfo));
+    partial void OnIsToastSuccessChanged(bool value) => OnPropertyChanged(nameof(IsToastInfo));
+
+    public void ShowToast(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        var isErr = message.Contains("失败") || message.Contains("拦截") || message.Contains("无法") ||
+                    message.Contains("不能为空") || message.Contains("先将") || message.Contains("未发现");
+        var isOk = !isErr && (message.Contains("已复制") || message.Contains("已保存") || message.Contains("已导出") ||
+                              message.Contains("已删除") || message.Contains("已软删除") || message.Contains("已批量") ||
+                              message.Contains("已连接") || message.Contains("已自动连接") || message.Contains("完成") ||
+                              message.Contains("已加载") || message.Contains("已发现") || message.Contains("已停用") ||
+                              message.Contains("已重新启用") || message.Contains("已更名"));
+
+        ToastMessage = message;
+        IsToastError = isErr;
+        IsToastSuccess = isOk;
+        IsToastVisible = true;
+
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+        _toastCts = new CancellationTokenSource();
+        var ct = _toastCts.Token;
+        var durationMs = isErr ? 4500 : 2800;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(durationMs, ct);
+                Dispatcher.UIThread.Post(() => IsToastVisible = false);
+            }
+            catch (OperationCanceledException) { }
+        }, ct);
     }
 
     [RelayCommand]
