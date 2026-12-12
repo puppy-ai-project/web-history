@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using HistoryManager.Collectors;
 using HistoryManager.Core.Interfaces;
+using HistoryManager.Core.Rules;
 using HistoryManager.Infrastructure.Settings;
 using HistoryManager.Infrastructure.Sync;
 using Microsoft.Extensions.Logging;
@@ -12,6 +13,7 @@ public interface IBackgroundCollectionService : IDisposable
     bool IsPaused { get; set; }
     event Action<string>? StatusUpdated;
     event Action<int>? VisitsUploaded;
+    event Action<string, long>? DeviceHeartbeatUpdated;
     void Start(TimeSpan? interval = null);
     Task StopAsync();
 }
@@ -27,6 +29,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
 {
     private readonly IBrowserDiscovery _browserDiscovery;
     private readonly IInstallationIdentityService _identityService;
+    private readonly IDeviceRepository _deviceRepository;
     private readonly IHistorySyncOrchestrator _orchestrator;
     private readonly ILogger<BackgroundCollectionService> _logger;
 
@@ -37,19 +40,23 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _debounceCts;
     private Task? _loopTask;
+    private DateTimeOffset _lastHeartbeatAt = DateTimeOffset.MinValue;
 
     public bool IsPaused { get; set; }
     public event Action<string>? StatusUpdated;
     public event Action<int>? VisitsUploaded;
+    public event Action<string, long>? DeviceHeartbeatUpdated;
 
     public BackgroundCollectionService(
         IBrowserDiscovery browserDiscovery,
         IInstallationIdentityService identityService,
+        IDeviceRepository deviceRepository,
         IHistorySyncOrchestrator orchestrator,
         ILogger<BackgroundCollectionService> logger)
     {
         _browserDiscovery = browserDiscovery;
         _identityService = identityService;
+        _deviceRepository = deviceRepository;
         _orchestrator = orchestrator;
         _logger = logger;
     }
@@ -226,15 +233,25 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             totalUploaded += summary.UploadedLocalVisits;
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var nowUtcUs = TimestampConverter.ToUnixUtcMicroseconds(now);
         if (totalUploaded > 0)
         {
+            _lastHeartbeatAt = now;
             VisitsUploaded?.Invoke(totalUploaded);
+            DeviceHeartbeatUpdated?.Invoke(deviceId, nowUtcUs);
+        }
+        else if (now - _lastHeartbeatAt >= TimeSpan.FromSeconds(15))
+        {
+            await _deviceRepository.TouchLastSeenAsync(deviceId, nowUtcUs, ct);
+            _lastHeartbeatAt = now;
+            DeviceHeartbeatUpdated?.Invoke(deviceId, nowUtcUs);
         }
 
-        var watchLabel = _watchers.Count > 0 ? $"实时监听 ({_watchers.Count} 目录)" : "定时轮询";
+        var watchLabel = _watchers.Count > 0 ? "实时监听" : "定时轮询";
         StatusUpdated?.Invoke(totalUploaded > 0
-            ? $"{watchLabel}：上传 {totalUploaded} 条 ({DateTime.Now:HH:mm:ss})"
-            : $"{watchLabel}运行中 ({DateTime.Now:HH:mm:ss})");
+            ? $"{watchLabel} · 已上传 {totalUploaded} 条 · {DateTime.Now:HH:mm:ss}"
+            : $"{watchLabel}运行中 · {DateTime.Now:HH:mm:ss}");
     }
 
     private void DisposeWatchers()

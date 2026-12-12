@@ -16,6 +16,7 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
     };
 
     private readonly string _filePath;
+    private readonly SemaphoreSlim _ioLock = new(1, 1);
 
     public JsonConnectionSettingsStore()
         : this(GetDefaultSettingsPath())
@@ -35,35 +36,55 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
 
     public async Task<ConnectionSettings> LoadAsync(CancellationToken ct = default)
     {
-        if (!File.Exists(_filePath))
-            return new ConnectionSettings(null);
-
+        await _ioLock.WaitAsync(ct);
         try
         {
-            await using var stream = File.OpenRead(_filePath);
-            var settings = await JsonSerializer.DeserializeAsync<ConnectionSettings>(stream, JsonOptions, ct);
-            return settings ?? new ConnectionSettings(null);
+            if (!File.Exists(_filePath))
+                return new ConnectionSettings(null);
+
+            try
+            {
+                await using var stream = File.OpenRead(_filePath);
+                var settings = await JsonSerializer.DeserializeAsync<ConnectionSettings>(stream, JsonOptions, ct);
+                return settings ?? new ConnectionSettings(null);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return new ConnectionSettings(null);
+            }
         }
-        catch
+        finally
         {
-            return new ConnectionSettings(null);
+            _ioLock.Release();
         }
     }
 
     public async Task SaveAsync(ConnectionSettings settings, CancellationToken ct = default)
     {
-        var dir = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrEmpty(dir))
+        await _ioLock.WaitAsync(ct);
+        try
         {
-            Directory.CreateDirectory(dir);
-        }
+            var dir = Path.GetDirectoryName(_filePath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
 
-        var tempPath = _filePath + ".tmp";
-        await using (var stream = File.Create(tempPath))
+            var tempPath = _filePath + ".tmp";
+            await using (var stream = File.Create(tempPath))
+            {
+                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, ct);
+            }
+
+            File.Move(tempPath, _filePath, overwrite: true);
+        }
+        finally
         {
-            await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, ct);
+            _ioLock.Release();
         }
-
-        File.Move(tempPath, _filePath, overwrite: true);
     }
 }

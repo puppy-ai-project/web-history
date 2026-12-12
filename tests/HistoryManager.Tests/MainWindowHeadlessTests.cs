@@ -80,7 +80,7 @@ public sealed class MainWindowHeadlessTests
         var orchestrator = new Infrastructure.Sync.HistorySyncOrchestrator(deviceRepo, historyRepo, queue, Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Sync.HistorySyncOrchestrator>.Instance);
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
-        var bg = new App.Services.BackgroundCollectionService(discovery, identity, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<App.Services.BackgroundCollectionService>.Instance);
+        var bg = new App.Services.BackgroundCollectionService(discovery, identity, deviceRepo, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<App.Services.BackgroundCollectionService>.Instance);
         return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
     }
 

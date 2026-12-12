@@ -35,49 +35,43 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
 
         var limit = Math.Clamp(query.Limit, 1, 500);
-        var sql = new StringBuilder("""
-            SELECT id, device_id, browser, profile_id, database_generation, visit_id,
-                   raw_visit_time, visited_at, url, title, domain, duration_us,
-                   source_type, created_at, deleted_at
-            FROM visits
-            WHERE deleted_at IS NULL
-            """);
-        var args = new List<TursoArg>();
+        var whereSql = new StringBuilder("WHERE deleted_at IS NULL");
+        var filterArgs = new List<TursoArg>();
 
         if (!string.IsNullOrWhiteSpace(query.DeviceId))
         {
-            sql.Append(" AND device_id = ?");
-            args.Add(TursoArg.Text(query.DeviceId));
+            whereSql.Append(" AND device_id = ?");
+            filterArgs.Add(TursoArg.Text(query.DeviceId));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Browser))
         {
-            sql.Append(" AND browser = ?");
-            args.Add(TursoArg.Text(query.Browser));
+            whereSql.Append(" AND browser = ?");
+            filterArgs.Add(TursoArg.Text(query.Browser));
         }
 
         if (!string.IsNullOrWhiteSpace(query.ProfileId))
         {
-            sql.Append(" AND profile_id = ?");
-            args.Add(TursoArg.Text(query.ProfileId));
+            whereSql.Append(" AND profile_id = ?");
+            filterArgs.Add(TursoArg.Text(query.ProfileId));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Domain))
         {
-            sql.Append(" AND domain = ?");
-            args.Add(TursoArg.Text(query.Domain.ToLowerInvariant()));
+            whereSql.Append(" AND domain = ?");
+            filterArgs.Add(TursoArg.Text(query.Domain.ToLowerInvariant()));
         }
 
         if (query.FromUtcUs.HasValue)
         {
-            sql.Append(" AND visited_at >= ?");
-            args.Add(TursoArg.Integer(query.FromUtcUs.Value));
+            whereSql.Append(" AND visited_at >= ?");
+            filterArgs.Add(TursoArg.Integer(query.FromUtcUs.Value));
         }
 
         if (query.ToUtcUs.HasValue)
         {
-            sql.Append(" AND visited_at <= ?");
-            args.Add(TursoArg.Integer(query.ToUtcUs.Value));
+            whereSql.Append(" AND visited_at <= ?");
+            filterArgs.Add(TursoArg.Integer(query.ToUtcUs.Value));
         }
 
         if (!string.IsNullOrWhiteSpace(query.SearchText))
@@ -86,41 +80,60 @@ public sealed class TursoHistoryRepository : IHistoryRepository
             switch (query.SearchField)
             {
                 case SearchFieldKind.Title:
-                    sql.Append(" AND title LIKE ? ESCAPE '\\'");
-                    args.Add(TursoArg.Text(pattern));
+                    whereSql.Append(" AND title LIKE ? ESCAPE '\\'");
+                    filterArgs.Add(TursoArg.Text(pattern));
                     break;
                 case SearchFieldKind.Url:
-                    sql.Append(" AND url LIKE ? ESCAPE '\\'");
-                    args.Add(TursoArg.Text(pattern));
+                    whereSql.Append(" AND url LIKE ? ESCAPE '\\'");
+                    filterArgs.Add(TursoArg.Text(pattern));
                     break;
                 case SearchFieldKind.Domain:
-                    sql.Append(" AND domain LIKE ? ESCAPE '\\'");
-                    args.Add(TursoArg.Text(pattern));
+                    whereSql.Append(" AND domain LIKE ? ESCAPE '\\'");
+                    filterArgs.Add(TursoArg.Text(pattern));
                     break;
                 default:
-                    sql.Append(" AND (url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR domain LIKE ? ESCAPE '\\')");
-                    args.Add(TursoArg.Text(pattern));
-                    args.Add(TursoArg.Text(pattern));
-                    args.Add(TursoArg.Text(pattern));
+                    whereSql.Append(" AND (url LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR domain LIKE ? ESCAPE '\\')");
+                    filterArgs.Add(TursoArg.Text(pattern));
+                    filterArgs.Add(TursoArg.Text(pattern));
+                    filterArgs.Add(TursoArg.Text(pattern));
                     break;
             }
         }
 
+        var pageSql = new StringBuilder("""
+            SELECT id, device_id, browser, profile_id, database_generation, visit_id,
+                   raw_visit_time, visited_at, url, title, domain, duration_us,
+                   source_type, created_at, deleted_at
+            FROM visits
+            """);
+        pageSql.Append(' ').Append(whereSql);
+        var pageArgs = new List<TursoArg>(filterArgs);
+
         if (query.Cursor is not null)
         {
-            sql.Append(" AND (visited_at < ? OR (visited_at = ? AND id < ?))");
-            args.Add(TursoArg.Integer(query.Cursor.VisitedAtUtcUs));
-            args.Add(TursoArg.Integer(query.Cursor.VisitedAtUtcUs));
-            args.Add(TursoArg.Text(query.Cursor.Id));
+            pageSql.Append(" AND (visited_at < ? OR (visited_at = ? AND id < ?))");
+            pageArgs.Add(TursoArg.Integer(query.Cursor.VisitedAtUtcUs));
+            pageArgs.Add(TursoArg.Integer(query.Cursor.VisitedAtUtcUs));
+            pageArgs.Add(TursoArg.Text(query.Cursor.Id));
         }
 
-        sql.Append(" ORDER BY visited_at DESC, id DESC LIMIT ?");
-        args.Add(TursoArg.Integer(limit + 1));
+        pageSql.Append(" ORDER BY visited_at DESC, id DESC LIMIT ?");
+        pageArgs.Add(TursoArg.Integer(limit + 1));
+
+        var statements = new List<TursoStatement>
+        {
+            new(pageSql.ToString(), pageArgs)
+        };
+
+        if (query.Cursor is null)
+        {
+            statements.Add(new TursoStatement($"SELECT COUNT(*) FROM visits {whereSql}", filterArgs));
+        }
 
         var results = await _client.ExecutePipelineAsync(
             uri,
             token,
-            [new TursoStatement(sql.ToString(), args)],
+            statements,
             ct);
 
         var rows = results.FirstOrDefault()?.Rows ?? [];
@@ -128,11 +141,20 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var pageRows = hasMore ? rows.Take(limit).ToList() : rows;
         var visits = pageRows.Select(MapVisit).ToList();
 
+        long? totalCount = null;
+        if (query.Cursor is null &&
+            results.Count > 1 &&
+            results[1].Rows.Count > 0 &&
+            long.TryParse(results[1].Rows[0][0], out var parsedCount))
+        {
+            totalCount = parsedCount;
+        }
+
         HistoryCursor? nextCursor = hasMore && visits.Count > 0
             ? new HistoryCursor(visits[^1].VisitedAtUtcUs, visits[^1].Id)
             : null;
 
-        return new PagedResult<Visit>(visits, nextCursor, hasMore);
+        return new PagedResult<Visit>(visits, nextCursor, hasMore, totalCount);
     }
 
     /// <summary>

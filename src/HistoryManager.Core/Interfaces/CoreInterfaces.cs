@@ -24,6 +24,7 @@ public interface IDeviceRepository
     Task UpsertAsync(Device device, CancellationToken ct = default);
     Task RenameAsync(string deviceId, string newName, long updatedAtUtcUs, CancellationToken ct = default);
     Task SetDisabledAsync(string deviceId, long? disabledAtUtcUs, long updatedAtUtcUs, CancellationToken ct = default);
+    Task TouchLastSeenAsync(string deviceId, long lastSeenAtUtcUs, CancellationToken ct = default);
     Task<bool> DeleteDisabledEmptyDeviceAsync(string deviceId, CancellationToken ct = default);
 }
 
@@ -55,7 +56,8 @@ public sealed record ConnectionSettings(
     string? TursoUrl,
     string? DeviceId = null,
     string? DeviceName = null,
-    string CloudProviderId = "turso");
+    string CloudProviderId = "turso",
+    string ThemeMode = "system");
 
 public interface IConnectionSettingsStore
 {

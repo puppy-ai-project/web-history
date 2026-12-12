@@ -12,12 +12,63 @@
         MinWidth="840"
         MinHeight="560"
         SystemDecorations="None"
-        Background="{DynamicResource SurfaceBrush}">
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+  <Window.Styles>
+    <!-- macOS Traffic-Light Window Controls -->
+    <Style Selector="Button.mac-dot">
+      <Setter Property="Width" Value="13" />
+      <Setter Property="Height" Value="13" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.mac-close">
+      <Setter Property="Background" Value="#FF5F56" />
+    </Style>
+    <Style Selector="Button.mac-close:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FF5F56" />
+    </Style>
+    <Style Selector="Button.mac-close:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E0443E" />
+    </Style>
+    <Style Selector="Button.mac-min">
+      <Setter Property="Background" Value="#FFBD2E" />
+    </Style>
+    <Style Selector="Button.mac-min:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFBD2E" />
+    </Style>
+    <Style Selector="Button.mac-min:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#DEA123" />
+    </Style>
+    <Style Selector="Button.mac-max">
+      <Setter Property="Background" Value="#27C93F" />
+    </Style>
+    <Style Selector="Button.mac-max:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#27C93F" />
+    </Style>
+    <Style Selector="Button.mac-max:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1AAB29" />
+    </Style>
+    <Style Selector="StackPanel.mac-lights Path.mac-icon">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="StackPanel.mac-lights:pointerover Path.mac-icon">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </Window.Styles>
 
   <Grid>
-    <!-- Main Chrome Layout -->
-    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="1">
-      <Grid RowDefinitions="40,*,32">
+    <!-- Main Chrome Layout (Rounded Window Frame) -->
+    <Border x:Name="WindowChromeClip"
+            CornerRadius="12"
+            ClipToBounds="True"
+            Background="{DynamicResource SurfaceBrush}">
+      <Grid>
+      <Grid RowDefinitions="40,*">
 
         <!-- Custom TitleBar -->
         <Grid Grid.Row="0"
@@ -30,35 +81,47 @@
           <!-- macOS Window Controls (Left) -->
           <StackPanel Grid.Column="0"
                       x:Name="LeftWindowControls"
+                      Classes="mac-lights"
                       Orientation="Horizontal"
                       Spacing="8"
                       Margin="14,0,8,0"
+                      Background="Transparent"
                       VerticalAlignment="Center"
                       IsVisible="{Binding WindowControlsOnLeft}">
             <Button x:Name="MacCloseButton"
-                    Width="13" Height="13"
-                    CornerRadius="7"
-                    Padding="0"
-                    Background="#FF5F56"
+                    Classes="mac-dot mac-close"
                     Command="{Binding CloseCommand}"
                     AutomationProperties.Name="关闭窗口"
-                    ToolTip.Tip="关闭" />
+                    ToolTip.Tip="关闭">
+              <Path Classes="mac-icon"
+                    Data="M3.2,3.2 L7.8,7.8 M7.8,3.2 L3.2,7.8"
+                    Stroke="#5A0000"
+                    StrokeThickness="1.4"
+                    StrokeLineCap="Round"
+                    Width="11" Height="11" />
+            </Button>
             <Button x:Name="MacMinimizeButton"
-                    Width="13" Height="13"
-                    CornerRadius="7"
-                    Padding="0"
-                    Background="#FFBD2E"
+                    Classes="mac-dot mac-min"
                     Command="{Binding MinimizeCommand}"
                     AutomationProperties.Name="最小化窗口"
-                    ToolTip.Tip="最小化" />
+                    ToolTip.Tip="最小化">
+              <Path Classes="mac-icon"
+                    Data="M2.6,5.5 L8.4,5.5"
+                    Stroke="#8A4B00"
+                    StrokeThickness="1.4"
+                    StrokeLineCap="Round"
+                    Width="11" Height="11" />
+            </Button>
             <Button x:Name="MacMaximizeButton"
-                    Width="13" Height="13"
-                    CornerRadius="7"
-                    Padding="0"
-                    Background="#27C93F"
+                    Classes="mac-dot mac-max"
                     Command="{Binding ToggleMaximizeCommand}"
                     AutomationProperties.Name="{Binding MaximizeButtonLabel}"
-                    ToolTip.Tip="{Binding MaximizeButtonLabel}" />
+                    ToolTip.Tip="{Binding MaximizeButtonLabel}">
+              <Path Classes="mac-icon"
+                    Data="M2.8,2.8 L6.8,2.8 L2.8,6.8 Z M8.2,8.2 L4.2,8.2 L8.2,4.2 Z"
+                    Fill="#005E00"
+                    Width="11" Height="11" />
+            </Button>
           </StackPanel>
 
           <!-- Window Title -->
@@ -71,18 +134,24 @@
                      Margin="10,0"
                      IsHitTestVisible="False" />
 
-          <!-- Theme Toggle + Windows Window Controls (Right) -->
+          <!-- Preferences Gear Icon + Windows Window Controls (Right) -->
           <StackPanel Grid.Column="2"
                       Orientation="Horizontal"
                       Spacing="6"
                       VerticalAlignment="Center"
                       Margin="0,0,10,0">
-            <Button x:Name="ThemeToggleButton"
-                    Classes="secondary"
-                    Content="切换主题"
-                    Padding="10,4"
-                    Command="{Binding ToggleThemeCommand}"
-                    AutomationProperties.Name="切换浅色或深色主题" />
+            <Button x:Name="PreferencesButton"
+                    Classes="ghost"
+                    Width="28" Height="28"
+                    Padding="0"
+                    CornerRadius="8"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Command="{Binding OpenPreferencesCommand}"
+                    ToolTip.Tip="偏好设置"
+                    AutomationProperties.Name="偏好设置">
+              <PathIcon Data="{StaticResource IconSettings}" Width="15" Height="15" />
+            </Button>
 
             <StackPanel x:Name="RightWindowControls"
                         Orientation="Horizontal"
@@ -115,8 +184,9 @@
                   Background="{DynamicResource SurfaceContainerLowBrush}"
                   BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                   BorderThickness="0,1,1,0"
-                  Padding="16,20,16,16">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  Padding="16,20,16,14">
+            <Grid RowDefinitions="*,Auto">
+              <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="18">
 
                 <!-- App Identity -->
@@ -275,6 +345,7 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DeviceItemViewModel">
                               <Button Classes="nav"
+                                      Classes.device-active="{Binding IsFilterSelected}"
                                       IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanFilterHistory}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectDeviceFilterCommand}"
                                       CommandParameter="{Binding Id}"
@@ -317,20 +388,43 @@
                     </StackPanel>
                   </Button>
 
-                  <!-- 4. 连接与设置 -->
+                  <!-- 4. 存储设置 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsConnectionTabVisible}"
                           Command="{Binding SelectConnectionTabCommand}"
-                          AutomationProperties.Name="连接与设置">
+                          AutomationProperties.Name="存储设置">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconSettings}" Width="15" Height="15" />
-                      <TextBlock Text="连接与设置" VerticalAlignment="Center" />
+                      <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" />
+                      <TextBlock Text="存储设置" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
 
                 </StackPanel>
               </StackPanel>
-            </ScrollViewer>
+              </ScrollViewer>
+
+              <!-- Sidebar Footer: Live Sync / Background Collection Status -->
+              <Border Grid.Row="1"
+                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                      BorderThickness="0,1,0,0"
+                      Margin="0,12,0,0"
+                      Padding="6,12,6,2">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                           Fill="{DynamicResource SuccessBrush}"
+                           IsVisible="{Binding !IsBackgroundPaused}" />
+                  <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                           Fill="{DynamicResource WarningBrush}"
+                           IsVisible="{Binding IsBackgroundPaused}" />
+                  <TextBlock Text="{Binding BackgroundStatus}"
+                             FontSize="11"
+                             TextWrapping="Wrap"
+                             MaxWidth="200"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                </StackPanel>
+              </Border>
+            </Grid>
           </Border>
 
           <!-- Main Content Area -->
@@ -671,8 +765,8 @@
                                                 Padding="12,10"
                                                 CornerRadius="8"
                                                 Background="{DynamicResource SurfaceContainerLowBrush}">
-                                          <StackPanel Spacing="8">
-                                            <Grid ColumnDefinitions="Auto,Auto,*">
+                                          <StackPanel Spacing="6">
+                                            <Grid ColumnDefinitions="Auto,44,*">
                                               <Button Grid.Column="0"
                                                       Classes="ghost"
                                                       Width="26" Height="26"
@@ -691,18 +785,18 @@
                                                          Text="名称"
                                                          FontSize="11"
                                                          FontWeight="SemiBold"
-                                                         Margin="0,5,8,0"
+                                                         Margin="0,6,8,0"
                                                          VerticalAlignment="Top"
                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                               <TextBlock Grid.Column="2"
                                                          Text="{Binding Title}"
                                                          FontSize="12.5"
-                                                         Margin="0,3,0,0"
+                                                         Margin="0,4,0,0"
                                                          TextWrapping="Wrap"
-                                                         VerticalAlignment="Center"
+                                                         VerticalAlignment="Top"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto,Auto,*">
+                                            <Grid ColumnDefinitions="Auto,44,*">
                                               <Button Grid.Column="0"
                                                       Classes="ghost"
                                                       Width="26" Height="26"
@@ -721,17 +815,44 @@
                                                          Text="网址"
                                                          FontSize="11"
                                                          FontWeight="SemiBold"
-                                                         Margin="0,5,8,0"
+                                                         Margin="0,6,8,0"
                                                          VerticalAlignment="Top"
                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                               <TextBlock Grid.Column="2"
                                                          Text="{Binding Url}"
                                                          FontFamily="Menlo, Consolas, monospace"
                                                          FontSize="12"
-                                                         Margin="0,4,0,0"
+                                                         Margin="0,5,0,0"
+                                                         TextWrapping="Wrap"
+                                                         VerticalAlignment="Top"
+                                                         Foreground="{DynamicResource PrimaryBrush}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="Auto,44,*">
+                                              <Border Grid.Column="0"
+                                                      Width="26" Height="26"
+                                                      Margin="0,0,6,0"
+                                                      VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconGlobe}"
+                                                          Width="13" Height="13"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Opacity="0.6"
+                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              </Border>
+                                              <TextBlock Grid.Column="1"
+                                                         Text="Profile"
+                                                         FontSize="11"
+                                                         FontWeight="SemiBold"
+                                                         Margin="0,0,8,0"
+                                                         VerticalAlignment="Center"
+                                                         Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              <TextBlock Grid.Column="2"
+                                                         Text="{Binding ProfileId}"
+                                                         FontFamily="Menlo, Consolas, monospace"
+                                                         FontSize="12"
                                                          TextWrapping="Wrap"
                                                          VerticalAlignment="Center"
-                                                         Foreground="{DynamicResource PrimaryBrush}" />
+                                                         Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
                                           </StackPanel>
                                         </Border>
@@ -751,26 +872,28 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <!-- Sleek Load-More Footer (ready for future infinite scroll) -->
-                    <Border IsVisible="{Binding HasMoreHistory}"
-                            HorizontalAlignment="Center"
-                            Margin="0,4,0,8">
-                      <Button Classes="ghost"
-                              Command="{Binding LoadMoreHistoryCommand}"
-                              IsEnabled="{Binding CanFilterHistory}"
-                              Padding="24,9"
-                              AutomationProperties.Name="加载更多历史记录">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <TextBlock Text="加载更多历史记录"
-                                     FontSize="12"
-                                     FontWeight="Medium"
-                                     Foreground="{DynamicResource PrimaryBrush}" />
-                          <TextBlock Text="↓"
-                                     FontSize="12"
-                                     Foreground="{DynamicResource PrimaryBrush}" />
-                        </StackPanel>
-                      </Button>
-                    </Border>
+                    <!-- Infinite Scroll Footer Indicator -->
+                    <StackPanel HorizontalAlignment="Center"
+                                Margin="0,6,0,12"
+                                Spacing="4">
+                      <Border IsVisible="{Binding IsLoadingMore}"
+                              Background="{DynamicResource SurfaceContainerLowBrush}"
+                              BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                              BorderThickness="1"
+                              CornerRadius="999"
+                              Padding="16,6">
+                        <TextBlock Text="正在加载更多历史记录..."
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource PrimaryBrush}" />
+                      </Border>
+                      <TextBlock IsVisible="{Binding ShowEndOfHistory}"
+                                 Text="— 已加载全部历史记录 —"
+                                 FontSize="11.5"
+                                 Opacity="0.65"
+                                 HorizontalAlignment="Center"
+                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
                   </StackPanel>
                 </ScrollViewer>
 
@@ -829,87 +952,196 @@
             <ScrollViewer IsVisible="{Binding !IsHistoryTabVisible}" Padding="28,22">
               <Grid MaxWidth="920" HorizontalAlignment="Stretch">
 
-                <!-- Tab 0: Connection & Registration -->
+                <!-- Tab 0: Cloud Connection -->
                 <Border IsVisible="{Binding IsConnectionTabVisible}"
                         Background="{DynamicResource SurfaceContainerLowestBrush}"
                         BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                         BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="24">
-                  <StackPanel Spacing="16">
-                    <StackPanel Spacing="4">
-                      <TextBlock Text="云端连接与本机注册"
-                                 FontSize="20"
-                                 FontWeight="Bold"
-                                 Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <TextBlock Text="远端历史记录采用可查询的明文列 + TLS 传输，由你自有云端数据库保存；Token 仅存系统钥匙串，不写日志或明文 JSON。"
-                                 TextWrapping="Wrap"
-                                 FontSize="12"
-                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                      <TextBlock Text="云端存储平台" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <ComboBox x:Name="CloudProviderCombo"
-                                CornerRadius="8"
-                                HorizontalAlignment="Stretch"
-                                ItemsSource="{Binding AvailableCloudProviders}"
-                                SelectedItem="{Binding SelectedCloudProvider}"
-                                AutomationProperties.Name="选择云端存储平台">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate x:DataType="interfaces:ICloudStorageProvider">
-                            <TextBlock Text="{Binding DisplayName}" />
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                      <TextBlock Text="数据库 URL / Endpoint" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <TextBox x:Name="TursoUrlInput"
-                               CornerRadius="8"
-                               Text="{Binding TursoUrl}"
-                               Watermark="例如：libsql://your-db-org.turso.io 或 https://..."
-                               AutomationProperties.Name="数据库 URL" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="6">
-                      <TextBlock Text="Auth Token" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <TextBox x:Name="TursoTokenInput"
-                               CornerRadius="8"
-                               Text="{Binding TursoToken}"
-                               PasswordChar="•"
-                               Watermark="粘贴数据库 Token"
-                               AutomationProperties.Name="Auth Token" />
-                    </StackPanel>
-
-                    <Grid ColumnDefinitions="*,*">
-                      <StackPanel Grid.Column="0" Spacing="6" Margin="0,0,8,0">
-                        <TextBlock Text="本机设备名称" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        <TextBox CornerRadius="8" Text="{Binding CurrentDeviceName}" Watermark="例如：MacBook Pro" />
+                        CornerRadius="14"
+                        Padding="28,24">
+                  <StackPanel Spacing="20">
+                    <!-- Header + Connection Status Pill -->
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="存储设置"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <TextBlock Text="远端历史记录采用可查询明文 + TLS 直连你自有的云端数据库；Token 仅存于系统安全钥匙串，不写日志或明文 JSON。"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Spacing="6" Margin="8,0,0,0">
-                        <TextBlock Text="本机安装 UUID（自动持久化）" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        <TextBox CornerRadius="8" Text="{Binding CurrentDeviceId}" IsReadOnly="True" />
-                      </StackPanel>
+                      <Border Grid.Column="1"
+                              VerticalAlignment="Top"
+                              Background="{DynamicResource SurfaceContainerLowBrush}"
+                              BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                              BorderThickness="1"
+                              CornerRadius="999"
+                              Padding="12,5"
+                              Margin="16,2,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsConnected}" />
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}" IsVisible="{Binding !IsConnected}" />
+                          <TextBlock Text="{Binding ConnectionBadgeLabel}" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        </StackPanel>
+                      </Border>
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <Button Classes="secondary" Content="保存连接信息" Command="{Binding SaveConnectionCommand}" IsEnabled="{Binding !IsBusy}" />
-                      <Button Classes="primary" Content="连接测试、建表并注册本机" Command="{Binding TestAndInitializeCommand}" IsEnabled="{Binding !IsBusy}" />
-                    </StackPanel>
-
-                    <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                    <!-- Section 1: Cloud Provider & Credentials -->
+                    <Border Background="{DynamicResource SurfaceBrush}"
                             BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                             BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="14">
-                      <TextBlock Text="{Binding VerificationLog}"
-                                 FontFamily="Menlo, Consolas, monospace"
-                                 FontSize="12"
-                                 TextWrapping="Wrap"
-                                 Foreground="{DynamicResource OnSurfaceBrush}" />
+                            CornerRadius="12"
+                            Padding="18,16">
+                      <StackPanel Spacing="14">
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="云端存储平台" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <ComboBox x:Name="CloudProviderCombo"
+                                    Classes="pill-combo"
+                                    Height="38"
+                                    CornerRadius="8"
+                                    Padding="12,0"
+                                    HorizontalAlignment="Stretch"
+                                    ItemsSource="{Binding AvailableCloudProviders}"
+                                    SelectedItem="{Binding SelectedCloudProvider}"
+                                    AutomationProperties.Name="选择云端存储平台">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="interfaces:ICloudStorageProvider">
+                                <TextBlock Text="{Binding DisplayName}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="数据库 URL / Endpoint" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <Border Height="38"
+                                  Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                  BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="8"
+                                  Padding="12,0">
+                            <TextBox x:Name="TursoUrlInput"
+                                     Classes="search-bare"
+                                     FontFamily="Menlo, Consolas, monospace"
+                                     FontSize="12.5"
+                                     VerticalAlignment="Center"
+                                     Text="{Binding TursoUrl}"
+                                     Watermark="例如：libsql://your-db-org.turso.io 或 https://..."
+                                     AutomationProperties.Name="数据库 URL" />
+                          </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <Border Height="38"
+                                  Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                  BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="8"
+                                  Padding="12,0,6,0">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <TextBox Grid.Column="0"
+                                       x:Name="TursoTokenInput"
+                                       Classes="search-bare"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding TursoToken}"
+                                       PasswordChar="•"
+                                       Watermark="粘贴数据库 Auth Token"
+                                       AutomationProperties.Name="Auth Token" />
+                              <Button Grid.Column="1"
+                                      Classes="ghost"
+                                      Width="28" Height="28"
+                                      Padding="0"
+                                      CornerRadius="6"
+                                      Margin="6,0,0,0"
+                                      HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      ToolTip.Tip="复制 Auth Token"
+                                      AutomationProperties.Name="复制 Auth Token"
+                                      Command="{Binding CopyTursoTokenCommand}">
+                                <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
+                              </Button>
+                            </Grid>
+                          </Border>
+                        </StackPanel>
+                      </StackPanel>
                     </Border>
+
+                    <!-- Section 2: Local Device Identity -->
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="18,16">
+                      <Grid ColumnDefinitions="*,16,*">
+                        <StackPanel Grid.Column="0" Spacing="6">
+                          <TextBlock Text="本机设备名称" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <Border Height="38"
+                                  Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                  BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="8"
+                                  Padding="12,0">
+                            <TextBox Classes="search-bare"
+                                     FontSize="13"
+                                     VerticalAlignment="Center"
+                                     Text="{Binding CurrentDeviceName}"
+                                     Watermark="例如：MacBook Pro" />
+                          </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                          <TextBlock Text="本机安装 UUID（只读 · 自动持久化）" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <Border Height="38"
+                                  Background="{DynamicResource SurfaceContainerLowBrush}"
+                                  CornerRadius="8"
+                                  Padding="12,0">
+                            <TextBlock Text="{Binding CurrentDeviceId}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       Opacity="0.72"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+
+                    <!-- Actions -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Button Classes="primary"
+                              Content="连接测试、建表并注册本机"
+                              Height="36"
+                              Padding="18,0"
+                              Command="{Binding TestAndInitializeCommand}"
+                              IsEnabled="{Binding !IsBusy}" />
+                      <Button Classes="secondary"
+                              Content="保存连接信息"
+                              Height="36"
+                              Padding="16,0"
+                              Command="{Binding SaveConnectionCommand}"
+                              IsEnabled="{Binding !IsBusy}" />
+                    </StackPanel>
+
+                    <!-- Verification Log -->
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="连接诊断日志" FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                              BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                              BorderThickness="1"
+                              CornerRadius="10"
+                              Padding="14,12">
+                        <TextBlock Text="{Binding VerificationLog}"
+                                   FontFamily="Menlo, Consolas, monospace"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </Border>
+                    </StackPanel>
                   </StackPanel>
                 </Border>
 
@@ -933,10 +1165,89 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:DeviceItemViewModel">
                           <Border Classes="row-card" Margin="0,0,0,10">
-                            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                            <Grid ColumnDefinitions="*,Auto,Auto">
                               <StackPanel Grid.Column="0" Spacing="6" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                  <TextBox Text="{Binding Name}" CornerRadius="6" MinWidth="190" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                  <!-- Read-only Name + Edit Icon -->
+                                  <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding !IsEditingName}">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OnSurfaceBrush}" />
+                                    <Button Classes="ghost"
+                                            Width="26" Height="26"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            ToolTip.Tip="编辑设备名称"
+                                            AutomationProperties.Name="编辑设备名称"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BeginEditDeviceNameCommand}"
+                                            CommandParameter="{Binding}">
+                                      <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
+                                    </Button>
+                                  </StackPanel>
+
+                                  <!-- Inline Styled Input (matching search input) -->
+                                  <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsEditingName}">
+                                    <Border Height="32"
+                                            MinWidth="190"
+                                            Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                            BorderBrush="{DynamicResource PrimaryBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,0">
+                                      <TextBox Classes="search-bare"
+                                               Text="{Binding EditingName}"
+                                               Watermark="输入设备名称..."
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               AutomationProperties.Name="设备名称输入框">
+                                        <TextBox.KeyBindings>
+                                          <KeyBinding Gesture="Enter"
+                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameDeviceCommand}"
+                                                      CommandParameter="{Binding}" />
+                                          <KeyBinding Gesture="Escape"
+                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CancelEditDeviceNameCommand}"
+                                                      CommandParameter="{Binding}" />
+                                        </TextBox.KeyBindings>
+                                      </TextBox>
+                                    </Border>
+                                    <Button Classes="primary"
+                                            Content="保存"
+                                            Height="32"
+                                            Padding="14,0"
+                                            FontSize="12"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameDeviceCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button Classes="secondary"
+                                            Content="取消"
+                                            Height="32"
+                                            Padding="14,0"
+                                            FontSize="12"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CancelEditDeviceNameCommand}"
+                                            CommandParameter="{Binding}" />
+                                  </StackPanel>
+
+                                  <Border IsVisible="{Binding IsCurrentDevice}"
+                                          Background="{DynamicResource SurfaceVariantTintBrush}"
+                                          BorderBrush="{DynamicResource PrimaryBrush}"
+                                          BorderThickness="0.5"
+                                          CornerRadius="6"
+                                          Padding="7,2"
+                                          VerticalAlignment="Center">
+                                    <TextBlock Text="本机"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource PrimaryBrush}" />
+                                  </Border>
                                   <Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding PlatformLabel}" FontSize="11" Foreground="{DynamicResource SecondaryBrush}" />
                                   </Border>
@@ -949,11 +1260,9 @@
                                   <Run Text="{Binding LastSeenLabel}" />
                                 </TextBlock>
                               </StackPanel>
-                              <Button Grid.Column="1" Classes="secondary" Content="保存名称" Margin="0,0,8,0" VerticalAlignment="Center"
-                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameDeviceCommand}" CommandParameter="{Binding}" />
-                              <Button Grid.Column="2" Classes="secondary" Content="{Binding ToggleDisableLabel}" Margin="0,0,8,0" VerticalAlignment="Center"
+                              <Button Grid.Column="1" Classes="secondary" Content="{Binding ToggleDisableLabel}" Margin="0,0,8,0" VerticalAlignment="Center"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleDeviceDisabledCommand}" CommandParameter="{Binding}" />
-                              <Button Grid.Column="3" Classes="danger" Content="删除" VerticalAlignment="Center"
+                              <Button Grid.Column="2" Classes="danger" Content="删除" VerticalAlignment="Center"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteDeviceCommand}" CommandParameter="{Binding}" />
                             </Grid>
                           </Border>
@@ -1038,19 +1347,13 @@
             </ScrollViewer>
           </Grid>
         </Grid>
+      </Grid>
 
-        <!-- Status Bar -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource SurfaceContainerLowBrush}"
-                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                BorderThickness="0,1,0,0"
-                Padding="14,0">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-            <TextBlock Grid.Column="1" Text="{Binding BackgroundStatus}" FontSize="11" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <Button Grid.Column="2" Classes="secondary" Content="{Binding BackgroundToggleLabel}" FontSize="11" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center" Command="{Binding ToggleBackgroundCollectionCommand}" />
-            <TextBlock Grid.Column="3" Text="{Binding Platform}" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-          </Grid>
-        </Border>
+      <!-- Translucent Modal Backdrop when Preferences Window is Open -->
+      <Border x:Name="PreferencesBackdrop"
+              Background="#66000000"
+              IsVisible="{Binding IsPreferencesOpen}"
+              PointerPressed="OnBackdropPointerPressed" />
       </Grid>
     </Border>
 
@@ -1093,14 +1396,21 @@
       </StackPanel>
     </Border>
 
+    <!-- Crisp Outer Rounded Border Overlay -->
+    <Border x:Name="WindowChromeBorder"
+            CornerRadius="12"
+            BorderBrush="{DynamicResource OutlineVariantBrush}"
+            BorderThickness="1"
+            IsHitTestVisible="False" />
+
     <!-- 8-Direction Resize Grips -->
-    <Border x:Name="ResizeTop" VerticalAlignment="Top" Height="5" Margin="6,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizePointerPressed" Tag="North" />
-    <Border x:Name="ResizeBottom" VerticalAlignment="Bottom" Height="5" Margin="6,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizePointerPressed" Tag="South" />
-    <Border x:Name="ResizeLeft" HorizontalAlignment="Left" Width="5" Margin="0,6" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizePointerPressed" Tag="West" />
-    <Border x:Name="ResizeRight" HorizontalAlignment="Right" Width="5" Margin="0,6" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizePointerPressed" Tag="East" />
-    <Border x:Name="ResizeTopLeft" HorizontalAlignment="Left" VerticalAlignment="Top" Width="8" Height="8" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizePointerPressed" Tag="NorthWest" />
-    <Border x:Name="ResizeTopRight" HorizontalAlignment="Right" VerticalAlignment="Top" Width="8" Height="8" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizePointerPressed" Tag="NorthEast" />
-    <Border x:Name="ResizeBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="8" Height="8" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizePointerPressed" Tag="SouthWest" />
-    <Border x:Name="ResizeBottomRight" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="8" Height="8" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePointerPressed" Tag="SouthEast" />
+    <Border x:Name="ResizeTop" VerticalAlignment="Top" Height="6" Margin="12,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="North" />
+    <Border x:Name="ResizeBottom" VerticalAlignment="Bottom" Height="6" Margin="12,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="South" />
+    <Border x:Name="ResizeLeft" HorizontalAlignment="Left" Width="6" Margin="0,12" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="West" />
+    <Border x:Name="ResizeRight" HorizontalAlignment="Right" Width="6" Margin="0,12" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="East" />
+    <Border x:Name="ResizeTopLeft" HorizontalAlignment="Left" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthWest" />
+    <Border x:Name="ResizeTopRight" HorizontalAlignment="Right" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthEast" />
+    <Border x:Name="ResizeBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthWest" />
+    <Border x:Name="ResizeBottomRight" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthEast" />
   </Grid>
 </Window>

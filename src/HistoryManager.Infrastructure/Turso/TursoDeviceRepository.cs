@@ -163,6 +163,22 @@ public sealed class TursoDeviceRepository : IDeviceRepository
             ct);
     }
 
+    public async Task TouchLastSeenAsync(string deviceId, long lastSeenAtUtcUs, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
+
+        await _client.ExecutePipelineAsync(
+            uri,
+            token,
+            [
+                new TursoStatement(
+                    "UPDATE devices SET last_seen_at = ? WHERE id = ?",
+                    [TursoArg.Integer(lastSeenAtUtcUs), TursoArg.Text(deviceId)])
+            ],
+            ct);
+    }
+
     public async Task<bool> DeleteDisabledEmptyDeviceAsync(string deviceId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);

@@ -24,6 +24,7 @@ public partial class VisitItemViewModel : ObservableObject
     public string Domain { get; }
     public string DomainInitial { get; }
     public string Browser { get; }
+    public string DeviceName { get; }
     public string ProfileId { get; }
     public string TimeOnlyLabel { get; }
     public string FullTimeLabel { get; }
@@ -37,7 +38,7 @@ public partial class VisitItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isExpanded;
 
-    public VisitItemViewModel(Visit visit)
+    public VisitItemViewModel(Visit visit, string deviceName)
     {
         Id = visit.Id;
         Title = string.IsNullOrWhiteSpace(visit.Title) ? (visit.Url ?? "(无标题)") : visit.Title;
@@ -45,13 +46,14 @@ public partial class VisitItemViewModel : ObservableObject
         Domain = visit.Domain ?? string.Empty;
         DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = visit.Browser;
+        DeviceName = string.IsNullOrWhiteSpace(deviceName) ? visit.DeviceId : deviceName;
         ProfileId = visit.ProfileId;
 
         var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
         TimeOnlyLabel = local.ToString("HH:mm");
         FullTimeLabel = local.ToString("yyyy-MM-dd HH:mm:ss");
         DateGroupKey = FormatDateHeader(local.Date);
-        SubtitleLabel = $"{Domain} · {ProfileId} · {FullTimeLabel}";
+        SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
     }
 
     private static string FormatDateHeader(DateTime date)
@@ -103,12 +105,22 @@ public partial class DeviceItemViewModel : ObservableObject
     private string _name;
 
     [ObservableProperty]
+    private bool _isEditingName;
+
+    [ObservableProperty]
+    private string _editingName = string.Empty;
+
+    [ObservableProperty]
     private bool _isDisabled;
+
+    [ObservableProperty]
+    private bool _isFilterSelected;
 
     public string PlatformLabel => Platform == PlatformKind.MacOS ? "macOS" : "Windows";
     public string StatusLabel => IsDisabled ? "已停用" : "启用中";
     public string ToggleDisableLabel => IsDisabled ? "重新启用" : "停用设备";
-    public string LastSeenLabel { get; }
+    [ObservableProperty]
+    private string _lastSeenLabel;
 
     public DeviceItemViewModel(Device device, string? currentDeviceId)
     {
@@ -117,9 +129,26 @@ public partial class DeviceItemViewModel : ObservableObject
         IsCurrentDevice = string.Equals(device.Id, currentDeviceId, StringComparison.OrdinalIgnoreCase);
         _name = device.Name;
         _isDisabled = device.DisabledAtUtcUs.HasValue;
-        LastSeenLabel = device.LastSeenAtUtcUs.HasValue
+        _lastSeenLabel = device.LastSeenAtUtcUs.HasValue
             ? TimestampConverter.ToLocalDateTimeOffset(device.LastSeenAtUtcUs.Value).ToString("yyyy-MM-dd HH:mm:ss")
             : "从未在线";
+    }
+
+    public void UpdateLastSeen(long lastSeenAtUtcUs)
+    {
+        LastSeenLabel = TimestampConverter.ToLocalDateTimeOffset(lastSeenAtUtcUs).ToString("yyyy-MM-dd HH:mm:ss");
+    }
+
+    public void BeginEdit()
+    {
+        EditingName = Name;
+        IsEditingName = true;
+    }
+
+    public void CancelEdit()
+    {
+        EditingName = Name;
+        IsEditingName = false;
     }
 
     partial void OnIsDisabledChanged(bool value)
@@ -148,6 +177,9 @@ public partial class MainWindowViewModel : ObservableObject
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _toastCts;
     private HistoryCursor? _nextHistoryCursor;
+    private int _loadMoreGate;
+    private long _queryGeneration;
+    private bool _suppressBrowserFilterSync;
 
     [ObservableProperty]
     private string _title = "HistoryManager — 浏览历史管理器";
@@ -156,7 +188,14 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isMaximized;
 
     [ObservableProperty]
-    private bool _isDarkTheme;
+    private string _themeMode = "system";
+
+    public bool IsThemeSystem => ThemeMode == "system";
+    public bool IsThemeLight => ThemeMode == "light";
+    public bool IsThemeDark => ThemeMode == "dark";
+
+    [ObservableProperty]
+    private bool _isPreferencesOpen;
 
     [ObservableProperty]
     private int _selectedNavIndex = 3;
@@ -191,10 +230,21 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _hasMoreHistory;
 
     [ObservableProperty]
+    private bool _isLoadingMore;
+
+    public bool ShowEndOfHistory => !HasMoreHistory && !IsHistoryEmpty && !IsLoadingMore;
+
+    [ObservableProperty]
     private bool _isBackgroundPaused;
 
     [ObservableProperty]
     private string _backgroundStatus = "后台采集待机";
+
+    public bool IsBackgroundActive
+    {
+        get => !IsBackgroundPaused;
+        set => IsBackgroundPaused = !value;
+    }
 
     public string BackgroundToggleLabel => IsBackgroundPaused ? "恢复后台采集" : "暂停后台采集";
     [ObservableProperty]
@@ -252,9 +302,14 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsDateYesterday => SelectedDateRange == "yesterday";
     public bool IsDateWeek => SelectedDateRange == "week";
     public bool IsDeviceAll => SelectedDeviceFilterId == "all";
+    [ObservableProperty]
+    private long _totalHistoryCount;
+
     public bool HasSelectedVisits => SelectedVisitCount > 0;
     public string SelectedVisitsLabel => $"已选择 {SelectedVisitCount} 项";
-    public string VisibleHistoryCountLabel => $"共 {HistoryItems.Count} 条记录";
+    public string VisibleHistoryCountLabel => TotalHistoryCount > HistoryItems.Count
+        ? $"共 {TotalHistoryCount:N0} 条记录（已加载 {HistoryItems.Count:N0}）"
+        : $"共 {TotalHistoryCount:N0} 条记录";
 
     public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups { get; } = [];
     public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
@@ -332,8 +387,9 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action? MinimizeRequested;
     public event Action? MaximizeRestoreRequested;
     public event Action? CloseRequested;
-    public event Action<bool>? ThemeChanged;
+    public event Action<string>? ThemeModeChanged;
     public event Action<string>? CopyTextRequested;
+    public event Action? OpenPreferencesRequested;
 
     public MainWindowViewModel(
         IWindowPlatform windowPlatform,
@@ -368,6 +424,12 @@ public partial class MainWindowViewModel : ObservableObject
             Dispatcher.UIThread.Post(() => BackgroundStatus = msg);
         _backgroundCollector.VisitsUploaded += count =>
             Dispatcher.UIThread.Post(() => _ = LoadHistoryAsync(reset: true, CancellationToken.None));
+        _backgroundCollector.DeviceHeartbeatUpdated += (deviceId, lastSeenUtcUs) =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                var dev = Devices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+                dev?.UpdateLastSeen(lastSeenUtcUs);
+            });
 
         _selectedCloudProvider = _cloudProviders.GetProvider(null);
     }
@@ -379,6 +441,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _backgroundCollector.IsPaused = value;
         OnPropertyChanged(nameof(BackgroundToggleLabel));
+        OnPropertyChanged(nameof(IsBackgroundActive));
         BackgroundStatus = value ? "后台采集已暂停" : "后台采集运行中";
     }
 
@@ -510,7 +573,16 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedDeviceFilterIdChanged(string value)
     {
         OnPropertyChanged(nameof(IsDeviceAll));
+        UpdateDeviceFilterSelection();
         TriggerImmediateHistorySearch();
+    }
+
+    private void UpdateDeviceFilterSelection()
+    {
+        foreach (var d in Devices)
+        {
+            d.IsFilterSelected = string.Equals(d.Id, SelectedDeviceFilterId, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     partial void OnSelectedVisitCountChanged(int value)
@@ -575,6 +647,7 @@ public partial class MainWindowViewModel : ObservableObject
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs, ct);
             foreach (var item in selected) HistoryItems.Remove(item);
+            TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - selected.Count);
             RebuildHistoryGroups();
             SelectedVisitCount = 0;
             StatusMessage = $"已批量软删除 {selected.Count} 条记录。";
@@ -598,12 +671,20 @@ public partial class MainWindowViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(IsHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
+        OnPropertyChanged(nameof(ShowEndOfHistory));
     }
 
-    partial void OnSelectedBrowserFilterChanged(string value) => TriggerImmediateHistorySearch();
+    partial void OnSelectedBrowserFilterChanged(string value)
+    {
+        if (_suppressBrowserFilterSync || string.IsNullOrWhiteSpace(value))
+            return;
+        TriggerImmediateHistorySearch();
+    }
 
     private void TriggerImmediateHistorySearch()
     {
+        if (!IsConnected) return;
+
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _searchDebounceCts = new CancellationTokenSource();
@@ -645,7 +726,27 @@ public partial class MainWindowViewModel : ObservableObject
     private Task RefreshHistoryAsync(CancellationToken ct) => LoadHistoryAsync(reset: true, ct);
 
     [RelayCommand]
-    private Task LoadMoreHistoryAsync(CancellationToken ct) => LoadHistoryAsync(reset: false, ct);
+    private Task LoadMoreHistoryAsync(CancellationToken ct) => TryLoadMoreHistoryAsync(ct);
+
+    public async Task TryLoadMoreHistoryAsync(CancellationToken ct = default)
+    {
+        if (!IsConnected || !HasMoreHistory || IsSearching || IsLoadingMore || _nextHistoryCursor is null)
+            return;
+
+        if (Interlocked.CompareExchange(ref _loadMoreGate, 1, 0) != 0)
+            return;
+
+        IsLoadingMore = true;
+        try
+        {
+            await LoadHistoryAsync(reset: false, ct);
+        }
+        finally
+        {
+            IsLoadingMore = false;
+            Interlocked.Exchange(ref _loadMoreGate, 0);
+        }
+    }
 
     [RelayCommand]
     private void ToggleBackgroundCollection() => IsBackgroundPaused = !IsBackgroundPaused;
@@ -664,6 +765,18 @@ public partial class MainWindowViewModel : ObservableObject
         if (item is null || string.IsNullOrWhiteSpace(item.Url)) return;
         CopyTextRequested?.Invoke(item.Url);
         ShowToast($"已复制链接：{item.Domain}");
+    }
+
+    [RelayCommand]
+    private void CopyTursoToken()
+    {
+        if (string.IsNullOrWhiteSpace(TursoToken))
+        {
+            ShowToast("Auth Token 为空，无法复制。");
+            return;
+        }
+        CopyTextRequested?.Invoke(TursoToken.Trim());
+        ShowToast("已复制 Auth Token。");
     }
 
     [RelayCommand]
@@ -739,6 +852,7 @@ public partial class MainWindowViewModel : ObservableObject
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             await _historyRepository.SoftDeleteAsync([item.Id], nowUs, ct);
             HistoryItems.Remove(item);
+            TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - 1);
             RebuildHistoryGroups();
             SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
             StatusMessage = "已软删除记录（内容已清空并保留防复活标记）。";
@@ -849,10 +963,18 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (!BrowserFilterOptions.SequenceEqual(desired))
             {
-                var current = SelectedBrowserFilter;
-                BrowserFilterOptions.Clear();
-                foreach (var b in desired) BrowserFilterOptions.Add(b);
-                SelectedBrowserFilter = desired.Contains(current) ? current : "全部";
+                _suppressBrowserFilterSync = true;
+                try
+                {
+                    var current = SelectedBrowserFilter;
+                    BrowserFilterOptions.Clear();
+                    foreach (var b in desired) BrowserFilterOptions.Add(b);
+                    SelectedBrowserFilter = desired.Contains(current) ? current : "全部";
+                }
+                finally
+                {
+                    _suppressBrowserFilterSync = false;
+                }
             }
         }
         catch
@@ -865,11 +987,21 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(TursoUrl))
         {
-            StatusMessage = "请先在「连接与设置」中配置 Turso。";
+            StatusMessage = "请先在「存储设置」中配置云端连接。";
             return;
         }
 
-        IsSearching = true;
+        long generation;
+        if (reset)
+        {
+            generation = Interlocked.Increment(ref _queryGeneration);
+            IsSearching = true;
+        }
+        else
+        {
+            generation = Interlocked.Read(ref _queryGeneration);
+        }
+
         try
         {
             if (reset)
@@ -877,8 +1009,19 @@ public partial class MainWindowViewModel : ObservableObject
                 await RefreshBrowserFilterOptionsAsync(ct);
             }
             var cursor = reset ? null : _nextHistoryCursor;
+            if (!reset && cursor is null)
+            {
+                return;
+            }
+
             var page = await _historyRepository.QueryAsync(BuildCurrentHistoryQuery(cursor), ct);
             ct.ThrowIfCancellationRequested();
+
+            // Discard stale pagination result if a new search/reset started while in flight
+            if (generation != Interlocked.Read(ref _queryGeneration))
+            {
+                return;
+            }
 
             if (reset)
             {
@@ -886,9 +1029,21 @@ public partial class MainWindowViewModel : ObservableObject
                 SelectedVisitCount = 0;
             }
 
+            var existingIds = reset
+                ? new HashSet<string>(StringComparer.Ordinal)
+                : new HashSet<string>(HistoryItems.Select(x => x.Id), StringComparer.Ordinal);
+
+            var deviceMap = Devices.ToDictionary(d => d.Id, d => d.Name, StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(CurrentDeviceId) && !string.IsNullOrWhiteSpace(CurrentDeviceName))
+                deviceMap.TryAdd(CurrentDeviceId, CurrentDeviceName);
+
             foreach (var v in page.Items)
             {
-                var vm = new VisitItemViewModel(v);
+                if (!existingIds.Add(v.Id))
+                    continue;
+
+                var devName = deviceMap.TryGetValue(v.DeviceId, out var name) ? name : v.DeviceId;
+                var vm = new VisitItemViewModel(v, devName);
                 vm.PropertyChanged += (_, args) =>
                 {
                     if (args.PropertyName == nameof(VisitItemViewModel.IsSelected))
@@ -897,10 +1052,22 @@ public partial class MainWindowViewModel : ObservableObject
                 HistoryItems.Add(vm);
             }
 
+            if (page.TotalCount.HasValue)
+            {
+                TotalHistoryCount = page.TotalCount.Value;
+            }
+            else if (reset)
+            {
+                TotalHistoryCount = HistoryItems.Count;
+            }
+            else if (HistoryItems.Count > TotalHistoryCount)
+            {
+                TotalHistoryCount = HistoryItems.Count;
+            }
+
             _nextHistoryCursor = page.NextCursor;
             HasMoreHistory = page.HasMore;
             RebuildHistoryGroups();
-            StatusMessage = $"已加载 {HistoryItems.Count} 条历史记录" + (HasMoreHistory ? "（可加载更多）" : "（已全部加载）");
         }
         catch (OperationCanceledException)
         {
@@ -912,9 +1079,21 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            IsSearching = false;
+            if (reset)
+            {
+                IsSearching = false;
+            }
         }
     }
+
+    partial void OnHasMoreHistoryChanged(bool value)
+        => OnPropertyChanged(nameof(ShowEndOfHistory));
+
+    partial void OnIsLoadingMoreChanged(bool value)
+        => OnPropertyChanged(nameof(ShowEndOfHistory));
+
+    partial void OnTotalHistoryCountChanged(long value)
+        => OnPropertyChanged(nameof(VisibleHistoryCountLabel));
 
     partial void OnIsMaximizedChanged(bool value) => OnPropertyChanged(nameof(MaximizeButtonLabel));
 
@@ -946,9 +1125,9 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task SelectDevicesTabAsync(CancellationToken ct)
     {
         SelectedNavIndex = 1;
-        if (Devices.Count == 0 && !string.IsNullOrWhiteSpace(TursoUrl))
+        if (IsConnected && !string.IsNullOrWhiteSpace(TursoUrl))
         {
-            await RefreshDevicesAsync(ct);
+            await RefreshDevicesCoreAsync(silent: true, ct);
         }
     }
 
@@ -1071,18 +1250,39 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();
 
-    [RelayCommand]
-    private void ToggleTheme()
+    partial void OnThemeModeChanged(string value)
     {
-        IsDarkTheme = !IsDarkTheme;
-        ThemeChanged?.Invoke(IsDarkTheme);
+        OnPropertyChanged(nameof(IsThemeSystem));
+        OnPropertyChanged(nameof(IsThemeLight));
+        OnPropertyChanged(nameof(IsThemeDark));
+        ThemeModeChanged?.Invoke(value);
     }
+
+    [RelayCommand]
+    private async Task SetThemeModeAsync(string mode, CancellationToken ct)
+    {
+        var normalized = mode is "light" or "dark" ? mode : "system";
+        ThemeMode = normalized;
+        try
+        {
+            var existing = await _settingsStore.LoadAsync(ct);
+            await _settingsStore.SaveAsync(existing with { ThemeMode = normalized }, ct);
+        }
+        catch
+        {
+            // Keep in-memory theme even if settings write fails
+        }
+    }
+
+    [RelayCommand]
+    private void OpenPreferences() => OpenPreferencesRequested?.Invoke();
 
     public async Task LoadSavedConnectionAsync(CancellationToken ct = default)
     {
         try
         {
             var settings = await _settingsStore.LoadAsync(ct);
+            ThemeMode = settings.ThemeMode is "light" or "dark" ? settings.ThemeMode : "system";
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))
             {
@@ -1113,7 +1313,7 @@ public partial class MainWindowViewModel : ObservableObject
                     SelectedNavIndex = 3; // 全部历史
                     StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
                     _backgroundCollector.Start(TimeSpan.FromSeconds(15));
-                    await RefreshDevicesAsync(ct);
+                    await RefreshDevicesCoreAsync(silent: true, ct);
                     await LoadHistoryAsync(reset: true, ct);
                 }
                 catch (Exception connEx)
@@ -1218,7 +1418,9 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task RefreshDevicesAsync(CancellationToken ct)
+    private Task RefreshDevicesAsync(CancellationToken ct) => RefreshDevicesCoreAsync(silent: false, ct);
+
+    private async Task RefreshDevicesCoreAsync(bool silent, CancellationToken ct)
     {
         if (IsBusy) return;
         IsBusy = true;
@@ -1230,7 +1432,11 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 Devices.Add(new DeviceItemViewModel(d, CurrentDeviceId));
             }
-            StatusMessage = $"已加载 {Devices.Count} 台设备。";
+            UpdateDeviceFilterSelection();
+            if (!silent)
+            {
+                StatusMessage = $"已加载 {Devices.Count} 台设备。";
+            }
         }
         catch (Exception ex)
         {
@@ -1243,20 +1449,31 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void BeginEditDeviceName(DeviceItemViewModel? item) => item?.BeginEdit();
+
+    [RelayCommand]
+    private void CancelEditDeviceName(DeviceItemViewModel? item) => item?.CancelEdit();
+
+    [RelayCommand]
     private async Task RenameDeviceAsync(DeviceItemViewModel? item, CancellationToken ct)
     {
-        if (item is null || IsBusy || string.IsNullOrWhiteSpace(item.Name)) return;
+        var candidate = item?.IsEditingName == true ? item.EditingName : item?.Name;
+        if (item is null || IsBusy || string.IsNullOrWhiteSpace(candidate)) return;
+        var trimmed = candidate.Trim();
         IsBusy = true;
         try
         {
             var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
-            await _deviceRepository.RenameAsync(item.Id, item.Name.Trim(), nowUs, ct);
+            await _deviceRepository.RenameAsync(item.Id, trimmed, nowUs, ct);
+            item.Name = trimmed;
+            item.EditingName = trimmed;
+            item.IsEditingName = false;
             if (item.IsCurrentDevice)
             {
-                CurrentDeviceName = item.Name.Trim();
+                CurrentDeviceName = trimmed;
                 await _identityService.GetOrCreateLocalIdentityAsync(CurrentDeviceName, ct);
             }
-            StatusMessage = $"设备已重命名为：{item.Name.Trim()}";
+            StatusMessage = $"设备已重命名为：{trimmed}";
         }
         catch (Exception ex)
         {

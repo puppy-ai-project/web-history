@@ -1,0 +1,406 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HistoryManager.App.ViewModels"
+        x:Class="HistoryManager.App.Views.PreferencesWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="偏好设置"
+        Width="780"
+        Height="560"
+        CanResize="False"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+  <Window.Styles>
+    <!-- Sidebar Tab Button -->
+    <Style Selector="Button.pref-tab">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="8,0,10,0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.pref-tab:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.pref-tab.selected">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.pref-tab.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+
+    <!-- Circle Close Button -->
+    <Style Selector="Button.pref-close">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pref-close:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+
+    <!-- Settings Card -->
+    <Style Selector="Border.pref-card">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="18,16" />
+    </Style>
+
+    <!-- Segmented Theme Button -->
+    <Style Selector="Button.seg-btn">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.seg-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.seg-btn.active">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.seg-btn.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <!-- Rounded Shell -->
+    <Border CornerRadius="18"
+            ClipToBounds="True"
+            Background="{DynamicResource SurfaceBrush}">
+      <Grid ColumnDefinitions="210,*">
+
+        <!-- Left Navigation Sidebar (210px, matching nova-launch) -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SurfaceContainerLowBrush}"
+                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                BorderThickness="0,0,1,0"
+                PointerPressed="OnHeaderPointerPressed">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <TextBlock Grid.Row="0"
+                       Text="设置"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Margin="22,18,0,16"
+                       Foreground="{DynamicResource OnSurfaceBrush}" />
+
+            <StackPanel Grid.Row="1" Spacing="6" Margin="12,0">
+              <!-- General Tab -->
+              <Button x:Name="GeneralTabBtn"
+                      Classes="pref-tab selected"
+                      Click="OnGeneralTabClick">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <Border Width="22" Height="22" CornerRadius="6">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                        <GradientStop Color="#596173" Offset="0" />
+                        <GradientStop Color="#7D8799" Offset="1" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <PathIcon Data="{StaticResource IconSettings}" Width="12" Height="12" Foreground="White" />
+                  </Border>
+                  <TextBlock Text="通用" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <!-- About Tab -->
+              <Button x:Name="AboutTabBtn"
+                      Classes="pref-tab"
+                      Click="OnAboutTabClick">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <Border Width="22" Height="22" CornerRadius="6">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                        <GradientStop Color="#3B82F6" Offset="0" />
+                        <GradientStop Color="#38BDF8" Offset="1" />
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <TextBlock Text="i" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" />
+                  </Border>
+                  <TextBlock Text="关于" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <TextBlock Grid.Row="2"
+                       Text="HistoryManager"
+                       FontSize="11"
+                       FontWeight="Medium"
+                       Opacity="0.55"
+                       Margin="22,0,0,18"
+                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+          </Grid>
+        </Border>
+
+        <!-- Right Content Area (488px) -->
+        <Grid Grid.Column="1" RowDefinitions="58,*">
+          <!-- Draggable Header -->
+          <Grid Grid.Row="0"
+                ColumnDefinitions="*,Auto"
+                Background="Transparent"
+                PointerPressed="OnHeaderPointerPressed">
+            <TextBlock Grid.Column="0"
+                       x:Name="PageHeaderTitle"
+                       Text="通用"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Margin="24,0,0,0"
+                       Foreground="{DynamicResource OnSurfaceBrush}" />
+            <Button Grid.Column="1"
+                    Classes="pref-close"
+                    Margin="0,0,18,0"
+                    VerticalAlignment="Center"
+                    Click="OnCloseClick"
+                    ToolTip.Tip="关闭设置"
+                    AutomationProperties.Name="关闭设置">
+              <Path Data="M3,3 L9,9 M9,3 L3,9"
+                    Stroke="{Binding $parent[Button].Foreground}"
+                    StrokeThickness="1.5"
+                    StrokeLineCap="Round"
+                    Width="12" Height="12" />
+            </Button>
+          </Grid>
+
+          <!-- Scrollable Page Body -->
+          <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Panel Margin="24,4,24,24">
+
+              <!-- General Page -->
+              <StackPanel x:Name="GeneralPage" Spacing="14">
+
+                <!-- Card 1: Appearance Theme -->
+                <Border Classes="pref-card">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                          <GradientStop Color="#4D7AF5" Offset="0" />
+                          <GradientStop Color="#736BF5" Offset="1" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                      <PathIcon Data="{StaticResource IconSettings}" Width="15" Height="15" Foreground="White" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="外观主题" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="在浅色与深色模式之间切换应用外观" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                    <Border Grid.Column="2"
+                            Background="{DynamicResource SurfaceContainerLowBrush}"
+                            BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            Padding="3"
+                            VerticalAlignment="Center">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="seg-btn"
+                                Classes.active="{Binding IsThemeSystem}"
+                                Content="跟随系统"
+                                Padding="10,0"
+                                Command="{Binding SetThemeModeCommand}"
+                                CommandParameter="system" />
+                        <Button Classes="seg-btn"
+                                Classes.active="{Binding IsThemeLight}"
+                                Content="浅色"
+                                Padding="10,0"
+                                Command="{Binding SetThemeModeCommand}"
+                                CommandParameter="light" />
+                        <Button Classes="seg-btn"
+                                Classes.active="{Binding IsThemeDark}"
+                                Content="深色"
+                                Padding="10,0"
+                                Command="{Binding SetThemeModeCommand}"
+                                CommandParameter="dark" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Border>
+
+                <!-- Card 2: Background Real-Time Collection -->
+                <Border Classes="pref-card">
+                  <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#0F9EA8" Offset="0" />
+                            <GradientStop Color="#21C48F" Offset="1" />
+                          </LinearGradientBrush>
+                        </Border.Background>
+                        <PathIcon Data="{StaticResource IconClock}" Width="15" Height="15" Foreground="White" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="后台实时采集" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <TextBlock Text="自动监听本机浏览器历史变更并增量同步到云端" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="2"
+                                    IsChecked="{Binding IsBackgroundActive}"
+                                    OnContent=""
+                                    OffContent=""
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="后台实时采集开关" />
+                    </Grid>
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsBackgroundActive}" />
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}" IsVisible="{Binding IsBackgroundPaused}" />
+                        <TextBlock Text="{Binding BackgroundStatus}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+
+                <!-- Card 3: History Search Panel Default -->
+                <Border Classes="pref-card">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                          <GradientStop Color="#2563EB" Offset="0" />
+                          <GradientStop Color="#38BDF8" Offset="1" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                      <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" Foreground="White" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="展开高级筛选栏" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="在历史记录页面显示关键词、浏览器与时间范围筛选" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2"
+                                  IsChecked="{Binding IsSearchPanelExpanded}"
+                                  OnContent=""
+                                  OffContent=""
+                                  Margin="8,0,0,0"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="展开高级筛选栏" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+
+              <!-- About Page -->
+              <StackPanel x:Name="AboutPage" Spacing="14" IsVisible="False">
+
+                <!-- Card 1: Product Identity Card (matching nova-launch) -->
+                <Border Classes="pref-card">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Border Grid.Column="0"
+                            Width="56" Height="56"
+                            CornerRadius="14"
+                            Margin="0,0,16,0"
+                            BoxShadow="0 6 14 -2 #442563EB">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                          <GradientStop Color="#2563EB" Offset="0" />
+                          <GradientStop Color="#38BDF8" Offset="1" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                      <PathIcon Data="{StaticResource IconHistory}" Width="28" Height="28" Foreground="White" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="HistoryManager" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <Border Background="{DynamicResource SurfaceVariantTintBrush}"
+                                BorderBrush="{DynamicResource PrimaryBrush}"
+                                BorderThickness="0.5"
+                                CornerRadius="999"
+                                Padding="8,2"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="v1.0.0"
+                                     FontFamily="Menlo, Consolas, monospace"
+                                     FontSize="11"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource PrimaryBrush}" />
+                        </Border>
+                      </StackPanel>
+                      <TextBlock Text="跨平台桌面浏览器历史记录云端管理器" FontSize="12.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+                <!-- Card 2: Architecture & Environment Info -->
+                <Border Classes="pref-card">
+                  <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#0EA5E9" Offset="0" />
+                            <GradientStop Color="#14B8A6" Offset="1" />
+                          </LinearGradientBrush>
+                        </Border.Background>
+                        <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" Foreground="White" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="端到端直连架构" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <TextBlock Text="无中心后端服务器 · Token 与密钥存储于系统安全钥匙串" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </StackPanel>
+                    </Grid>
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="90,*">
+                          <TextBlock Grid.Column="0" Text="运行平台" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Platform}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                          <TextBlock Grid.Column="0" Text="当前云端" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <TextBlock Grid.Column="1" Text="{Binding ConnectionBadgeLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                          <TextBlock Grid.Column="0" Text="本地队列占用" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <TextBlock Grid.Column="1" Text="{Binding QueueSizeDisplay}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+            </Panel>
+          </ScrollViewer>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- Crisp Outer Rounded Border Overlay -->
+    <Border CornerRadius="18"
+            BorderBrush="{DynamicResource OutlineVariantBrush}"
+            BorderThickness="1"
+            IsHitTestVisible="False" />
+  </Grid>
+</Window>

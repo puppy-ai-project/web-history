@@ -85,7 +85,8 @@ public sealed record HistoryQuery(
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Items,
     HistoryCursor? NextCursor,
-    bool HasMore);
+    bool HasMore,
+    long? TotalCount = null);
 
 public sealed record PendingBatch(
     string BatchId,
