@@ -4,6 +4,197 @@
              x:Class="HistoryManager.App.Controls.DatePickerControl"
              x:DataType="controls:DatePickerControl">
 
+  <UserControl.Styles>
+    <!-- Preset Chip -->
+    <Style Selector="Button.cal-preset">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.cal-preset:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-preset.active">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.cal-preset.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+
+    <!-- Nav & Month Trigger Buttons -->
+    <Style Selector="Button.cal-nav">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cal-nav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+
+    <Style Selector="Button.cal-month-trigger">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cal-month-trigger:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+    </Style>
+
+    <!-- Day Cell -->
+    <Style Selector="Button.cal-day">
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Margin" Value="1.5" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-day:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-day.outside">
+      <Setter Property="Opacity" Value="0.35" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+    <Style Selector="Button.cal-day.outside:pointerover">
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="Button.cal-day.today">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.cal-day.today:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.cal-day.selected">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.cal-day.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+
+    <!-- Month Cell -->
+    <Style Selector="Button.cal-month">
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-month:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-month.current">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.cal-month.active">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.cal-month.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+
+    <!-- Footer Clear Button -->
+    <Style Selector="Button.cal-clear">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cal-clear:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+    </Style>
+    <Style Selector="Button.cal-clear:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.cal-clear:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+
+    <!-- Footer Confirm Button -->
+    <Style Selector="Button.cal-confirm">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.cal-confirm:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid>
     <!-- Trigger Button -->
     <Button x:Name="TriggerButton"
@@ -32,84 +223,151 @@
       </Grid>
     </Button>
 
-    <!-- Custom-Drawn Calendar Popup -->
+    <!-- Custom-Drawn Single-Date Popover Card -->
     <Popup x:Name="CalendarPopup"
            PlacementTarget="{Binding #TriggerButton}"
            Placement="BottomEdgeAlignedLeft"
-           VerticalOffset="6"
+           HorizontalOffset="-14"
+           VerticalOffset="0"
            IsLightDismissEnabled="True">
-      <Border Background="{DynamicResource SurfaceContainerLowestBrush}"
-              BorderBrush="{DynamicResource OutlineVariantBrush}"
-              BorderThickness="1"
-              CornerRadius="12"
-              Padding="14"
-              Width="268"
-              BoxShadow="0 10 28 0 #28000000">
-        <StackPanel Spacing="10">
-          <!-- Month Navigation Header -->
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <Button Grid.Column="0"
-                    Classes="ghost"
-                    Content="‹"
-                    FontSize="16"
-                    Width="28" Height="28"
-                    Padding="0"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Click="OnPrevMonthClick" />
-            <TextBlock Grid.Column="1"
-                       x:Name="MonthTitleText"
-                       FontSize="13"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource OnSurfaceBrush}" />
-            <Button Grid.Column="2"
-                    Classes="ghost"
-                    Content="›"
-                    FontSize="16"
-                    Width="28" Height="28"
-                    Padding="0"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Click="OnNextMonthClick" />
-          </Grid>
+      <!-- Transparent margin wrapper so drop shadow is never clipped -->
+      <Panel Background="Transparent">
+        <Border Margin="14,6,14,20"
+                Width="340"
+                CornerRadius="16"
+                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                BorderThickness="1"
+                BoxShadow="0 12 32 -6 #220F172A, 0 2 6 -1 #100F172A">
+          <Border CornerRadius="15" ClipToBounds="True">
+            <StackPanel>
+              <!-- Top Quick Presets Bar -->
+              <Border Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                      BorderThickness="0,0,0,1"
+                      Padding="14,12,14,10">
+                <Grid ColumnDefinitions="*,6,*,6,*,6,*">
+                  <Button Grid.Column="0" x:Name="PresetTodayBtn" Classes="cal-preset" Content="今天" Click="OnPresetTodayClick" />
+                  <Button Grid.Column="2" x:Name="PresetYesterdayBtn" Classes="cal-preset" Content="昨天" Click="OnPresetYesterdayClick" />
+                  <Button Grid.Column="4" x:Name="Preset7DaysBtn" Classes="cal-preset" Content="7天前" Click="OnPreset7DaysClick" />
+                  <Button Grid.Column="6" x:Name="PresetMonthStartBtn" Classes="cal-preset" Content="本月1日" Click="OnPresetMonthStartClick" />
+                </Grid>
+              </Border>
 
-          <!-- Weekday Headers -->
-          <UniformGrid Columns="7">
-            <TextBlock Text="日" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="一" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="二" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="三" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="四" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="五" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-            <TextBlock Text="六" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-          </UniformGrid>
+              <!-- Calendar Header -->
+              <Grid ColumnDefinitions="Auto,*,Auto" Margin="14,14,14,10">
+                <Button Grid.Column="0"
+                        x:Name="PrevBtn"
+                        Classes="cal-nav"
+                        ToolTip.Tip="上一月"
+                        Click="OnPrevClick">
+                  <Path Data="M10,12 L6,8 L10,4"
+                        Stroke="{Binding $parent[Button].Foreground}"
+                        StrokeThickness="1.6"
+                        StrokeLineCap="Round"
+                        StrokeJoin="Round"
+                        Width="16" Height="16" />
+                </Button>
 
-          <!-- Day Grid (42 cells = 6 weeks) -->
-          <UniformGrid x:Name="DaysGrid" Columns="7" Rows="6" />
+                <Button Grid.Column="1"
+                        x:Name="MonthTriggerBtn"
+                        Classes="cal-month-trigger"
+                        HorizontalAlignment="Center"
+                        Click="OnMonthTriggerClick">
+                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderTitleText"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource OnSurfaceBrush}" />
+                    <Path x:Name="MonthChevronPath"
+                          Data="M4.5,6.5 L8,10 L11.5,6.5"
+                          Stroke="{DynamicResource OnSurfaceVariantBrush}"
+                          StrokeThickness="1.6"
+                          StrokeLineCap="Round"
+                          StrokeJoin="Round"
+                          Width="14" Height="14"
+                          RenderTransformOrigin="50%,50%" />
+                  </StackPanel>
+                </Button>
 
-          <!-- Footer Quick Actions -->
-          <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                  BorderThickness="0,1,0,0"
-                  Padding="0,8,0,0">
-            <Grid ColumnDefinitions="*,Auto">
-              <Button Grid.Column="0"
-                      Classes="ghost"
-                      Content="今天"
-                      FontSize="12"
-                      HorizontalAlignment="Left"
-                      Foreground="{DynamicResource PrimaryBrush}"
-                      Click="OnTodayClick" />
-              <Button Grid.Column="1"
-                      Classes="ghost"
-                      Content="清空"
-                      FontSize="12"
-                      Click="OnClearClick" />
-            </Grid>
+                <Button Grid.Column="2"
+                        x:Name="NextBtn"
+                        Classes="cal-nav"
+                        ToolTip.Tip="下一月"
+                        Click="OnNextClick">
+                  <Path Data="M6,12 L10,8 L6,4"
+                        Stroke="{Binding $parent[Button].Foreground}"
+                        StrokeThickness="1.6"
+                        StrokeLineCap="Round"
+                        StrokeJoin="Round"
+                        Width="16" Height="16" />
+                </Button>
+              </Grid>
+
+              <!-- Calendar Body -->
+              <Panel Margin="14,0,14,14">
+                <!-- Day View (Monday-first) -->
+                <StackPanel x:Name="DayViewPanel">
+                  <UniformGrid Columns="7" Margin="0,0,0,4">
+                    <TextBlock Text="一" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="二" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="三" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="四" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="五" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="六" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <TextBlock Text="日" Height="28" FontSize="11" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0,6,0,0" Opacity="0.72" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                  </UniformGrid>
+                  <UniformGrid x:Name="DaysGrid" Columns="7" Rows="6" />
+                </StackPanel>
+
+                <!-- Month Picker View (3x4) -->
+                <UniformGrid x:Name="MonthsGrid"
+                             Columns="3"
+                             Rows="4"
+                             Margin="0,6,0,4"
+                             IsVisible="False" />
+              </Panel>
+
+              <!-- Footer -->
+              <Border Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                      BorderThickness="0,1,0,0"
+                      Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <!-- Selected Date Readout -->
+                  <StackPanel Grid.Column="0"
+                              Orientation="Horizontal"
+                              Spacing="6"
+                              VerticalAlignment="Center">
+                    <Ellipse x:Name="ReadoutDot"
+                             Width="6" Height="6"
+                             VerticalAlignment="Center" />
+                    <TextBlock x:Name="ReadoutText"
+                               FontSize="12"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+
+                  <!-- Footer Actions -->
+                  <StackPanel Grid.Column="1"
+                              Orientation="Horizontal"
+                              Spacing="6"
+                              VerticalAlignment="Center">
+                    <Button x:Name="ClearBtn"
+                            Classes="cal-clear"
+                            Content="清除"
+                            Click="OnClearClick" />
+                    <Button x:Name="ConfirmBtn"
+                            Classes="cal-confirm"
+                            Content="确定"
+                            Click="OnConfirmClick" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
           </Border>
-        </StackPanel>
-      </Border>
+        </Border>
+      </Panel>
     </Popup>
   </Grid>
 </UserControl>
