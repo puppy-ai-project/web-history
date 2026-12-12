@@ -1,0 +1,32 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.App"
+             RequestedThemeVariant="Default">
+  <Application.Styles>
+    <FluentTheme />
+  </Application.Styles>
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F7F8FA" />
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#ECEEF2" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="BorderSubtleBrush" Color="#D6DBE3" />
+          <SolidColorBrush x:Key="TextPrimaryBrush" Color="#181C24" />
+          <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5B6472" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#14171D" />
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#1C2029" />
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#1F242E" />
+          <SolidColorBrush x:Key="BorderSubtleBrush" Color="#2F3747" />
+          <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F1F5F9" />
+          <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8" />
+          <SolidColorBrush x:Key="AccentBrush" Color="#60A5FA" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

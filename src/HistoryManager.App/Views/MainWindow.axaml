@@ -1,0 +1,595 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HistoryManager.App.ViewModels"
+        xmlns:models="using:HistoryManager.Core.Models"
+        x:Class="HistoryManager.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}"
+        Width="1040"
+        Height="680"
+        MinWidth="720"
+        MinHeight="480"
+        SystemDecorations="None"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+  <Grid>
+    <!-- Main Chrome Layout -->
+    <Border BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+      <Grid RowDefinitions="40,*,32">
+
+        <!-- Custom TitleBar -->
+        <Grid Grid.Row="0"
+              x:Name="TitleBarHost"
+              Background="{DynamicResource TitleBarBackgroundBrush}"
+              ColumnDefinitions="Auto,*,Auto"
+              PointerPressed="OnTitleBarPointerPressed"
+              DoubleTapped="OnTitleBarDoubleTapped">
+
+          <!-- macOS Window Controls (Left) -->
+          <StackPanel Grid.Column="0"
+                      x:Name="LeftWindowControls"
+                      Orientation="Horizontal"
+                      Spacing="8"
+                      Margin="12,0,8,0"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding WindowControlsOnLeft}">
+            <Button x:Name="MacCloseButton"
+                    Width="14" Height="14"
+                    CornerRadius="7"
+                    Padding="0"
+                    Background="#FF5F56"
+                    Command="{Binding CloseCommand}"
+                    AutomationProperties.Name="关闭窗口"
+                    ToolTip.Tip="关闭" />
+            <Button x:Name="MacMinimizeButton"
+                    Width="14" Height="14"
+                    CornerRadius="7"
+                    Padding="0"
+                    Background="#FFBD2E"
+                    Command="{Binding MinimizeCommand}"
+                    AutomationProperties.Name="最小化窗口"
+                    ToolTip.Tip="最小化" />
+            <Button x:Name="MacMaximizeButton"
+                    Width="14" Height="14"
+                    CornerRadius="7"
+                    Padding="0"
+                    Background="#27C93F"
+                    Command="{Binding ToggleMaximizeCommand}"
+                    AutomationProperties.Name="{Binding MaximizeButtonLabel}"
+                    ToolTip.Tip="{Binding MaximizeButtonLabel}" />
+          </StackPanel>
+
+          <!-- Window Title -->
+          <TextBlock Grid.Column="1"
+                     Text="{Binding Title}"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     FontWeight="SemiBold"
+                     FontSize="13"
+                     VerticalAlignment="Center"
+                     Margin="12,0"
+                     IsHitTestVisible="False" />
+
+          <!-- Theme Toggle + Windows Window Controls (Right) -->
+          <StackPanel Grid.Column="2"
+                      Orientation="Horizontal"
+                      Spacing="4"
+                      VerticalAlignment="Center"
+                      Margin="0,0,6,0">
+            <Button x:Name="ThemeToggleButton"
+                    Content="切换主题"
+                    FontSize="12"
+                    Padding="8,4"
+                    Command="{Binding ToggleThemeCommand}"
+                    AutomationProperties.Name="切换浅色或深色主题" />
+
+            <StackPanel x:Name="RightWindowControls"
+                        Orientation="Horizontal"
+                        Spacing="2"
+                        IsVisible="{Binding WindowControlsOnRight}">
+              <Button x:Name="WinMinimizeButton"
+                      Content="—"
+                      Width="36" Height="30"
+                      Command="{Binding MinimizeCommand}"
+                      AutomationProperties.Name="最小化窗口" />
+              <Button x:Name="WinMaximizeButton"
+                      Content="□"
+                      Width="36" Height="30"
+                      Command="{Binding ToggleMaximizeCommand}"
+                      AutomationProperties.Name="{Binding MaximizeButtonLabel}" />
+              <Button x:Name="WinCloseButton"
+                      Content="✕"
+                      Width="36" Height="30"
+                      Command="{Binding CloseCommand}"
+                      AutomationProperties.Name="关闭窗口" />
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+
+        <!-- Body: Sidebar + Content -->
+        <Grid Grid.Row="1" ColumnDefinitions="200,*">
+          <!-- Left Sidebar -->
+          <Border Grid.Column="0"
+                  Background="{DynamicResource TitleBarBackgroundBrush}"
+                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                  BorderThickness="0,0,1,0"
+                  Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="导航"
+                         FontSize="11"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         Margin="4,4,0,4" />
+              <Button Content="全部历史"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Padding="12,8"
+                      IsEnabled="{Binding IsConnected}"
+                      Command="{Binding SelectHistoryTabCommand}"
+                      AutomationProperties.Name="全部历史" />
+              <Button Content="采集与浏览器"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Padding="12,8"
+                      IsEnabled="{Binding IsConnected}"
+                      Command="{Binding SelectCollectionTabCommand}"
+                      AutomationProperties.Name="采集与浏览器" />
+              <Button Content="设备管理"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Padding="12,8"
+                      IsEnabled="{Binding IsConnected}"
+                      Command="{Binding SelectDevicesTabCommand}"
+                      AutomationProperties.Name="设备管理" />
+              <Button Content="连接与设置"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Left"
+                      Padding="12,8"
+                      Command="{Binding SelectConnectionTabCommand}"
+                      AutomationProperties.Name="连接与设置" />
+            </StackPanel>
+          </Border>
+
+          <!-- Main Content -->
+          <ScrollViewer Grid.Column="1" Margin="24">
+            <Grid>
+              <!-- Tab 0: Connection & Registration -->
+              <Border IsVisible="{Binding IsConnectionTabVisible}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="20">
+                <StackPanel Spacing="14">
+                  <TextBlock Text="Turso 连接与本机注册"
+                             FontSize="20"
+                             FontWeight="Bold"
+                             Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                  <TextBlock Text="说明：远端历史记录采用可查询的明文列 + TLS 传输，由你自有 Turso 数据库保存；Token 仅存系统安全存储（macOS Keychain / Windows Credential Manager），不写日志或明文 JSON。"
+                             TextWrapping="Wrap"
+                             FontSize="12"
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
+
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Turso 数据库 URL（libsql://... 或 https://...）"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBox x:Name="TursoUrlInput"
+                             Text="{Binding TursoUrl}"
+                             Watermark="例如：libsql://your-db-org.turso.io"
+                             AutomationProperties.Name="Turso 数据库 URL" />
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="Auth Token"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBox x:Name="TursoTokenInput"
+                             Text="{Binding TursoToken}"
+                             PasswordChar="•"
+                             Watermark="粘贴 Turso 数据库 Token"
+                             AutomationProperties.Name="Turso Auth Token" />
+                  </StackPanel>
+
+                  <Grid ColumnDefinitions="*,*">
+                    <StackPanel Grid.Column="0" Spacing="6" Margin="0,0,6,0">
+                      <TextBlock Text="本机设备名称"
+                                 FontWeight="Medium"
+                                 Foreground="{DynamicResource TextPrimaryBrush}" />
+                      <TextBox Text="{Binding CurrentDeviceName}"
+                               Watermark="例如：MacBook Pro"
+                               AutomationProperties.Name="本机设备名称" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6" Margin="6,0,0,0">
+                      <TextBlock Text="本机安装 UUID（自动持久化）"
+                                 FontWeight="Medium"
+                                 Foreground="{DynamicResource TextPrimaryBrush}" />
+                      <TextBox Text="{Binding CurrentDeviceId}"
+                               IsReadOnly="True"
+                               AutomationProperties.Name="本机安装 UUID" />
+                    </StackPanel>
+                  </Grid>
+
+                  <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button x:Name="SaveConnectionButton"
+                            Content="保存连接信息"
+                            Command="{Binding SaveConnectionCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            Padding="16,8"
+                            AutomationProperties.Name="保存连接信息" />
+                    <Button x:Name="TestAndInitButton"
+                            Content="连接测试、建表并注册本机"
+                            Command="{Binding TestAndInitializeCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            Padding="16,8"
+                            AutomationProperties.Name="连接测试、建表并注册本机" />
+                  </StackPanel>
+
+                  <Border Background="{DynamicResource WindowBackgroundBrush}"
+                          BorderBrush="{DynamicResource BorderSubtleBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="12">
+                    <TextBlock Text="{Binding VerificationLog}"
+                               FontFamily="Menlo, Consolas, monospace"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <!-- Tab 1: Device Management -->
+              <Border IsVisible="{Binding IsDevicesTabVisible}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="20">
+                <StackPanel Spacing="14">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0"
+                               Text="已注册设备列表"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <Button Grid.Column="1"
+                            Content="刷新设备"
+                            Command="{Binding RefreshDevicesCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            Padding="14,6"
+                            AutomationProperties.Name="刷新设备列表" />
+                  </Grid>
+
+                  <ItemsControl ItemsSource="{Binding Devices}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DeviceItemViewModel">
+                        <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12"
+                                Margin="0,0,0,8">
+                          <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBox Text="{Binding Name}"
+                                         MinWidth="180"
+                                         AutomationProperties.Name="设备名称" />
+                                <TextBlock Text="{Binding PlatformLabel}"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding StatusLabel}"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                              </StackPanel>
+                              <TextBlock FontSize="11"
+                                         Foreground="{DynamicResource TextSecondaryBrush}">
+                                <Run Text="ID: " />
+                                <Run Text="{Binding Id}" />
+                                <Run Text="  |  最后在线: " />
+                                <Run Text="{Binding LastSeenLabel}" />
+                              </TextBlock>
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    Content="保存名称"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RenameDeviceCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="保存设备名称" />
+                            <Button Grid.Column="2"
+                                    Content="{Binding ToggleDisableLabel}"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleDeviceDisabledCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="切换设备启用状态" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Tab 2: Browser Discovery & Collection (P2) -->
+              <Border IsVisible="{Binding IsCollectionTabVisible}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="20">
+                <StackPanel Spacing="14">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                      <TextBlock Text="浏览器 Profile 发现与增量采集 (P2)"
+                                 FontSize="20"
+                                 FontWeight="Bold"
+                                 Foreground="{DynamicResource TextPrimaryBrush}" />
+                      <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                        <Run Text="本地加密待上传队列占用：" />
+                        <Run Text="{Binding QueueSizeDisplay}" />
+                      </TextBlock>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="扫描本机浏览器"
+                            Command="{Binding DiscoverBrowsersCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            Padding="14,6"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="扫描本机浏览器" />
+                  </Grid>
+
+                  <!-- macOS Full Disk Access Permission Guide -->
+                  <Border IsVisible="{Binding ShowMacPermissionGuide}"
+                          Background="{DynamicResource WindowBackgroundBrush}"
+                          BorderBrush="{DynamicResource AccentBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="14">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="需要 macOS「完全磁盘访问权限」才能读取浏览器历史"
+                                 FontWeight="Bold"
+                                 Foreground="{DynamicResource AccentBrush}" />
+                      <TextBlock Text="macOS 隐私保护拦截了对 Chrome/Edge/Safari 应用数据目录的只读访问。请在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中允许当前应用（开发期为启动它的终端/IDE），授权后点击「重新扫描」。"
+                                 TextWrapping="Wrap"
+                                 FontSize="12"
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="打开系统设置 → 完全磁盘访问权限"
+                                Command="{Binding OpenFullDiskAccessSettingsCommand}"
+                                Padding="12,6"
+                                AutomationProperties.Name="打开系统设置完全磁盘访问权限" />
+                        <Button Content="授权后重新扫描"
+                                Command="{Binding DiscoverBrowsersCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                Padding="12,6"
+                                AutomationProperties.Name="授权后重新扫描" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <ItemsControl ItemsSource="{Binding DiscoveredProfiles}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="models:BrowserProfileInfo">
+                        <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="12"
+                                Margin="0,0,0,8">
+                          <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,10,0">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Browser}"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                                <TextBlock Text="{Binding DisplayName}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding ProfileId}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                              </StackPanel>
+                              <TextBlock Text="{Binding HistoryFilePath}"
+                                         FontSize="11"
+                                         TextTrimming="CharacterEllipsis"
+                                         Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="增量采集"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CollectProfileCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="增量采集并上传" />
+                            <Button Grid.Column="2"
+                                    Content="从头全量核对"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FullRescanProfileCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="从头全量核对并补采" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Border Background="{DynamicResource WindowBackgroundBrush}"
+                          BorderBrush="{DynamicResource BorderSubtleBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="12">
+                    <TextBlock Text="{Binding CollectionLog}"
+                               FontFamily="Menlo, Consolas, monospace"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <!-- Tab 3: All History (P3) -->
+              <Border IsVisible="{Binding IsHistoryTabVisible}"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource BorderSubtleBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="20">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0"
+                               Text="全部浏览历史"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <Button Grid.Column="1"
+                            Content="导出 CSV"
+                            Margin="0,0,6,0"
+                            Command="{Binding ExportCsvCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            AutomationProperties.Name="导出 CSV" />
+                    <Button Grid.Column="2"
+                            Content="导出 JSON"
+                            Margin="0,0,6,0"
+                            Command="{Binding ExportJsonCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            AutomationProperties.Name="导出 JSON" />
+                    <Button Grid.Column="3"
+                            Content="刷新"
+                            Command="{Binding RefreshHistoryCommand}"
+                            IsEnabled="{Binding !IsBusy}"
+                            AutomationProperties.Name="刷新历史记录" />
+                  </Grid>
+
+                  <!-- Search & Filter Bar -->
+                  <Grid ColumnDefinitions="*,120,160">
+                    <TextBox Grid.Column="0"
+                             Margin="0,0,8,0"
+                             Text="{Binding SearchQuery}"
+                             Watermark="搜索标题或 URL（350ms 防抖）..."
+                             AutomationProperties.Name="搜索历史记录" />
+                    <ComboBox Grid.Column="1"
+                              Margin="0,0,8,0"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding BrowserFilterOptions}"
+                              SelectedItem="{Binding SelectedBrowserFilter}"
+                              AutomationProperties.Name="浏览器筛选" />
+                    <TextBox Grid.Column="2"
+                             Text="{Binding DomainFilter}"
+                             Watermark="域名过滤（如 github.com）"
+                             AutomationProperties.Name="域名过滤" />
+                  </Grid>
+
+                  <!-- History Items -->
+                  <ItemsControl ItemsSource="{Binding HistoryItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:VisitItemViewModel">
+                        <Border Background="{DynamicResource WindowBackgroundBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="10"
+                                Margin="0,0,0,6">
+                          <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,10,0">
+                              <TextBlock Text="{Binding Title}"
+                                         FontWeight="SemiBold"
+                                         TextTrimming="CharacterEllipsis"
+                                         Foreground="{DynamicResource TextPrimaryBrush}" />
+                              <TextBlock Text="{Binding Url}"
+                                         FontSize="11"
+                                         TextTrimming="CharacterEllipsis"
+                                         Foreground="{DynamicResource AccentBrush}" />
+                              <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                <Run Text="{Binding LocalTimeLabel}" />
+                                <Run Text="  |  " />
+                                <Run Text="{Binding Browser}" />
+                                <Run Text=" / " />
+                                <Run Text="{Binding ProfileId}" />
+                                <Run Text="  |  " />
+                                <Run Text="{Binding Domain}" />
+                              </TextBlock>
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="打开"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenVisitUrlCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="在浏览器打开链接" />
+                            <Button Grid.Column="2"
+                                    Content="删除"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteVisitCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="软删除历史记录" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Button Content="加载更多（游标分页）"
+                          HorizontalAlignment="Center"
+                          IsVisible="{Binding HasMoreHistory}"
+                          Command="{Binding LoadMoreHistoryCommand}"
+                          Padding="20,8"
+                          AutomationProperties.Name="加载更多历史记录" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Status Bar -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource TitleBarBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="12,0">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding StatusMessage}"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding BackgroundStatus}"
+                       FontSize="11"
+                       Margin="12,0"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+            <Button Grid.Column="2"
+                    Content="{Binding BackgroundToggleLabel}"
+                    FontSize="11"
+                    Padding="8,2"
+                    Margin="0,0,10,0"
+                    VerticalAlignment="Center"
+                    Command="{Binding ToggleBackgroundCollectionCommand}"
+                    AutomationProperties.Name="暂停或恢复后台采集" />
+            <TextBlock Grid.Column="3"
+                       Text="{Binding Platform}"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- 8-Direction Resize Grips -->
+    <Border x:Name="ResizeTop" VerticalAlignment="Top" Height="5" Margin="6,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizePointerPressed" Tag="North" />
+    <Border x:Name="ResizeBottom" VerticalAlignment="Bottom" Height="5" Margin="6,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizePointerPressed" Tag="South" />
+    <Border x:Name="ResizeLeft" HorizontalAlignment="Left" Width="5" Margin="0,6" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizePointerPressed" Tag="West" />
+    <Border x:Name="ResizeRight" HorizontalAlignment="Right" Width="5" Margin="0,6" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizePointerPressed" Tag="East" />
+    <Border x:Name="ResizeTopLeft" HorizontalAlignment="Left" VerticalAlignment="Top" Width="8" Height="8" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizePointerPressed" Tag="NorthWest" />
+    <Border x:Name="ResizeTopRight" HorizontalAlignment="Right" VerticalAlignment="Top" Width="8" Height="8" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizePointerPressed" Tag="NorthEast" />
+    <Border x:Name="ResizeBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="8" Height="8" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizePointerPressed" Tag="SouthWest" />
+    <Border x:Name="ResizeBottomRight" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="8" Height="8" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePointerPressed" Tag="SouthEast" />
+  </Grid>
+</Window>

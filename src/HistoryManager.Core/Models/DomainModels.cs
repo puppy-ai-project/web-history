@@ -1,0 +1,98 @@
+namespace HistoryManager.Core.Models;
+
+public enum PlatformKind
+{
+    Windows,
+    MacOS
+}
+
+public enum VisitSourceType
+{
+    Local,
+    Synced,
+    Unknown
+}
+
+public sealed record Device(
+    string Id,
+    string Name,
+    PlatformKind Platform,
+    string CollectorsJson,
+    int SchemaVersion,
+    long CreatedAtUtcUs,
+    long UpdatedAtUtcUs,
+    long? LastSeenAtUtcUs,
+    long? DisabledAtUtcUs);
+
+public sealed record Visit(
+    string Id,
+    string DeviceId,
+    string Browser,
+    string ProfileId,
+    string DatabaseGeneration,
+    long VisitId,
+    string RawVisitTime,
+    long VisitedAtUtcUs,
+    string? Url,
+    string? Title,
+    string? Domain,
+    long? DurationUs,
+    VisitSourceType SourceType,
+    long CreatedAtUtcUs,
+    long? DeletedAtUtcUs);
+
+public sealed record CollectorAnchor(long Id, string RawTime);
+
+public sealed record CollectorProfileState(
+    string ProfileId,
+    string Generation,
+    long LastVisitId,
+    long LastScanAtUtcUs,
+    bool Enabled,
+    CollectorAnchor? Anchor,
+    string? DisplayName = null);
+
+public sealed record BrowserProfileInfo(
+    string Browser,
+    string ProfileId,
+    string DisplayName,
+    string HistoryFilePath,
+    bool IsAccessible,
+    string? InaccessibleReason = null);
+
+public sealed record HistoryCursor(long VisitedAtUtcUs, string Id);
+
+public sealed record HistoryQuery(
+    string? SearchText = null,
+    string? DeviceId = null,
+    string? Browser = null,
+    string? ProfileId = null,
+    string? Domain = null,
+    long? FromUtcUs = null,
+    long? ToUtcUs = null,
+    HistoryCursor? Cursor = null,
+    int Limit = 100);
+
+public sealed record PagedResult<T>(
+    IReadOnlyList<T> Items,
+    HistoryCursor? NextCursor,
+    bool HasMore);
+
+public sealed record PendingBatch(
+    string BatchId,
+    string Browser,
+    string ProfileId,
+    string DatabaseGeneration,
+    long NewLastVisitId,
+    CollectorAnchor? NewAnchor,
+    IReadOnlyList<Visit> Visits,
+    long CreatedAtUtcUs);
+
+public sealed record CollectionBatchResult(
+    IReadOnlyList<Visit> LocalVisits,
+    int SkippedNonLocalCount,
+    int SkippedUnknownSourceCount,
+    long ScannedMaxVisitId,
+    CollectorAnchor? LatestAnchor,
+    bool SchemaCompatible,
+    string? WarningMessage = null);

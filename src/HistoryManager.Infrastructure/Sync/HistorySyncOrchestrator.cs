@@ -1,0 +1,260 @@
+using System.Text.Json.Nodes;
+using HistoryManager.Core.Interfaces;
+using HistoryManager.Core.Models;
+using HistoryManager.Core.Rules;
+using HistoryManager.Infrastructure.Turso;
+using Microsoft.Extensions.Logging;
+
+namespace HistoryManager.Infrastructure.Sync;
+
+public sealed record ProfileSyncSummary(
+    string Browser,
+    string ProfileId,
+    string DisplayName,
+    int UploadedLocalVisits,
+    int SkippedSyncedVisits,
+    int SkippedUnknownVisits,
+    long FinalLastVisitId,
+    string? WarningOrError = null);
+
+public interface IHistorySyncOrchestrator
+{
+    Task<ProfileSyncSummary> SyncProfileAsync(
+        string deviceId,
+        BrowserProfileInfo profile,
+        IHistoryCollector collector,
+        int batchSize = 200,
+        int maxBatchesPerRun = 20,
+        bool resetCheckpoint = false,
+        CancellationToken ct = default);
+}
+
+/// <summary>
+/// Orchestrates incremental collection -> encrypted FIFO pending queue -> atomic Turso commit.
+/// - Drains pending FIFO batches first; never skips an uncommitted batch.
+/// - Retries transient errors (429/5xx/network) with exponential backoff + jitter.
+/// - Stops immediately on 401/403 (AuthFailed) without retrying.
+/// - Advances remote checkpoint only inside the same transaction as the batch insert.
+/// </summary>
+public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
+{
+    private readonly IDeviceRepository _deviceRepository;
+    private readonly IHistoryRepository _historyRepository;
+    private readonly IPendingQueue _pendingQueue;
+    private readonly ILogger<HistorySyncOrchestrator> _logger;
+
+    public HistorySyncOrchestrator(
+        IDeviceRepository deviceRepository,
+        IHistoryRepository historyRepository,
+        IPendingQueue pendingQueue,
+        ILogger<HistorySyncOrchestrator> logger)
+    {
+        _deviceRepository = deviceRepository;
+        _historyRepository = historyRepository;
+        _pendingQueue = pendingQueue;
+        _logger = logger;
+    }
+
+    public async Task<ProfileSyncSummary> SyncProfileAsync(
+        string deviceId,
+        BrowserProfileInfo profile,
+        IHistoryCollector collector,
+        int batchSize = 200,
+        int maxBatchesPerRun = 20,
+        bool resetCheckpoint = false,
+        CancellationToken ct = default)
+    {
+        if (!profile.IsAccessible)
+        {
+            return new ProfileSyncSummary(
+                profile.Browser,
+                profile.ProfileId,
+                profile.DisplayName,
+                0, 0, 0, 0,
+                profile.InaccessibleReason ?? "Profile 不可访问");
+        }
+
+        var device = await _deviceRepository.GetAsync(deviceId, ct)
+            ?? throw new InvalidOperationException("请先在「连接与设置」中注册本机设备。");
+
+        if (device.DisabledAtUtcUs.HasValue)
+        {
+            return new ProfileSyncSummary(
+                profile.Browser,
+                profile.ProfileId,
+                profile.DisplayName,
+                0, 0, 0, 0,
+                "当前设备已在云端停用，跳过采集。");
+        }
+
+        var (generation, lastVisitId) = ReadExistingCheckpoint(device.CollectorsJson, profile.Browser, profile.ProfileId);
+        if (resetCheckpoint)
+        {
+            lastVisitId = 0;
+        }
+        var totalUploaded = 0;
+        var totalSkippedSynced = 0;
+        var totalSkippedUnknown = 0;
+        string? lastWarning = null;
+
+        // 1. Drain any previously queued FIFO batches first
+        while (true)
+        {
+            var pending = await _pendingQueue.PeekNextAsync(profile.Browser, profile.ProfileId, ct);
+            if (pending is null)
+                break;
+
+            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, ct);
+            await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
+            totalUploaded += pending.Visits.Count;
+            if (pending.NewLastVisitId > lastVisitId)
+            {
+                lastVisitId = pending.NewLastVisitId;
+            }
+        }
+
+        // 2. Collect new incremental batches
+        for (var round = 0; round < maxBatchesPerRun; round++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var collected = await collector.CollectIncrementalAsync(
+                deviceId,
+                profile,
+                generation,
+                afterVisitId: lastVisitId,
+                batchLimit: batchSize,
+                ct: ct);
+
+            if (!collected.SchemaCompatible)
+            {
+                lastWarning = collected.WarningMessage ?? "浏览器数据库结构不兼容，已停止该采集器。";
+                break;
+            }
+
+            if (!string.IsNullOrWhiteSpace(collected.WarningMessage))
+            {
+                lastWarning = collected.WarningMessage;
+            }
+
+            totalSkippedSynced += collected.SkippedNonLocalCount;
+            totalSkippedUnknown += collected.SkippedUnknownSourceCount;
+
+            // Nothing new scanned
+            if (collected.ScannedMaxVisitId <= lastVisitId)
+                break;
+
+            var batch = new PendingBatch(
+                BatchId: Guid.NewGuid().ToString("N"),
+                Browser: profile.Browser,
+                ProfileId: profile.ProfileId,
+                DatabaseGeneration: generation,
+                NewLastVisitId: collected.ScannedMaxVisitId,
+                NewAnchor: collected.LatestAnchor,
+                Visits: collected.LocalVisits,
+                CreatedAtUtcUs: TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow));
+
+            await _pendingQueue.EnqueueAsync(batch, ct);
+
+            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, batch, ct);
+            await _pendingQueue.MarkCommittedAsync(batch.BatchId, ct);
+
+            totalUploaded += collected.LocalVisits.Count;
+            lastVisitId = collected.ScannedMaxVisitId;
+
+            // If fewer than batchSize total rows were scanned, we reached the tip
+            var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
+            if (scannedCount < batchSize)
+                break;
+        }
+
+        return new ProfileSyncSummary(
+            profile.Browser,
+            profile.ProfileId,
+            profile.DisplayName,
+            totalUploaded,
+            totalSkippedSynced,
+            totalSkippedUnknown,
+            lastVisitId,
+            lastWarning);
+    }
+
+    private async Task CommitPendingBatchWithRetryAsync(
+        string deviceId,
+        string displayName,
+        PendingBatch batch,
+        CancellationToken ct)
+    {
+        const int maxAttempts = 4;
+        var baseDelayMs = 400;
+
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                var state = new CollectorProfileState(
+                    ProfileId: batch.ProfileId,
+                    Generation: batch.DatabaseGeneration,
+                    LastVisitId: batch.NewLastVisitId,
+                    LastScanAtUtcUs: TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow),
+                    Enabled: true,
+                    Anchor: batch.NewAnchor,
+                    DisplayName: displayName);
+
+                await _historyRepository.CommitCollectorBatchAsync(
+                    deviceId,
+                    batch.Browser,
+                    batch.ProfileId,
+                    state,
+                    batch.Visits,
+                    ct);
+                return;
+            }
+            catch (TursoException ex) when (ex.Kind == TursoErrorKind.AuthFailed)
+            {
+                // Never retry 401/403
+                throw;
+            }
+            catch (TursoException ex) when (
+                attempt < maxAttempts &&
+                ex.Kind is TursoErrorKind.RateLimited or TursoErrorKind.TransientServer or TursoErrorKind.Network)
+            {
+                var delay = ex.RetryAfter ?? TimeSpan.FromMilliseconds(
+                    (baseDelayMs * Math.Pow(2, attempt - 1)) + Random.Shared.Next(50, 250));
+                _logger.LogWarning("Transient Turso error ({Kind}), retrying in {DelayMs}ms (attempt {Attempt}/{Max}).",
+                    ex.Kind, (int)delay.TotalMilliseconds, attempt, maxAttempts);
+                await Task.Delay(delay, ct);
+            }
+        }
+    }
+
+    private static (string Generation, long LastVisitId) ReadExistingCheckpoint(
+        string? collectorsJson,
+        string browser,
+        string profileId)
+    {
+        if (!string.IsNullOrWhiteSpace(collectorsJson))
+        {
+            try
+            {
+                var root = JsonNode.Parse(collectorsJson) as JsonObject;
+                var profileNode = root?[browser.ToLowerInvariant()]?[profileId] as JsonObject;
+                if (profileNode is not null)
+                {
+                    var gen = profileNode["generation"]?.GetValue<string>();
+                    var lastId = profileNode["last_visit_id"]?.GetValue<long>() ?? 0L;
+                    if (!string.IsNullOrWhiteSpace(gen))
+                    {
+                        return (gen, lastId);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall through to new generation
+            }
+        }
+
+        return (Guid.NewGuid().ToString("D"), 0L);
+    }
+}
