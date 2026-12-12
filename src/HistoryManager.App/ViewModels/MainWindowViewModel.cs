@@ -99,16 +99,35 @@ public partial class VisitItemViewModel : ObservableObject
     }
 }
 
-public sealed class HistoryDayGroupViewModel
+public partial class HistoryDayGroupViewModel : ObservableObject
 {
+    private readonly Action<HistoryDayGroupViewModel, bool>? _onDaySelectionChanged;
+    private bool _suppressSelectionCallback;
+
+    public DateOnly LocalDate { get; }
     public string DateHeader { get; }
     public long TotalCount { get; }
     public string CountLabel => $"{TotalCount:N0} 条记录";
     public ObservableCollection<VisitItemViewModel> Items { get; }
 
-    public HistoryDayGroupViewModel(string dateHeader, IEnumerable<VisitItemViewModel> items, long? totalCount = null)
+    [ObservableProperty]
+    private bool _isDaySelected;
+
+    public HistoryDayGroupViewModel(
+        DateOnly localDate,
+        string dateHeader,
+        IEnumerable<VisitItemViewModel> items,
+        long? totalCount = null,
+        bool isDaySelected = false,
+        Action<HistoryDayGroupViewModel, bool>? onDaySelectionChanged = null)
     {
+        LocalDate = localDate;
         DateHeader = dateHeader;
+        _onDaySelectionChanged = onDaySelectionChanged;
+        _suppressSelectionCallback = true;
+        _isDaySelected = isDaySelected;
+        _suppressSelectionCallback = false;
+
         var list = items.ToList();
         TotalCount = totalCount.HasValue ? Math.Max(totalCount.Value, list.Count) : list.Count;
         for (var i = 0; i < list.Count; i++)
@@ -118,6 +137,25 @@ public sealed class HistoryDayGroupViewModel
                 : new Avalonia.Thickness(0, 0, 0, 1);
         }
         Items = new ObservableCollection<VisitItemViewModel>(list);
+    }
+
+    partial void OnIsDaySelectedChanged(bool value)
+    {
+        if (_suppressSelectionCallback) return;
+        _onDaySelectionChanged?.Invoke(this, value);
+    }
+
+    public void SetDaySelectedSilent(bool value)
+    {
+        _suppressSelectionCallback = true;
+        try
+        {
+            IsDaySelected = value;
+        }
+        finally
+        {
+            _suppressSelectionCallback = false;
+        }
     }
 }
 
@@ -325,6 +363,25 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string _stickyDateHeaderCount = string.Empty;
 
+    [ObservableProperty]
+    private HistoryDayGroupViewModel? _stickyDayGroup;
+
+    public bool IsStickyDaySelected
+    {
+        get => StickyDayGroup?.IsDaySelected ?? false;
+        set
+        {
+            if (StickyDayGroup is not null && StickyDayGroup.IsDaySelected != value)
+            {
+                StickyDayGroup.IsDaySelected = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    partial void OnStickyDayGroupChanged(HistoryDayGroupViewModel? value)
+        => OnPropertyChanged(nameof(IsStickyDaySelected));
+
     public string BatchModeLabel => IsBatchMode ? "退出批量" : "批量操作";
 
     public bool IsDateAll => SelectedDateRange == "all";
@@ -344,6 +401,8 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups { get; } = [];
     public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
     public ObservableCollection<VisitItemViewModel> HistoryItems { get; } = [];
+    private readonly HashSet<DateOnly> _selectedDayGroups = [];
+    private bool _suppressItemSelectionCountUpdate;
 
     [ObservableProperty]
     private string _tursoUrl = string.Empty;
@@ -743,8 +802,45 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ClearVisitSelection()
     {
-        foreach (var item in HistoryItems) item.IsSelected = false;
+        _selectedDayGroups.Clear();
+        foreach (var group in HistoryDayGroups) group.SetDaySelectedSilent(false);
+        _suppressItemSelectionCountUpdate = true;
+        try
+        {
+            foreach (var item in HistoryItems) item.IsSelected = false;
+        }
+        finally
+        {
+            _suppressItemSelectionCountUpdate = false;
+        }
         SelectedVisitCount = 0;
+        OnPropertyChanged(nameof(IsStickyDaySelected));
+    }
+
+    private void OnDayGroupSelectionChanged(HistoryDayGroupViewModel group, bool isSelected)
+    {
+        if (isSelected)
+            _selectedDayGroups.Add(group.LocalDate);
+        else
+            _selectedDayGroups.Remove(group.LocalDate);
+
+        _suppressItemSelectionCountUpdate = true;
+        try
+        {
+            foreach (var item in group.Items)
+            {
+                item.IsSelected = isSelected;
+            }
+        }
+        finally
+        {
+            _suppressItemSelectionCountUpdate = false;
+        }
+        SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
+        if (StickyDayGroup?.LocalDate == group.LocalDate)
+        {
+            OnPropertyChanged(nameof(IsStickyDaySelected));
+        }
     }
 
     [RelayCommand]
@@ -789,12 +885,24 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void RebuildHistoryGroups()
     {
+        var previousStickyDate = StickyDayGroup?.LocalDate;
         HistoryDayGroups.Clear();
         foreach (var g in HistoryItems.GroupBy(x => x.LocalDate))
         {
             var first = g.First();
             long? dayTotal = _dailyTotalCounts.TryGetValue(g.Key, out var cnt) ? cnt : null;
-            HistoryDayGroups.Add(new HistoryDayGroupViewModel(first.DateGroupKey, g, dayTotal));
+            var isDaySelected = _selectedDayGroups.Contains(g.Key);
+            HistoryDayGroups.Add(new HistoryDayGroupViewModel(
+                g.Key,
+                first.DateGroupKey,
+                g,
+                dayTotal,
+                isDaySelected,
+                OnDayGroupSelectionChanged));
+        }
+        if (previousStickyDate.HasValue)
+        {
+            StickyDayGroup = HistoryDayGroups.FirstOrDefault(g => g.LocalDate == previousStickyDate.Value);
         }
         OnPropertyChanged(nameof(IsHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
@@ -1166,6 +1274,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (reset)
             {
                 HistoryItems.Clear();
+                _selectedDayGroups.Clear();
                 SelectedVisitCount = 0;
             }
 
@@ -1178,6 +1287,7 @@ public partial class MainWindowViewModel : ObservableObject
                 deviceMap.TryAdd(CurrentDeviceId, CurrentDeviceName);
 
             var addedItems = new List<VisitItemViewModel>(page.Items.Count);
+            var anyAutoSelected = false;
             foreach (var v in page.Items)
             {
                 if (!existingIds.Add(v.Id))
@@ -1185,13 +1295,23 @@ public partial class MainWindowViewModel : ObservableObject
 
                 var devName = deviceMap.TryGetValue(v.DeviceId, out var name) ? name : v.DeviceId;
                 var vm = new VisitItemViewModel(v, devName);
+                if (!reset && IsBatchMode && _selectedDayGroups.Contains(vm.LocalDate))
+                {
+                    vm.IsSelected = true;
+                    anyAutoSelected = true;
+                }
                 vm.PropertyChanged += (_, args) =>
                 {
-                    if (args.PropertyName == nameof(VisitItemViewModel.IsSelected))
+                    if (!_suppressItemSelectionCountUpdate && args.PropertyName == nameof(VisitItemViewModel.IsSelected))
                         SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
                 };
                 HistoryItems.Add(vm);
                 addedItems.Add(vm);
+            }
+
+            if (anyAutoSelected)
+            {
+                SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
             }
 
             if (addedItems.Count > 0 && _faviconService is not null)
@@ -1654,6 +1774,49 @@ public partial class MainWindowViewModel : ObservableObject
     private Task InstallAndRestartUpdateAsync(CancellationToken ct)
         => _updateService?.InstallAndRestartAsync(() => Dispatcher.UIThread.Post(() => CloseRequested?.Invoke()), ct)
            ?? Task.CompletedTask;
+
+    public async Task<(double? Width, double? Height, bool IsMaximized)> LoadWindowBoundsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var saved = await _settingsStore.LoadAsync(ct);
+            return (saved.WindowWidth, saved.WindowHeight, saved.IsWindowMaximized);
+        }
+        catch
+        {
+            return (null, null, false);
+        }
+    }
+
+    public async Task SaveWindowBoundsAsync(double width, double height, bool isMaximized, CancellationToken ct = default)
+    {
+        if (double.IsNaN(width) || double.IsNaN(height) || width <= 0 || height <= 0)
+            return;
+
+        try
+        {
+            var current = await _settingsStore.LoadAsync(ct);
+            var roundedWidth = Math.Round(width);
+            var roundedHeight = Math.Round(height);
+            if (current.WindowWidth == roundedWidth &&
+                current.WindowHeight == roundedHeight &&
+                current.IsWindowMaximized == isMaximized)
+            {
+                return;
+            }
+
+            await _settingsStore.SaveAsync(current with
+            {
+                WindowWidth = roundedWidth,
+                WindowHeight = roundedHeight,
+                IsWindowMaximized = isMaximized
+            }, ct);
+        }
+        catch
+        {
+            // Non-fatal local UI state persistence
+        }
+    }
 
     public async Task LoadSavedConnectionAsync(CancellationToken ct = default)
     {

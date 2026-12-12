@@ -36,7 +36,7 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
 
     public async Task<ConnectionSettings> LoadAsync(CancellationToken ct = default)
     {
-        await _ioLock.WaitAsync(ct);
+        await _ioLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (!File.Exists(_filePath))
@@ -45,7 +45,7 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
             try
             {
                 await using var stream = File.OpenRead(_filePath);
-                var settings = await JsonSerializer.DeserializeAsync<ConnectionSettings>(stream, JsonOptions, ct);
+                var settings = await JsonSerializer.DeserializeAsync<ConnectionSettings>(stream, JsonOptions, ct).ConfigureAwait(false);
                 return settings ?? new ConnectionSettings(null);
             }
             catch (OperationCanceledException)
@@ -65,7 +65,7 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
 
     public async Task SaveAsync(ConnectionSettings settings, CancellationToken ct = default)
     {
-        await _ioLock.WaitAsync(ct);
+        await _ioLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var dir = Path.GetDirectoryName(_filePath);
@@ -77,7 +77,7 @@ public sealed class JsonConnectionSettingsStore : IConnectionSettingsStore
             var tempPath = _filePath + ".tmp";
             await using (var stream = File.Create(tempPath))
             {
-                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, ct);
+                await JsonSerializer.SerializeAsync(stream, settings, JsonOptions, ct).ConfigureAwait(false);
             }
 
             File.Move(tempPath, _filePath, overwrite: true);

@@ -38,11 +38,30 @@ public partial class App : Application
         {
             var vm = Services.GetRequiredService<MainWindowViewModel>();
             var mainWindow = new MainWindow(vm);
+            RestoreWindowBounds(mainWindow, Services.GetRequiredService<IConnectionSettingsStore>());
             ApplyAppIcon(mainWindow);
             desktop.MainWindow = mainWindow;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void RestoreWindowBounds(MainWindow mainWindow, IConnectionSettingsStore settingsStore)
+    {
+        try
+        {
+            var saved = Task.Run(() => settingsStore.LoadAsync()).GetAwaiter().GetResult();
+            if (saved.WindowWidth is >= 840 and <= 6000)
+                mainWindow.Width = saved.WindowWidth.Value;
+            if (saved.WindowHeight is >= 560 and <= 4000)
+                mainWindow.Height = saved.WindowHeight.Value;
+            if (saved.IsWindowMaximized)
+                mainWindow.WindowState = WindowState.Maximized;
+        }
+        catch
+        {
+            // Fall back to default XAML window dimensions
+        }
     }
 
     private static void ApplyAppIcon(Window mainWindow)

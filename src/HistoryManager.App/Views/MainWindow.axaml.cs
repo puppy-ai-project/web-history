@@ -17,6 +17,10 @@ public partial class MainWindow : Window
     private PixelPoint _resizeStartScreen;
     private PixelPoint _resizeStartWindowPos;
     private Size _resizeStartSize;
+    private double _lastNormalWidth = 1180;
+    private double _lastNormalHeight = 760;
+    private bool _hasOpened;
+    private CancellationTokenSource? _boundsSaveCts;
 
     public MainWindow() : this(CreateDesignTimeViewModel())
     {
@@ -85,11 +89,91 @@ public partial class MainWindow : Window
                     clip.CornerRadius = radius;
                 if (this.FindControl<Border>("WindowChromeBorder") is { } border)
                     border.CornerRadius = radius;
+
+                if (_hasOpened)
+                {
+                    ScheduleWindowBoundsSave();
+                }
+            }
+            else if (args.Property == ClientSizeProperty && WindowState == WindowState.Normal)
+            {
+                var size = ClientSize;
+                if (size.Width >= MinWidth && size.Height >= MinHeight)
+                {
+                    _lastNormalWidth = size.Width;
+                    _lastNormalHeight = size.Height;
+                    if (_hasOpened && !_isManualResizing)
+                    {
+                        ScheduleWindowBoundsSave();
+                    }
+                }
             }
         };
 
-        Opened += async (_, _) => await _viewModel.LoadSavedConnectionAsync();
+        Opened += async (_, _) =>
+        {
+            if (WindowState == WindowState.Normal && Width >= MinWidth && Height >= MinHeight)
+            {
+                _lastNormalWidth = Width;
+                _lastNormalHeight = Height;
+            }
+            _hasOpened = true;
+            await _viewModel.LoadSavedConnectionAsync();
+        };
+
+        Closing += (_, _) => PersistWindowBoundsImmediate();
         AddHandler(PointerPressedEvent, OnWindowTunnelPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    private void ScheduleWindowBoundsSave()
+    {
+        _boundsSaveCts?.Cancel();
+        _boundsSaveCts?.Dispose();
+        _boundsSaveCts = new CancellationTokenSource();
+        var ct = _boundsSaveCts.Token;
+        var width = _lastNormalWidth;
+        var height = _lastNormalHeight;
+        var isMax = WindowState == WindowState.Maximized;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(350, ct);
+                await _viewModel.SaveWindowBoundsAsync(width, height, isMax, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Debounced
+            }
+        }, ct);
+    }
+
+    private void PersistWindowBoundsImmediate()
+    {
+        _boundsSaveCts?.Cancel();
+        _boundsSaveCts?.Dispose();
+        _boundsSaveCts = null;
+
+        if (WindowState == WindowState.Normal && ClientSize.Width >= MinWidth && ClientSize.Height >= MinHeight)
+        {
+            _lastNormalWidth = ClientSize.Width;
+            _lastNormalHeight = ClientSize.Height;
+        }
+
+        var width = _lastNormalWidth;
+        var height = _lastNormalHeight;
+        var isMax = WindowState == WindowState.Maximized;
+        try
+        {
+            Task.Run(() => _viewModel.SaveWindowBoundsAsync(width, height, isMax))
+                .GetAwaiter()
+                .GetResult();
+        }
+        catch
+        {
+            // Non-fatal on shutdown
+        }
     }
 
     private void OnWindowTunnelPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -243,6 +327,12 @@ public partial class MainWindow : Window
         _isManualResizing = false;
         e.Pointer.Capture(null);
         e.Handled = true;
+        if (WindowState == WindowState.Normal && Width >= MinWidth && Height >= MinHeight)
+        {
+            _lastNormalWidth = Width;
+            _lastNormalHeight = Height;
+            ScheduleWindowBoundsSave();
+        }
     }
 
     private void OnTimelineRowDoubleTapped(object? sender, TappedEventArgs e)
@@ -268,12 +358,14 @@ public partial class MainWindow : Window
         if (scrollViewer is null || dayGroupsControl is null || _viewModel.HistoryDayGroups.Count == 0)
         {
             _viewModel.IsStickyHeaderVisible = false;
+            _viewModel.StickyDayGroup = null;
             return;
         }
 
         if (scrollViewer.Offset.Y <= 12)
         {
             _viewModel.IsStickyHeaderVisible = false;
+            _viewModel.StickyDayGroup = null;
             return;
         }
 
@@ -292,6 +384,7 @@ public partial class MainWindow : Window
 
         if (activeGroup is not null)
         {
+            _viewModel.StickyDayGroup = activeGroup;
             _viewModel.StickyDateHeaderTitle = activeGroup.DateHeader;
             _viewModel.StickyDateHeaderCount = activeGroup.CountLabel;
             _viewModel.IsStickyHeaderVisible = true;

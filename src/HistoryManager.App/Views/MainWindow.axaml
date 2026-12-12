@@ -490,11 +490,29 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                      <Button Classes="secondary" Content="{Binding SearchPanelToggleLabel}" Command="{Binding ToggleSearchPanelCommand}" />
-                      <Button Classes="secondary" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanFilterHistory}" />
-                      <Button Classes="secondary" Content="导出 CSV" Command="{Binding ExportCsvCommand}" IsEnabled="{Binding !IsBusy}" />
-                      <Button Classes="secondary" Content="导出 JSON" Command="{Binding ExportJsonCommand}" IsEnabled="{Binding !IsBusy}" />
-                      <Button Classes="primary" Content="刷新" Command="{Binding RefreshHistoryCommand}" IsEnabled="{Binding CanFilterHistory}" />
+                      <Button Classes="secondary" Classes.active="{Binding IsSearchPanelExpanded}" Content="{Binding SearchPanelToggleLabel}" Command="{Binding ToggleSearchPanelCommand}" />
+                      <Button Classes="secondary" Classes.active="{Binding IsBatchMode}" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanFilterHistory}" />
+                      <Button Classes="secondary" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <TextBlock Text="导出" VerticalAlignment="Center" />
+                          <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="导出为 CSV" Command="{Binding ExportCsvCommand}" />
+                            <MenuItem Header="导出为 JSON" Command="{Binding ExportJsonCommand}" />
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                      <Button Classes="primary"
+                              Width="32" Height="32"
+                              Padding="0"
+                              Command="{Binding RefreshHistoryCommand}"
+                              IsEnabled="{Binding CanFilterHistory}"
+                              ToolTip.Tip="刷新历史记录"
+                              AutomationProperties.Name="刷新历史记录">
+                        <PathIcon Data="{StaticResource IconRefresh}" Width="15" Height="15" Foreground="{DynamicResource OnPrimaryBrush}" />
+                      </Button>
                     </StackPanel>
                   </Grid>
 
@@ -685,11 +703,25 @@
                         <DataTemplate x:DataType="vm:HistoryDayGroupViewModel">
                           <StackPanel Spacing="10" Margin="0,0,0,16">
                             <Grid ColumnDefinitions="*,Auto" Margin="4,0">
-                              <TextBlock Grid.Column="0"
-                                         Text="{Binding DateHeader}"
-                                         FontSize="16"
-                                         FontWeight="SemiBold"
-                                         Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <CheckBox IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBatchMode}"
+                                          IsChecked="{Binding IsDaySelected}"
+                                          Margin="12,0,2,0"
+                                          VerticalAlignment="Center"
+                                          ToolTip.Tip="全选/取消全选该日已加载记录"
+                                          AutomationProperties.Name="{Binding DateHeader}" />
+                                <TextBlock Text="{Binding DateHeader}"
+                                           FontSize="16"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource OnSurfaceBrush}" />
+                                <TextBlock Text="仅对已加载生效"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBatchMode}"
+                                           FontSize="11"
+                                           Opacity="0.72"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                              </StackPanel>
                               <TextBlock Grid.Column="1"
                                          Text="{Binding CountLabel}"
                                          FontFamily="Menlo, Consolas, monospace"
@@ -956,14 +988,27 @@
                         Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                         BorderThickness="0,0,0,1"
-                        Padding="28,10"
-                        IsHitTestVisible="False">
+                        Padding="28,10">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0"
-                               Text="{Binding StickyDateHeaderTitle}"
-                               FontSize="15"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource OnSurfaceBrush}" />
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <CheckBox IsVisible="{Binding IsBatchMode}"
+                                IsChecked="{Binding IsStickyDaySelected}"
+                                Margin="12,0,2,0"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="全选/取消全选该日已加载记录"
+                                AutomationProperties.Name="{Binding StickyDateHeaderTitle}" />
+                      <TextBlock Text="{Binding StickyDateHeaderTitle}"
+                                 FontSize="15"
+                                 FontWeight="SemiBold"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="仅对已加载生效"
+                                 IsVisible="{Binding IsBatchMode}"
+                                 FontSize="11"
+                                 Opacity="0.72"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
                     <TextBlock Grid.Column="1"
                                Text="{Binding StickyDateHeaderCount}"
                                FontFamily="Menlo, Consolas, monospace"
@@ -1034,6 +1079,7 @@
 
                     <Button Grid.Column="1"
                             Classes="secondary"
+                            Classes.active="{Binding IsFavFilterPanelExpanded}"
                             Content="{Binding FavFilterToggleLabel}"
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsFavoritesListSubTab}"

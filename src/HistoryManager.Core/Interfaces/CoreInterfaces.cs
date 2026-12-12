@@ -69,7 +69,10 @@ public sealed record ConnectionSettings(
     string? DeviceId = null,
     string? DeviceName = null,
     string CloudProviderId = "turso",
-    string ThemeMode = "system");
+    string ThemeMode = "system",
+    double? WindowWidth = null,
+    double? WindowHeight = null,
+    bool IsWindowMaximized = false);
 
 public interface IConnectionSettingsStore
 {
