@@ -511,7 +511,15 @@
                               IsEnabled="{Binding CanFilterHistory}"
                               ToolTip.Tip="刷新历史记录"
                               AutomationProperties.Name="刷新历史记录">
-                        <PathIcon Data="{StaticResource IconRefresh}" Width="15" Height="15" Foreground="{DynamicResource OnPrimaryBrush}" />
+                        <Viewbox Width="14" Height="14">
+                          <Canvas Width="24" Height="24">
+                            <Path Data="M21,12 A9,9 0 1,1 12,3 C14.52,3 16.93,4 18.74,5.74 L21,8 M21,3 V8 H16"
+                                  Stroke="{DynamicResource OnPrimaryBrush}"
+                                  StrokeThickness="2.2"
+                                  StrokeLineCap="Round"
+                                  StrokeJoin="Round" />
+                          </Canvas>
+                        </Viewbox>
                       </Button>
                     </StackPanel>
                   </Grid>
