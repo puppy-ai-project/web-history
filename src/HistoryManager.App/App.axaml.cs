@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using HistoryManager.App.Services;
 using HistoryManager.App.ViewModels;
 using HistoryManager.App.Views;
@@ -35,10 +37,39 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var vm = Services.GetRequiredService<MainWindowViewModel>();
-            desktop.MainWindow = new MainWindow(vm);
+            var mainWindow = new MainWindow(vm);
+            ApplyAppIcon(mainWindow);
+            desktop.MainWindow = mainWindow;
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ApplyAppIcon(Window mainWindow)
+    {
+        try
+        {
+            var uri = new Uri("avares://HistoryManager.App/Assets/app-icon.png");
+            if (!AssetLoader.Exists(uri))
+                return;
+
+            using var stream = AssetLoader.Open(uri);
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            var bytes = ms.ToArray();
+
+            ms.Position = 0;
+            mainWindow.Icon = new WindowIcon(ms);
+            MacDockIconHelper.TrySetDockIcon(bytes);
+            mainWindow.Opened += (_, _) =>
+            {
+                MacDockIconHelper.TrySetDockIcon(bytes);
+            };
+        }
+        catch
+        {
+            // Non-fatal in headless or restricted environments
+        }
     }
 
     private static void ConfigureServices(IServiceCollection services)
