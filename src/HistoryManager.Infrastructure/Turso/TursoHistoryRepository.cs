@@ -214,6 +214,26 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         return visitIds.Count;
     }
 
+    public async Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default)
+    {
+        var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
+        var results = await _client.ExecutePipelineAsync(
+            uri,
+            token,
+            [
+                new TursoStatement(
+                    "SELECT DISTINCT browser FROM visits WHERE deleted_at IS NULL ORDER BY browser ASC")
+            ],
+            ct);
+
+        var rows = results.FirstOrDefault()?.Rows ?? [];
+        return rows
+            .Select(r => r.FirstOrDefault())
+            .Where(b => !string.IsNullOrWhiteSpace(b))
+            .Select(b => b!)
+            .ToList();
+    }
+
     private static Visit MapVisit(IReadOnlyList<string?> row)
     {
         var sourceType = row[12]?.ToLowerInvariant() switch

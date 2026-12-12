@@ -22,6 +22,7 @@ public sealed class VisitItemViewModel
     public string Title { get; }
     public string Url { get; }
     public string Domain { get; }
+    public string DomainInitial { get; }
     public string Browser { get; }
     public string ProfileId { get; }
     public string LocalTimeLabel { get; }
@@ -32,9 +33,10 @@ public sealed class VisitItemViewModel
         Title = string.IsNullOrWhiteSpace(visit.Title) ? (visit.Url ?? "(无标题)") : visit.Title;
         Url = visit.Url ?? string.Empty;
         Domain = visit.Domain ?? string.Empty;
+        DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = visit.Browser;
         ProfileId = visit.ProfileId;
-        LocalTimeLabel = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs).ToString("yyyy-MM-dd HH:mm:ss");
+        LocalTimeLabel = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs).ToString("MM-dd HH:mm");
     }
 }
 
@@ -127,7 +129,7 @@ public partial class MainWindowViewModel : ObservableObject
     private string _backgroundStatus = "后台采集待机";
 
     public string BackgroundToggleLabel => IsBackgroundPaused ? "恢复后台采集" : "暂停后台采集";
-    public IReadOnlyList<string> BrowserFilterOptions { get; } = ["全部", "chrome", "edge", "brave", "firefox", "safari"];
+    public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
     public ObservableCollection<VisitItemViewModel> HistoryItems { get; } = [];
 
     [ObservableProperty]
@@ -175,10 +177,14 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsCollectionTabVisible => SelectedNavIndex == 2;
     public bool IsHistoryTabVisible => SelectedNavIndex == 3;
 
+    public string ConnectionBadgeLabel => IsConnected ? "已连接 Turso" : "未连接";
+    public bool IsHistoryEmpty => HistoryItems.Count == 0;
+
     public event Action? MinimizeRequested;
     public event Action? MaximizeRestoreRequested;
     public event Action? CloseRequested;
     public event Action<bool>? ThemeChanged;
+    public event Action<string>? CopyTextRequested;
 
     public MainWindowViewModel(
         IWindowPlatform windowPlatform,
@@ -264,6 +270,14 @@ public partial class MainWindowViewModel : ObservableObject
     private void ToggleBackgroundCollection() => IsBackgroundPaused = !IsBackgroundPaused;
 
     [RelayCommand]
+    private void CopyVisitUrl(VisitItemViewModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.Url)) return;
+        CopyTextRequested?.Invoke(item.Url);
+        StatusMessage = $"已复制链接：{item.Domain}";
+    }
+
+    [RelayCommand]
     private async Task OpenVisitUrlAsync(VisitItemViewModel? item, CancellationToken ct)
     {
         if (item is null || string.IsNullOrWhiteSpace(item.Url)) return;
@@ -339,6 +353,28 @@ public partial class MainWindowViewModel : ObservableObject
             Limit: 100);
     }
 
+    private async Task RefreshBrowserFilterOptionsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var browsers = await _historyRepository.GetDistinctBrowsersAsync(ct);
+            var desired = new List<string> { "全部" };
+            desired.AddRange(browsers);
+
+            if (!BrowserFilterOptions.SequenceEqual(desired))
+            {
+                var current = SelectedBrowserFilter;
+                BrowserFilterOptions.Clear();
+                foreach (var b in desired) BrowserFilterOptions.Add(b);
+                SelectedBrowserFilter = desired.Contains(current) ? current : "全部";
+            }
+        }
+        catch
+        {
+            // Keep existing options on transient error
+        }
+    }
+
     private async Task LoadHistoryAsync(bool reset, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(TursoUrl))
@@ -349,6 +385,10 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
+            if (reset)
+            {
+                await RefreshBrowserFilterOptionsAsync(ct);
+            }
             var cursor = reset ? null : _nextHistoryCursor;
             var page = await _historyRepository.QueryAsync(BuildCurrentHistoryQuery(cursor), ct);
             ct.ThrowIfCancellationRequested();
@@ -365,6 +405,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             _nextHistoryCursor = page.NextCursor;
             HasMoreHistory = page.HasMore;
+            OnPropertyChanged(nameof(IsHistoryEmpty));
             StatusMessage = $"已加载 {HistoryItems.Count} 条历史记录" + (HasMoreHistory ? "（可加载更多）" : "（已全部加载）");
         }
         catch (OperationCanceledException)
@@ -378,6 +419,8 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     partial void OnIsMaximizedChanged(bool value) => OnPropertyChanged(nameof(MaximizeButtonLabel));
+
+    partial void OnIsConnectedChanged(bool value) => OnPropertyChanged(nameof(ConnectionBadgeLabel));
 
     partial void OnHasInaccessibleProfilesChanged(bool value) => OnPropertyChanged(nameof(ShowMacPermissionGuide));
 
@@ -727,6 +770,41 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusMessage = $"更新设备状态失败：{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteDeviceAsync(DeviceItemViewModel? item, CancellationToken ct)
+    {
+        if (item is null || IsBusy) return;
+
+        if (!item.IsDisabled)
+        {
+            StatusMessage = $"无法删除「{item.Name}」：删除前必须先手动停用该设备，请先点击「停用设备」。";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var deleted = await _deviceRepository.DeleteDisabledEmptyDeviceAsync(item.Id, ct);
+            if (deleted)
+            {
+                Devices.Remove(item);
+                StatusMessage = $"已删除已停用的空设备：{item.Name}";
+            }
+            else
+            {
+                StatusMessage = $"无法删除「{item.Name}」：该设备仍有关联的历史记录（为保护数据未删除）。";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"删除设备失败：{ex.Message}";
         }
         finally
         {

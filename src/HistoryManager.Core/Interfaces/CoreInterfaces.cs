@@ -14,6 +14,7 @@ public interface IHistoryRepository
         IReadOnlyList<Visit> visits,
         CancellationToken ct = default);
     Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default);
 }
 
 public interface IDeviceRepository
@@ -23,6 +24,7 @@ public interface IDeviceRepository
     Task UpsertAsync(Device device, CancellationToken ct = default);
     Task RenameAsync(string deviceId, string newName, long updatedAtUtcUs, CancellationToken ct = default);
     Task SetDisabledAsync(string deviceId, long? disabledAtUtcUs, long updatedAtUtcUs, CancellationToken ct = default);
+    Task<bool> DeleteDisabledEmptyDeviceAsync(string deviceId, CancellationToken ct = default);
 }
 
 public interface IBrowserDiscovery

@@ -163,6 +163,29 @@ public sealed class TursoDeviceRepository : IDeviceRepository
             ct);
     }
 
+    public async Task<bool> DeleteDisabledEmptyDeviceAsync(string deviceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
+
+        var results = await _client.ExecutePipelineAsync(
+            uri,
+            token,
+            [
+                new TursoStatement(
+                    """
+                    DELETE FROM devices
+                    WHERE id = ?
+                      AND disabled_at IS NOT NULL
+                      AND NOT EXISTS (SELECT 1 FROM visits WHERE device_id = ?)
+                    """,
+                    [TursoArg.Text(deviceId), TursoArg.Text(deviceId)])
+            ],
+            ct);
+
+        return (results.FirstOrDefault()?.AffectedRowCount ?? 0) > 0;
+    }
+
     internal static Device MapDevice(IReadOnlyList<string?> row)
     {
         var platform = string.Equals(row[2], "macos", StringComparison.OrdinalIgnoreCase)

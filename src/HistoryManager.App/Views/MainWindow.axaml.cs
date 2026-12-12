@@ -49,6 +49,14 @@ public partial class MainWindow : Window
                 Application.Current.RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light;
             }
         };
+        _viewModel.CopyTextRequested += async text =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(text);
+            }
+        };
 
         PropertyChanged += (_, args) =>
         {
