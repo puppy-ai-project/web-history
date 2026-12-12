@@ -26,12 +26,16 @@ public partial class VisitItemViewModel : ObservableObject
     public string Browser { get; }
     public string ProfileId { get; }
     public string TimeOnlyLabel { get; }
+    public string FullTimeLabel { get; }
     public string DateGroupKey { get; }
     public string SubtitleLabel { get; }
     public Avalonia.Thickness RowBorderThickness { get; set; } = new(0, 0, 0, 1);
 
     [ObservableProperty]
     private bool _isSelected;
+
+    [ObservableProperty]
+    private bool _isExpanded;
 
     public VisitItemViewModel(Visit visit)
     {
@@ -45,8 +49,9 @@ public partial class VisitItemViewModel : ObservableObject
 
         var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
         TimeOnlyLabel = local.ToString("HH:mm");
+        FullTimeLabel = local.ToString("yyyy-MM-dd HH:mm:ss");
         DateGroupKey = FormatDateHeader(local.Date);
-        SubtitleLabel = $"{Domain} · {Browser} / {ProfileId}";
+        SubtitleLabel = $"{Domain} · {ProfileId} · {FullTimeLabel}";
     }
 
     private static string FormatDateHeader(DateTime date)
@@ -629,6 +634,14 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleBackgroundCollection() => IsBackgroundPaused = !IsBackgroundPaused;
+
+    [RelayCommand]
+    private void CopyVisitTitle(VisitItemViewModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.Title)) return;
+        CopyTextRequested?.Invoke(item.Title);
+        StatusMessage = "已复制页面标题。";
+    }
 
     [RelayCommand]
     private void CopyVisitUrl(VisitItemViewModel? item)

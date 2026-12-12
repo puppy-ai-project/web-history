@@ -102,6 +102,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnTimelineRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: VisitItemViewModel item })
+        {
+            item.IsExpanded = !item.IsExpanded;
+        }
+    }
+
     private void OnHistoryScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         var scrollViewer = this.FindControl<ScrollViewer>("HistoryScrollViewer");
