@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -38,6 +39,13 @@ public partial class VisitItemViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isExpanded;
+
+    [ObservableProperty]
+    private Bitmap? _favicon;
+
+    public bool HasFavicon => Favicon is not null;
+
+    partial void OnFaviconChanged(Bitmap? value) => OnPropertyChanged(nameof(HasFavicon));
 
     public VisitItemViewModel(Visit visit, string deviceName)
     {
@@ -177,6 +185,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IHistoryExporter _historyExporter;
     private readonly IExternalLauncher _externalLauncher;
     private readonly IBackgroundCollectionService _backgroundCollector;
+    private readonly IFaviconService? _faviconService;
 
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _toastCts;
@@ -362,6 +371,9 @@ public partial class MainWindowViewModel : ObservableObject
     private string _queueSizeDisplay = "0 B";
 
     [ObservableProperty]
+    private string _faviconCacheInfo = "暂无缓存";
+
+    [ObservableProperty]
     private bool _hasInaccessibleProfiles;
 
     public bool ShowMacPermissionGuide => HasInaccessibleProfiles && _windowPlatform.SupportsFullDiskAccessGuide;
@@ -409,7 +421,8 @@ public partial class MainWindowViewModel : ObservableObject
         IHistorySyncOrchestrator syncOrchestrator,
         IHistoryExporter historyExporter,
         IExternalLauncher externalLauncher,
-        IBackgroundCollectionService backgroundCollector)
+        IBackgroundCollectionService backgroundCollector,
+        IFaviconService? faviconService = null)
     {
         _windowPlatform = windowPlatform;
         _cloudProviders = cloudProviders;
@@ -424,6 +437,7 @@ public partial class MainWindowViewModel : ObservableObject
         _historyExporter = historyExporter;
         _externalLauncher = externalLauncher;
         _backgroundCollector = backgroundCollector;
+        _faviconService = faviconService;
 
         _backgroundCollector.StatusUpdated += msg =>
             Dispatcher.UIThread.Post(() => BackgroundStatus = msg);
@@ -1051,6 +1065,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(CurrentDeviceId) && !string.IsNullOrWhiteSpace(CurrentDeviceName))
                 deviceMap.TryAdd(CurrentDeviceId, CurrentDeviceName);
 
+            var addedItems = new List<VisitItemViewModel>(page.Items.Count);
             foreach (var v in page.Items)
             {
                 if (!existingIds.Add(v.Id))
@@ -1064,6 +1079,12 @@ public partial class MainWindowViewModel : ObservableObject
                         SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
                 };
                 HistoryItems.Add(vm);
+                addedItems.Add(vm);
+            }
+
+            if (addedItems.Count > 0 && _faviconService is not null)
+            {
+                PopulateFaviconsAsync(addedItems);
             }
 
             if (page.DailyCounts is not null)
@@ -1106,6 +1127,32 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 IsSearching = false;
             }
+        }
+    }
+
+    private void PopulateFaviconsAsync(IReadOnlyList<VisitItemViewModel> items)
+    {
+        if (_faviconService is null) return;
+
+        foreach (var group in items.Where(x => !string.IsNullOrWhiteSpace(x.Domain))
+                                   .GroupBy(x => x.Domain, StringComparer.OrdinalIgnoreCase))
+        {
+            var domain = group.Key;
+            var targets = group.ToList();
+            _ = Task.Run(async () =>
+            {
+                var bitmap = await _faviconService.GetFaviconAsync(domain);
+                if (bitmap is not null)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        foreach (var item in targets)
+                        {
+                            item.Favicon = bitmap;
+                        }
+                    });
+                }
+            });
         }
     }
 
@@ -1298,7 +1345,50 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenPreferences() => OpenPreferencesRequested?.Invoke();
+    private void OpenPreferences()
+    {
+        RefreshFaviconCacheInfo();
+        OpenPreferencesRequested?.Invoke();
+    }
+
+    public void RefreshFaviconCacheInfo()
+    {
+        if (_faviconService is null)
+        {
+            FaviconCacheInfo = "暂无缓存";
+            return;
+        }
+
+        var (count, bytes) = _faviconService.GetCacheStats();
+        FaviconCacheInfo = count == 0
+            ? "当前无本地图标缓存"
+            : $"已缓存 {count} 个网站图标 · 占用 {FormatByteSize(bytes)}";
+    }
+
+    [RelayCommand]
+    private async Task ClearFaviconCacheAsync(CancellationToken ct)
+    {
+        if (_faviconService is null) return;
+        try
+        {
+            var removed = await _faviconService.ClearCacheAsync(ct);
+            RefreshFaviconCacheInfo();
+            ShowToast(removed > 0
+                ? $"已清除 {removed} 个本地图标缓存文件。"
+                : "本地图标缓存已是空的。");
+        }
+        catch (Exception ex)
+        {
+            ShowToast($"清除缓存失败：{ex.Message}");
+        }
+    }
+
+    private static string FormatByteSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024.0):F2} MB";
+    }
 
     public async Task LoadSavedConnectionAsync(CancellationToken ct = default)
     {

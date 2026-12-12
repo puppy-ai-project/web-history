@@ -73,6 +73,7 @@ public partial class App : Application
         services.AddSingleton<IHistorySyncOrchestrator, HistorySyncOrchestrator>();
         services.AddSingleton<IHistoryExporter, HistoryExporter>();
         services.AddSingleton<IBackgroundCollectionService, BackgroundCollectionService>();
+        services.AddSingleton<IFaviconService, FaviconService>();
         services.AddTransient<MainWindowViewModel>();
     }
 }

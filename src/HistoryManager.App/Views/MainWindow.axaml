@@ -707,19 +707,35 @@
                                                      Width="46"
                                                      VerticalAlignment="Center"
                                                      Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                          <Border Grid.Column="2"
-                                                  Width="34" Height="34"
-                                                  CornerRadius="9"
-                                                  Margin="0,0,12,0"
-                                                  VerticalAlignment="Center"
-                                                  Background="{DynamicResource SurfaceVariantTintBrush}">
-                                            <TextBlock Text="{Binding DomainInitial}"
-                                                       FontSize="14"
-                                                       FontWeight="Bold"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource PrimaryBrush}" />
-                                          </Border>
+                                          <Panel Grid.Column="2"
+                                                 Width="34" Height="34"
+                                                 Margin="0,0,12,0"
+                                                 VerticalAlignment="Center">
+                                            <!-- Rounded Favicon (no background box) -->
+                                            <Border Width="24" Height="24"
+                                                    CornerRadius="6"
+                                                    ClipToBounds="True"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    IsVisible="{Binding HasFavicon}">
+                                              <Image Source="{Binding Favicon}"
+                                                     Width="24" Height="24"
+                                                     Stretch="UniformToFill"
+                                                     RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            </Border>
+                                            <!-- Letter Fallback Badge -->
+                                            <Border Width="34" Height="34"
+                                                    CornerRadius="9"
+                                                    Background="{DynamicResource SurfaceVariantTintBrush}"
+                                                    IsVisible="{Binding !HasFavicon}">
+                                              <TextBlock Text="{Binding DomainInitial}"
+                                                         FontSize="14"
+                                                         FontWeight="Bold"
+                                                         HorizontalAlignment="Center"
+                                                         VerticalAlignment="Center"
+                                                         Foreground="{DynamicResource PrimaryBrush}" />
+                                            </Border>
+                                          </Panel>
                                           <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}"
                                                        FontSize="13.5"

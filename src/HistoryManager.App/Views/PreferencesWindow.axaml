@@ -311,6 +311,34 @@
                                   AutomationProperties.Name="展开高级筛选栏" />
                   </Grid>
                 </Border>
+
+                <!-- Card 4: Local Favicon Cache -->
+                <Border Classes="pref-card">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                          <GradientStop Color="#EA580C" Offset="0" />
+                          <GradientStop Color="#F59E0B" Offset="1" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                      <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" Foreground="White" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="本地网站图标缓存" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="{Binding FaviconCacheInfo}" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                    <Button Grid.Column="2"
+                            Classes="secondary"
+                            Content="清除缓存"
+                            Height="30"
+                            Padding="14,0"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center"
+                            Command="{Binding ClearFaviconCacheCommand}"
+                            AutomationProperties.Name="清除本地网站图标缓存" />
+                  </Grid>
+                </Border>
               </StackPanel>
 
               <!-- About Page -->
