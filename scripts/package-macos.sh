@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Build & package HistoryManager for macOS (.app bundle + .zip archive)
+# Usage:
+#   ./scripts/package-macos.sh [arm64|x64] [version]
+# Example:
+#   ./scripts/package-macos.sh arm64 0.1.0
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+ARCH="${1:-arm64}"
+VERSION="${2:-0.1.0}"
+VERSION="${VERSION#v}"
+RID="osx-${ARCH}"
+
+APP_NAME="HistoryManager"
+BUNDLE_ID="com.withqq.web-history"
+PUBLISH_DIR="${ROOT_DIR}/dist/publish-${RID}"
+APP_BUNDLE="${ROOT_DIR}/dist/${APP_NAME}.app"
+ZIP_OUT="${ROOT_DIR}/dist/${APP_NAME}-${VERSION}-mac-${ARCH}.zip"
+ICON_SRC="${ROOT_DIR}/src/HistoryManager.App/Assets/app-icon.png"
+
+echo "==> Packaging ${APP_NAME} v${VERSION} (${RID})"
+
+rm -rf "${PUBLISH_DIR}" "${APP_BUNDLE}" "${ZIP_OUT}"
+mkdir -p "${ROOT_DIR}/dist"
+
+echo "==> Running dotnet publish (${RID}, self-contained)"
+dotnet publish "${ROOT_DIR}/src/HistoryManager.App/HistoryManager.App.csproj" \
+  -c Release \
+  -r "${RID}" \
+  --self-contained true \
+  -p:Version="${VERSION}" \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:DebugType=None \
+  -p:DebugSymbols=false \
+  -o "${PUBLISH_DIR}" \
+  --disable-build-servers
+
+echo "==> Assembling ${APP_BUNDLE}"
+mkdir -p "${APP_BUNDLE}/Contents/MacOS"
+mkdir -p "${APP_BUNDLE}/Contents/Resources"
+
+cp -R "${PUBLISH_DIR}/"* "${APP_BUNDLE}/Contents/MacOS/"
+chmod +x "${APP_BUNDLE}/Contents/MacOS/HistoryManager.App"
+
+# Generate AppIcon.icns from Assets/app-icon.png
+if [ -f "${ICON_SRC}" ]; then
+  echo "==> Generating AppIcon.icns"
+  ICONSET_DIR="${ROOT_DIR}/dist/AppIcon.iconset"
+  rm -rf "${ICONSET_DIR}"
+  mkdir -p "${ICONSET_DIR}"
+
+  sips -z 16 16     "${ICON_SRC}" --out "${ICONSET_DIR}/icon_16x16.png" >/dev/null
+  sips -z 32 32     "${ICON_SRC}" --out "${ICONSET_DIR}/icon_16x16@2x.png" >/dev/null
+  sips -z 32 32     "${ICON_SRC}" --out "${ICONSET_DIR}/icon_32x32.png" >/dev/null
+  sips -z 64 64     "${ICON_SRC}" --out "${ICONSET_DIR}/icon_32x32@2x.png" >/dev/null
+  sips -z 128 128   "${ICON_SRC}" --out "${ICONSET_DIR}/icon_128x128.png" >/dev/null
+  sips -z 256 256   "${ICON_SRC}" --out "${ICONSET_DIR}/icon_128x128@2x.png" >/dev/null
+  sips -z 256 256   "${ICON_SRC}" --out "${ICONSET_DIR}/icon_256x256.png" >/dev/null
+  sips -z 512 512   "${ICON_SRC}" --out "${ICONSET_DIR}/icon_256x256@2x.png" >/dev/null
+  sips -z 512 512   "${ICON_SRC}" --out "${ICONSET_DIR}/icon_512x512.png" >/dev/null
+  cp "${ICON_SRC}"  "${ICONSET_DIR}/icon_512x512@2x.png"
+
+  iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
+  rm -rf "${ICONSET_DIR}"
+fi
+
+cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>${APP_NAME}</string>
+  <key>CFBundleDisplayName</key>
+  <string>${APP_NAME}</string>
+  <key>CFBundleIdentifier</key>
+  <string>${BUNDLE_ID}</string>
+  <key>CFBundleVersion</key>
+  <string>${VERSION}</string>
+  <key>CFBundleShortVersionString</key>
+  <string>${VERSION}</string>
+  <key>CFBundleExecutable</key>
+  <string>HistoryManager.App</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>13.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key>
+  <true/>
+</dict>
+</plist>
+EOF
+
+echo "==> Ad-hoc code signing ${APP_BUNDLE}"
+codesign --force --deep --sign - "${APP_BUNDLE}"
+
+echo "==> Creating release archive ${ZIP_OUT}"
+ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_OUT}"
+
+rm -rf "${PUBLISH_DIR}"
+
+echo "==> Done!"
+echo "    App Bundle: ${APP_BUNDLE}"
+echo "    Zip Output: ${ZIP_OUT}"
+ls -lh "${ZIP_OUT}"

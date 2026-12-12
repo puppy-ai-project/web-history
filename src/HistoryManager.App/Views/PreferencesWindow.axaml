@@ -369,7 +369,7 @@
                                 CornerRadius="999"
                                 Padding="8,2"
                                 VerticalAlignment="Center">
-                          <TextBlock Text="v1.0.0"
+                          <TextBlock Text="{Binding AppVersionLabel}"
                                      FontFamily="Menlo, Consolas, monospace"
                                      FontSize="11"
                                      FontWeight="SemiBold"
@@ -381,7 +381,142 @@
                   </Grid>
                 </Border>
 
-                <!-- Card 2: Architecture & Environment Info -->
+                <!-- Card 2: Software Update (matching nova-launch) -->
+                <Border Classes="pref-card">
+                  <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                            <GradientStop Color="#0EA5E9" Offset="0" />
+                            <GradientStop Color="#14B8A6" Offset="1" />
+                          </LinearGradientBrush>
+                        </Border.Background>
+                        <PathIcon Data="{StaticResource IconHistory}" Width="15" Height="15" Foreground="White" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="软件更新" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <TextBlock Text="{Binding UpdateSourceLabel}" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="primary"
+                                Content="{Binding CheckUpdateButtonLabel}"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                IsVisible="{Binding ShowCheckUpdateButton}"
+                                IsEnabled="{Binding !IsUpdateChecking}"
+                                Command="{Binding CheckForUpdatesCommand}" />
+                        <Button Classes="secondary"
+                                Content="检查更新"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                IsVisible="{Binding ShowSecondaryCheckUpdateButton}"
+                                Command="{Binding CheckForUpdatesCommand}" />
+                        <Button Classes="primary"
+                                Content="下载新版"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                IsVisible="{Binding IsUpdateAvailable}"
+                                Command="{Binding StartUpdateDownloadCommand}" />
+                        <Button Classes="secondary"
+                                Content="取消下载"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                IsVisible="{Binding IsUpdateDownloading}"
+                                Command="{Binding CancelUpdateDownloadCommand}" />
+                        <Button Classes="primary"
+                                Content="{Binding InstallUpdateButtonLabel}"
+                                Background="{DynamicResource SuccessBrush}"
+                                Foreground="White"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                IsVisible="{Binding ShowInstallUpdateButton}"
+                                IsEnabled="{Binding !IsUpdateInstalling}"
+                                Command="{Binding InstallAndRestartUpdateCommand}" />
+                      </StackPanel>
+                    </Grid>
+
+                    <!-- Divider + Status / Progress / Saved Path -->
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                      <StackPanel Spacing="10">
+                        <!-- Regular Status Row -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ShowUpdateStatusRow}">
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsUpdateUpToDate}" />
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsUpdateDownloaded}" />
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource ErrorBrush}" IsVisible="{Binding IsUpdateFailed}" />
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsUpdateAvailable}" />
+                          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsUpdateChecking}" />
+                          <TextBlock Text="{Binding UpdateStatusText}"
+                                     FontSize="12"
+                                     TextWrapping="Wrap"
+                                     Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        </StackPanel>
+
+                        <!-- Download Progress & Speed -->
+                        <StackPanel Spacing="8" IsVisible="{Binding IsUpdateDownloading}">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding UpdateProgressDetail}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       FontWeight="Medium"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource OnSurfaceBrush}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding UpdateSpeedText}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Margin="12,0,0,0"
+                                       Foreground="{DynamicResource PrimaryBrush}" />
+                          </Grid>
+                          <ProgressBar Minimum="0"
+                                       Maximum="100"
+                                       Height="6"
+                                       CornerRadius="3"
+                                       Value="{Binding UpdateProgressPercent}"
+                                       IsIndeterminate="{Binding IsUpdateProgressIndeterminate}"
+                                       Foreground="{DynamicResource PrimaryBrush}"
+                                       Background="{DynamicResource SurfaceContainerBrush}" />
+                        </StackPanel>
+
+                        <!-- Downloaded File Path Box -->
+                        <Border IsVisible="{Binding IsUpdateDownloaded}"
+                                Background="{DynamicResource SurfaceContainerLowBrush}"
+                                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,8">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding UpdateDownloadedPath}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="11"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <Button Grid.Column="1"
+                                    Classes="secondary"
+                                    Content="定位文件"
+                                    Height="26"
+                                    Padding="10,0"
+                                    FontSize="11"
+                                    Margin="10,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding RevealDownloadedUpdateCommand}" />
+                          </Grid>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </Border>
+
+                <!-- Card 3: Architecture & Environment Info -->
                 <Border Classes="pref-card">
                   <StackPanel Spacing="14">
                     <Grid ColumnDefinitions="Auto,*">

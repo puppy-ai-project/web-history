@@ -134,12 +134,35 @@
                      Margin="10,0"
                      IsHitTestVisible="False" />
 
-          <!-- Preferences Gear Icon + Windows Window Controls (Right) -->
+          <!-- New Version Pill + Preferences Gear Icon + Windows Window Controls (Right) -->
           <StackPanel Grid.Column="2"
                       Orientation="Horizontal"
                       Spacing="6"
                       VerticalAlignment="Center"
                       Margin="0,0,10,0">
+            <Button x:Name="NewVersionButton"
+                    IsVisible="{Binding HasNewVersionBadge}"
+                    Height="24"
+                    Padding="10,0"
+                    CornerRadius="999"
+                    Background="{DynamicResource SurfaceVariantTintBrush}"
+                    BorderBrush="{DynamicResource PrimaryBrush}"
+                    BorderThickness="1"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Command="{Binding OpenPreferencesUpdatesCommand}"
+                    ToolTip.Tip="{Binding LatestAvailableVersionLabel}"
+                    AutomationProperties.Name="发现新版本">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{DynamicResource PrimaryBrush}" />
+                <TextBlock Text="发现新版本"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryBrush}" />
+              </StackPanel>
+            </Button>
+
             <Button x:Name="PreferencesButton"
                     Classes="ghost"
                     Width="28" Height="28"

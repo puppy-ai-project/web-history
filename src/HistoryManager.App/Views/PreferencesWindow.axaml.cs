@@ -15,11 +15,31 @@ public partial class PreferencesWindow : Window
         _viewModel = null!;
     }
 
-    public PreferencesWindow(MainWindowViewModel viewModel)
+    public PreferencesWindow(MainWindowViewModel viewModel, bool openAboutTab = false)
     {
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = _viewModel;
+        if (openAboutTab)
+            SelectAboutTab();
+    }
+
+    public void SelectGeneralTab()
+    {
+        GeneralTabBtn.Classes.Set("selected", true);
+        AboutTabBtn.Classes.Set("selected", false);
+        GeneralPage.IsVisible = true;
+        AboutPage.IsVisible = false;
+        PageHeaderTitle.Text = "通用";
+    }
+
+    public void SelectAboutTab()
+    {
+        GeneralTabBtn.Classes.Set("selected", false);
+        AboutTabBtn.Classes.Set("selected", true);
+        GeneralPage.IsVisible = false;
+        AboutPage.IsVisible = true;
+        PageHeaderTitle.Text = "关于";
     }
 
     private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -30,23 +50,9 @@ public partial class PreferencesWindow : Window
         }
     }
 
-    private void OnGeneralTabClick(object? sender, RoutedEventArgs e)
-    {
-        GeneralTabBtn.Classes.Set("selected", true);
-        AboutTabBtn.Classes.Set("selected", false);
-        GeneralPage.IsVisible = true;
-        AboutPage.IsVisible = false;
-        PageHeaderTitle.Text = "通用";
-    }
+    private void OnGeneralTabClick(object? sender, RoutedEventArgs e) => SelectGeneralTab();
 
-    private void OnAboutTabClick(object? sender, RoutedEventArgs e)
-    {
-        GeneralTabBtn.Classes.Set("selected", false);
-        AboutTabBtn.Classes.Set("selected", true);
-        GeneralPage.IsVisible = false;
-        AboutPage.IsVisible = true;
-        PageHeaderTitle.Text = "关于";
-    }
+    private void OnAboutTabClick(object? sender, RoutedEventArgs e) => SelectAboutTab();
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 }

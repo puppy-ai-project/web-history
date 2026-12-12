@@ -114,15 +114,16 @@ public partial class MainWindow : Window
             : WindowState.Maximized;
     }
 
-    private async void OpenPreferencesWindow()
+    private async void OpenPreferencesWindow(bool openAboutTab)
     {
         if (_preferencesWindow is not null)
         {
+            if (openAboutTab) _preferencesWindow.SelectAboutTab();
             _preferencesWindow.Activate();
             return;
         }
 
-        _preferencesWindow = new PreferencesWindow(_viewModel);
+        _preferencesWindow = new PreferencesWindow(_viewModel, openAboutTab);
         _viewModel.IsPreferencesOpen = true;
         try
         {

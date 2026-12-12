@@ -105,6 +105,7 @@ public partial class App : Application
         services.AddSingleton<IHistoryExporter, HistoryExporter>();
         services.AddSingleton<IBackgroundCollectionService, BackgroundCollectionService>();
         services.AddSingleton<IFaviconService, FaviconService>();
+        services.AddSingleton<IAppUpdateService, AppUpdateService>();
         services.AddTransient<MainWindowViewModel>();
     }
 }

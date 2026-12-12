@@ -186,6 +186,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IExternalLauncher _externalLauncher;
     private readonly IBackgroundCollectionService _backgroundCollector;
     private readonly IFaviconService? _faviconService;
+    private readonly IAppUpdateService? _updateService;
 
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _toastCts;
@@ -373,6 +374,60 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string _faviconCacheInfo = "暂无缓存";
 
+    // Software Update UI State (matching nova-launch About tab)
+    public string AppVersionLabel => $"v{_updateService?.CurrentVersion ?? AppUpdateService.DefaultCurrentVersion}";
+    public string UpdateSourceLabel => $"GitHub Releases ({_updateService?.RepositorySlug ?? AppUpdateService.DefaultRepositorySlug})";
+
+    [ObservableProperty]
+    private string _updateStatusText = "点击「检查更新」获取最新版本";
+
+    [ObservableProperty]
+    private bool _isUpdateChecking;
+
+    [ObservableProperty]
+    private bool _isUpdateAvailable;
+
+    [ObservableProperty]
+    private bool _isUpdateDownloading;
+
+    [ObservableProperty]
+    private bool _isUpdateDownloaded;
+
+    [ObservableProperty]
+    private bool _isUpdateInstalling;
+
+    [ObservableProperty]
+    private bool _isUpdateFailed;
+
+    [ObservableProperty]
+    private bool _isUpdateUpToDate;
+
+    [ObservableProperty]
+    private double _updateProgressPercent;
+
+    [ObservableProperty]
+    private bool _isUpdateProgressIndeterminate;
+
+    [ObservableProperty]
+    private string _updateProgressDetail = string.Empty;
+
+    [ObservableProperty]
+    private string _updateSpeedText = string.Empty;
+
+    [ObservableProperty]
+    private string _updateDownloadedPath = string.Empty;
+
+    public string CheckUpdateButtonLabel => IsUpdateChecking ? "检查中…" : "检查更新";
+    public string InstallUpdateButtonLabel => IsUpdateInstalling ? "安装中…" : "重启安装";
+    public bool ShowCheckUpdateButton => !IsUpdateAvailable && !IsUpdateDownloading && !IsUpdateDownloaded && !IsUpdateInstalling;
+    public bool ShowSecondaryCheckUpdateButton => (IsUpdateAvailable || IsUpdateDownloaded) && !IsUpdateDownloading && !IsUpdateInstalling;
+    public bool ShowInstallUpdateButton => IsUpdateDownloaded || IsUpdateInstalling;
+    public bool ShowUpdateStatusRow => !IsUpdateDownloading;
+    public bool HasNewVersionBadge => IsUpdateAvailable || IsUpdateDownloaded;
+
+    [ObservableProperty]
+    private string _latestAvailableVersionLabel = string.Empty;
+
     [ObservableProperty]
     private bool _hasInaccessibleProfiles;
 
@@ -406,7 +461,7 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action? CloseRequested;
     public event Action<string>? ThemeModeChanged;
     public event Action<string>? CopyTextRequested;
-    public event Action? OpenPreferencesRequested;
+    public event Action<bool>? OpenPreferencesRequested;
 
     public MainWindowViewModel(
         IWindowPlatform windowPlatform,
@@ -422,7 +477,8 @@ public partial class MainWindowViewModel : ObservableObject
         IHistoryExporter historyExporter,
         IExternalLauncher externalLauncher,
         IBackgroundCollectionService backgroundCollector,
-        IFaviconService? faviconService = null)
+        IFaviconService? faviconService = null,
+        IAppUpdateService? updateService = null)
     {
         _windowPlatform = windowPlatform;
         _cloudProviders = cloudProviders;
@@ -438,6 +494,14 @@ public partial class MainWindowViewModel : ObservableObject
         _externalLauncher = externalLauncher;
         _backgroundCollector = backgroundCollector;
         _faviconService = faviconService;
+        _updateService = updateService;
+
+        if (_updateService is not null)
+        {
+            _updateService.StateChanged += snap =>
+                Dispatcher.UIThread.Post(() => ApplyUpdateState(snap));
+            ApplyUpdateState(_updateService.CurrentState);
+        }
 
         _backgroundCollector.StatusUpdated += msg =>
             Dispatcher.UIThread.Post(() => BackgroundStatus = msg);
@@ -1348,7 +1412,14 @@ public partial class MainWindowViewModel : ObservableObject
     private void OpenPreferences()
     {
         RefreshFaviconCacheInfo();
-        OpenPreferencesRequested?.Invoke();
+        OpenPreferencesRequested?.Invoke(false);
+    }
+
+    [RelayCommand]
+    private void OpenPreferencesUpdates()
+    {
+        RefreshFaviconCacheInfo();
+        OpenPreferencesRequested?.Invoke(true);
     }
 
     public void RefreshFaviconCacheInfo()
@@ -1390,8 +1461,124 @@ public partial class MainWindowViewModel : ObservableObject
         return $"{bytes / (1024.0 * 1024.0):F2} MB";
     }
 
+    partial void OnIsUpdateCheckingChanged(bool value) => OnPropertyChanged(nameof(CheckUpdateButtonLabel));
+    partial void OnIsUpdateAvailableChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowSecondaryCheckUpdateButton));
+        OnPropertyChanged(nameof(HasNewVersionBadge));
+    }
+    partial void OnIsUpdateDownloadedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowSecondaryCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowInstallUpdateButton));
+        OnPropertyChanged(nameof(HasNewVersionBadge));
+    }
+    partial void OnIsUpdateInstallingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(InstallUpdateButtonLabel));
+        OnPropertyChanged(nameof(ShowCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowSecondaryCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowInstallUpdateButton));
+    }
+    partial void OnIsUpdateDownloadingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowSecondaryCheckUpdateButton));
+        OnPropertyChanged(nameof(ShowUpdateStatusRow));
+    }
+
+    private void ApplyUpdateState(UpdateStateSnapshot snap)
+    {
+        IsUpdateChecking = snap.Status == AppUpdateStatus.Checking;
+        IsUpdateAvailable = snap.Status == AppUpdateStatus.Available;
+        IsUpdateDownloading = snap.Status == AppUpdateStatus.Downloading;
+        IsUpdateDownloaded = snap.Status == AppUpdateStatus.Downloaded;
+        IsUpdateInstalling = snap.Status == AppUpdateStatus.Installing;
+        IsUpdateFailed = snap.Status == AppUpdateStatus.Failed;
+        IsUpdateUpToDate = snap.Status == AppUpdateStatus.UpToDate;
+
+        UpdateDownloadedPath = snap.DownloadedFilePath ?? string.Empty;
+        LatestAvailableVersionLabel = string.IsNullOrWhiteSpace(snap.LatestVersion)
+            ? "发现新版本"
+            : $"发现新版本 v{snap.LatestVersion}";
+
+        switch (snap.Status)
+        {
+            case AppUpdateStatus.Idle:
+                UpdateStatusText = "点击「检查更新」获取最新版本";
+                break;
+            case AppUpdateStatus.Checking:
+                UpdateStatusText = "正在连接 GitHub Releases 检查更新…";
+                break;
+            case AppUpdateStatus.UpToDate:
+                UpdateStatusText = $"当前已是最新版本（v{snap.CurrentVersion}）";
+                break;
+            case AppUpdateStatus.NoRelease:
+                UpdateStatusText = "仓库尚未发布正式版本。";
+                break;
+            case AppUpdateStatus.Available:
+                var fileHint = string.IsNullOrWhiteSpace(snap.AssetFileName) ? "前往 Release 页面" : snap.AssetFileName;
+                UpdateStatusText = $"发现新版本 v{snap.LatestVersion}（{fileHint}）";
+                break;
+            case AppUpdateStatus.Downloading:
+                var p = snap.Progress;
+                if (p is not null)
+                {
+                    if (p.Fraction.HasValue)
+                    {
+                        IsUpdateProgressIndeterminate = false;
+                        UpdateProgressPercent = p.Fraction.Value * 100.0;
+                        UpdateProgressDetail = $"正在下载 v{snap.LatestVersion} · {AppUpdateService.FormatBytes(p.BytesReceived)} / {AppUpdateService.FormatBytes(p.TotalBytes)}";
+                    }
+                    else
+                    {
+                        IsUpdateProgressIndeterminate = true;
+                        UpdateProgressPercent = 0;
+                        UpdateProgressDetail = $"正在下载 v{snap.LatestVersion} · 已接收 {AppUpdateService.FormatBytes(p.BytesReceived)}";
+                    }
+                    UpdateSpeedText = AppUpdateService.FormatSpeed(p.BytesPerSecond);
+                }
+                break;
+            case AppUpdateStatus.Downloaded:
+                UpdateStatusText = !string.IsNullOrWhiteSpace(snap.ErrorMessage)
+                    ? snap.ErrorMessage
+                    : $"v{snap.LatestVersion} 已下载完成，点击「重启安装」完成更新。";
+                break;
+            case AppUpdateStatus.Installing:
+                UpdateStatusText = $"正在解压并准备重启安装 v{snap.LatestVersion}…";
+                break;
+            case AppUpdateStatus.Failed:
+                UpdateStatusText = snap.ErrorMessage ?? "检查更新失败，请稍后重试。";
+                break;
+        }
+    }
+
+    [RelayCommand]
+    private Task CheckForUpdatesAsync(CancellationToken ct)
+        => _updateService?.CheckForUpdatesAsync(ct) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task StartUpdateDownloadAsync(CancellationToken ct)
+        => _updateService?.StartDownloadAsync(ct) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private void CancelUpdateDownload() => _updateService?.CancelDownload();
+
+    [RelayCommand]
+    private void RevealDownloadedUpdate() => _updateService?.RevealDownloadedFile();
+
+    [RelayCommand]
+    private Task InstallAndRestartUpdateAsync(CancellationToken ct)
+        => _updateService?.InstallAndRestartAsync(() => Dispatcher.UIThread.Post(() => CloseRequested?.Invoke()), ct)
+           ?? Task.CompletedTask;
+
     public async Task LoadSavedConnectionAsync(CancellationToken ct = default)
     {
+        // Start automatic update checks: once on startup + every 30 minutes
+        _updateService?.StartPeriodicChecks(TimeSpan.FromMinutes(30));
+
         try
         {
             var settings = await _settingsStore.LoadAsync(ct);

@@ -148,8 +148,8 @@ HistoryManager 在核心层通过接口抽象了云端存储能力，将上层�
 
 ```bash
 # 克隆仓库
-git clone <your-repo-url>
-cd history-manager
+git clone https://github.com/puppy-ai-project/web-history.git
+cd web-history
 
 # 还原依赖并构建
 dotnet build HistoryManager.sln
@@ -159,7 +159,12 @@ dotnet test HistoryManager.sln
 
 # 启动桌面应用
 dotnet run --project src/HistoryManager.App
+
+# 打包 macOS .app 与发布压缩包（支持 arm64 / x64）
+./scripts/package-macos.sh arm64 0.1.0
 ```
+
+> 推送 `v*` 标签（如 `git tag v0.1.0 && git push origin v0.1.0`）时，GitHub Actions（`.github/workflows/release.yml`）会自动构建测试并发布 macOS `arm64` / `x64` 安装包到 GitHub Releases。
 
 ---
 
