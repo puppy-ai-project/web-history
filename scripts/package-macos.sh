@@ -18,16 +18,17 @@ RID="osx-${ARCH}"
 APP_NAME="HistoryManager"
 BUNDLE_ID="${HISTORY_MANAGER_BUNDLE_ID:-com.withqq.web-history}"
 SIGNING_IDENTITY="${HISTORY_MANAGER_SIGNING_IDENTITY:--}"
-PUBLISH_DIR="${ROOT_DIR}/dist/publish-${RID}"
-AGENT_PUBLISH_DIR="${ROOT_DIR}/dist/publish-agent-${RID}"
-APP_BUNDLE="${ROOT_DIR}/dist/${APP_NAME}.app"
-ZIP_OUT="${ROOT_DIR}/dist/${APP_NAME}-${VERSION}-mac-${ARCH}.zip"
+OUTPUT_DIR="${HISTORY_MANAGER_OUTPUT_DIR:-${ROOT_DIR}/dist}"
+PUBLISH_DIR="${OUTPUT_DIR}/publish-${RID}"
+AGENT_PUBLISH_DIR="${OUTPUT_DIR}/publish-agent-${RID}"
+APP_BUNDLE="${OUTPUT_DIR}/${APP_NAME}.app"
+ZIP_OUT="${OUTPUT_DIR}/${APP_NAME}-${VERSION}-mac-${ARCH}.zip"
 ICON_SRC="${ROOT_DIR}/src/HistoryManager.App/Assets/app-icon.png"
 
 echo "==> Packaging ${APP_NAME} v${VERSION} (${RID})"
 
 rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}" "${APP_BUNDLE}" "${ZIP_OUT}"
-mkdir -p "${ROOT_DIR}/dist"
+mkdir -p "${OUTPUT_DIR}"
 
 echo "==> Running dotnet publish (${RID}, self-contained)"
 dotnet publish "${ROOT_DIR}/src/HistoryManager.App/HistoryManager.App.csproj" \
@@ -55,6 +56,12 @@ mkdir -p "${APP_BUNDLE}/Contents/Library/LaunchAgents"
 
 cp -R "${PUBLISH_DIR}/"* "${APP_BUNDLE}/Contents/MacOS/"
 chmod +x "${APP_BUNDLE}/Contents/MacOS/HistoryManager.App"
+
+# The login service is a short-lived launcher. The collector itself is started
+# through Launch Services and is not owned by the login registration.
+SWIFT_ARCH="${ARCH}"
+if [ "${SWIFT_ARCH}" = "x64" ]; then SWIFT_ARCH="x86_64"; fi
+swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-login-starter.swift" -o "${APP_BUNDLE}/Contents/MacOS/HistoryManager.LoginStarter"
 
 AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/${APP_NAME}.app"
 mkdir -p "${AGENT_BUNDLE}/Contents/MacOS" "${AGENT_BUNDLE}/Contents/Resources"
@@ -85,16 +92,15 @@ cat > "${APP_BUNDLE}/Contents/Library/LaunchAgents/${BUNDLE_ID}.agent.plist" <<E
   <key>Label</key>
   <string>${BUNDLE_ID}.agent</string>
   <key>BundleProgram</key>
-  <string>Contents/Helpers/${APP_NAME}.app/Contents/MacOS/HistoryManager.Agent</string>
+  <string>Contents/MacOS/HistoryManager.LoginStarter</string>
   <key>ProgramArguments</key>
   <array>
-    <string>Contents/Helpers/${APP_NAME}.app/Contents/MacOS/HistoryManager.Agent</string>
-    <string>--sync-agent</string>
+    <string>Contents/MacOS/HistoryManager.LoginStarter</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
-  <true/>
+  <false/>
   <key>ProcessType</key>
   <string>Background</string>
 </dict>
@@ -104,7 +110,7 @@ EOF
 # Generate AppIcon.icns from Assets/app-icon.png
 if [ -f "${ICON_SRC}" ]; then
   echo "==> Generating AppIcon.icns"
-  ICONSET_DIR="${ROOT_DIR}/dist/AppIcon.iconset"
+  ICONSET_DIR="${OUTPUT_DIR}/AppIcon.iconset"
   rm -rf "${ICONSET_DIR}"
   mkdir -p "${ICONSET_DIR}"
 

@@ -32,6 +32,12 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS())
         {
+            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride))
+            {
+                if (!MacSmAppService.TryGetAgentStatus(MacAgentPlistName, out var status))
+                    throw new InvalidOperationException("无法读取 macOS 开机启动状态。");
+                return status == 1;
+            }
             return File.Exists(GetMacPlistPath()) &&
                 await _launchctl(["print", $"gui/{GetMacUid()}/{MacAgentLabel}"], ct).ConfigureAwait(false) == 0;
         }
@@ -48,6 +54,18 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS())
         {
+            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!MacSmAppService.TrySetAgentEnabled(MacAgentPlistName, enabled))
+                    throw new InvalidOperationException("无法更新 macOS 开机启动设置，请检查系统后台项目权限。");
+                // The legacy launchd job is not unloaded here: it may own an
+                // existing collector. Removing its plist prevents re-registration
+                // at the next login without interrupting the current collector.
+                TryDeleteFile(GetMacPlistPath());
+                TryDeleteFile(GetLegacyMacPlistPath());
+                return;
+            }
             await SetMacLaunchAgentPlistAsync(enabled, ct).ConfigureAwait(false);
             return;
         }
