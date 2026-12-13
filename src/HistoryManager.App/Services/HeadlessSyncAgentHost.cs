@@ -198,6 +198,10 @@ public static class HeadlessSyncAgentHost
                         started = true;
                         logger.LogInformation("Headless sync agent started and syncing in background.");
                     }
+                    else
+                    {
+                        await failures.WriteAsync("未配置云端地址或无法读取授权信息，请在应用中检查连接设置。", ct).ConfigureAwait(false);
+                    }
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {

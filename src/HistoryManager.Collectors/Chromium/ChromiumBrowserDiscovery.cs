@@ -70,7 +70,13 @@ public sealed class ChromiumBrowserDiscovery : IBrowserDiscovery
                     candidateDirs.Add(d);
                 }
             }
-            catch
+            catch (UnauthorizedAccessException)
+            {
+                results.Add(new BrowserProfileInfo(browser, "__inaccessible__", browser,
+                    userDataDir, false, "无权限读取浏览器配置目录"));
+                continue;
+            }
+            catch (IOException)
             {
                 // Fallback to probing well-known profile folder names directly
                 candidateDirs.Add(Path.Combine(userDataDir, "Default"));

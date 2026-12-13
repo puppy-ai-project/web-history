@@ -238,8 +238,13 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         var profiles = await _browserDiscovery.DiscoverProfilesAsync(ct);
         ProfilesDiscovered?.Invoke(profiles);
         var totalUploaded = 0;
-        var failedProfiles = 0;
-        string? lastFailure = null;
+        var inaccessible = profiles.Where(p => !p.IsAccessible).ToList();
+        var failedProfiles = inaccessible.Count;
+        string? lastFailure = inaccessible.Count > 0
+            ? string.Join("；", inaccessible.Select(p => p.Browser).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(browser => WithBrowser(browser, "无法读取浏览器历史，请检查系统权限。")))
+            : profiles.Count == 0 ? "未发现可采集的浏览器历史，请检查浏览器和读取权限。" : null;
+        if (profiles.Count == 0) failedProfiles = 1;
 
         foreach (var profile in profiles.Where(p => p.IsAccessible))
         {

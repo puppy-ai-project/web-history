@@ -100,6 +100,30 @@ public sealed class P2QueueAndDiscoveryTests
         }
     }
 
+    [Fact]
+    public async Task ChromiumBrowserDiscovery_ReportsInaccessibleBrowserRoot()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"hm_unreadable_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        var original = File.GetUnixFileMode(tempRoot);
+        try
+        {
+            File.SetUnixFileMode(tempRoot, UnixFileMode.None);
+            var discovery = new ChromiumBrowserDiscovery([("chrome", tempRoot)]);
+            var profiles = await discovery.DiscoverProfilesAsync();
+            var profile = Assert.Single(profiles);
+            Assert.False(profile.IsAccessible);
+            Assert.Equal("chrome", profile.Browser);
+            Assert.Contains("权限", profile.InaccessibleReason);
+        }
+        finally
+        {
+            File.SetUnixFileMode(tempRoot, original);
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
     private static void TryDelete(string path)
     {
         if (File.Exists(path)) File.Delete(path);

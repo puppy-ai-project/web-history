@@ -84,6 +84,33 @@ public class BackgroundRetryTests
             Task.FromResult(new ProfileSyncSummary(profile.Browser, profile.ProfileId, profile.DisplayName, 0, 0, 0, 0));
     }
 
+    [Fact]
+    public async Task InaccessibleBrowserIsReportedAsFailure()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm-failure-{Guid.NewGuid():N}.json");
+        var failures = new CollectionFailureStore(path);
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var collector = new BackgroundCollectionService(new InaccessibleDiscovery(), new Identity(), new Devices(), new EmptySync(), NullLogger<BackgroundCollectionService>.Instance, failures);
+        collector.StatusUpdated += message => { if (message.Contains("采集异常")) reported.TrySetResult(); };
+        collector.Start(TimeSpan.FromSeconds(3));
+        try
+        {
+            await reported.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Contains("Chrome", (await failures.ReadAsync())!.Message);
+            Assert.Contains("Safari", (await failures.ReadAsync())!.Message);
+            Assert.Contains("权限", (await failures.ReadAsync())!.Message);
+        }
+        finally { await collector.StopAsync(); if (File.Exists(path)) File.Delete(path); }
+    }
+
+    private sealed class InaccessibleDiscovery : IBrowserDiscovery
+    {
+        public Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<BrowserProfileInfo>>([
+                new("chrome", "unavailable", "Chrome", "/unavailable", false, "无读取权限"),
+                new("safari", "unavailable", "Safari", "/unavailable", false, "无读取权限")]);
+    }
+
     private sealed class Discovery : IBrowserDiscovery
     {
         public Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default) =>
