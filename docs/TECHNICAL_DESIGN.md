@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS visits (
  source_type TEXT NOT NULL DEFAULT 'local',
  created_at INTEGER NOT NULL,
  deleted_at INTEGER,
+ collector_version TEXT,
  UNIQUE(device_id,browser,profile_id,database_generation,visit_id)
 );
 CREATE INDEX IF NOT EXISTS idx_visits_device_time ON visits(device_id,visited_at DESC,id DESC) WHERE deleted_at IS NULL;
@@ -152,3 +153,7 @@ P5：双平台安装包、性能与安全验收、用户手册。
 ## 17. 窗口打开时检查后台（2026-12-13）
 
 正式版首次打开和再次激活窗口时均检查后台进程；已运行时复用，否则直接启动独立后台进程，不主动查询系统后台授权状态或改写系统权限。调试版仍遵守关闭窗口时结束自身调试后台的约定。
+
+
+## 18. 采集版本（2026-12-13）
+`visits.collector_version` 为可空文本，记录采集时的构建类型和版本，例如 `prod-v0.2.8`、`dev-v0.2.8`。采集时写入待上传批次，重试或不同版本上传不改变记录；历史记录和升级前遗留队列中的记录保持 NULL，不回填、不推断。初始化时检查列并执行非破坏性新增；并发升级后再次检查，失败时不进行采集提交。旧客户端显式列写入仍兼容。

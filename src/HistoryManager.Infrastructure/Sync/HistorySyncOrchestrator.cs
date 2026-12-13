@@ -151,7 +151,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
                 DatabaseGeneration: generation,
                 NewLastVisitId: collected.ScannedMaxVisitId,
                 NewAnchor: collected.LatestAnchor,
-                Visits: collected.LocalVisits,
+                Visits: collected.LocalVisits.Select(v => v with { CollectorVersion = CollectorBuildVersion.Current }).ToArray(),
                 CreatedAtUtcUs: TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow));
 
             await _pendingQueue.EnqueueAsync(batch, ct);

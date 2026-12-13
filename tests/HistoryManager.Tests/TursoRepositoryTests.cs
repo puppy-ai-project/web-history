@@ -57,7 +57,7 @@ public sealed class TursoRepositoryTests
         var deviceRepo = new TursoDeviceRepository(fakeClient, connProvider);
         var historyRepo = new TursoHistoryRepository(fakeClient, connProvider, deviceRepo);
 
-        var visit = new Visit("v1", "d1", "chrome", "p1", "g1", 10, "13400", 2000, "https://example.com", "Ex", "example.com", 500, VisitSourceType.Local, 2001, null);
+        var visit = new Visit("v1", "d1", "chrome", "p1", "g1", 10, "13400", 2000, "https://example.com", "Ex", "example.com", 500, VisitSourceType.Local, 2001, null, "prod-v0.2.8");
         var state = new CollectorProfileState("p1", "g1", 10, 2001, true, new CollectorAnchor(10, "13400"));
 
         await historyRepo.CommitCollectorBatchAsync("d1", "chrome", "p1", state, [visit]);
@@ -65,6 +65,8 @@ public sealed class TursoRepositoryTests
         Assert.NotNull(fakeClient.LastTransactionStatements);
         Assert.Equal(2, fakeClient.LastTransactionStatements.Count);
         Assert.Contains("ON CONFLICT DO NOTHING", fakeClient.LastTransactionStatements[0].Sql);
+        Assert.Contains("collector_version", fakeClient.LastTransactionStatements[0].Sql);
+        Assert.Equal("prod-v0.2.8", fakeClient.LastTransactionStatements[0].Args!.Last().Value);
         Assert.Contains("UPDATE devices SET collectors = ?", fakeClient.LastTransactionStatements[1].Sql);
     }
 

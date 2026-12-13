@@ -28,8 +28,7 @@ public sealed class TursoCloudStorageProvider : ICloudStorageProvider
     public async Task InitializeSchemaAsync(CloudConnectionProfile profile, CancellationToken ct = default)
     {
         var uri = TursoUriValidator.NormalizeToPipelineUri(profile.EndpointUrl);
-        var stmts = TursoSchema.InitializeStatements.Select(s => new TursoStatement(s)).ToList();
-        await _client.ExecutePipelineAsync(uri, profile.AuthToken.Trim(), stmts, ct);
+        await TursoSchemaMigrator.InitializeAsync(_client, uri, profile.AuthToken.Trim(), ct);
     }
 }
 

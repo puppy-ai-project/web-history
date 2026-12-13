@@ -17,7 +17,7 @@ public sealed class P2QueueAndDiscoveryTests
             var creds = new MemoryCredentialStore();
             var queue = new EncryptedSqlitePendingQueue(dbPath, creds);
 
-            var v1 = new Visit("v1", "d1", "chrome", "Default", "g1", 1, "13400", 1000, "https://secret.example/page", "Secret Title", "secret.example", null, VisitSourceType.Local, 1001, null);
+            var v1 = new Visit("v1", "d1", "chrome", "Default", "g1", 1, "13400", 1000, "https://secret.example/page", "Secret Title", "secret.example", null, VisitSourceType.Local, 1001, null, "dev-v0.2.8");
             var b1 = new PendingBatch("b1", "chrome", "Default", "g1", 1, new CollectorAnchor(1, "13400"), [v1], 1001);
             var b2 = new PendingBatch("b2", "chrome", "Default", "g1", 2, new CollectorAnchor(2, "13401"), [], 1002);
 
@@ -35,6 +35,7 @@ public sealed class P2QueueAndDiscoveryTests
             Assert.Equal("b1", first.BatchId);
             Assert.Single(first.Visits);
             Assert.Equal("https://secret.example/page", first.Visits[0].Url);
+            Assert.Equal("dev-v0.2.8", first.Visits[0].CollectorVersion);
 
             await queue.MarkCommittedAsync("b1");
 

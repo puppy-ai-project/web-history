@@ -1626,6 +1626,25 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowMacPermissionGuide));
     }
 
+    private int _permissionScanInProgress;
+
+    public async Task RefreshBrowserPermissionStateAsync(CancellationToken ct = default)
+    {
+        if (Interlocked.Exchange(ref _permissionScanInProgress, 1) != 0) return;
+        try
+        {
+            // Discovery can synchronously touch browser files; keep it off the UI thread.
+            var profiles = await Task.Run(() => _browserDiscovery.DiscoverProfilesAsync(ct), ct);
+            UpdateInaccessibleProfileState(profiles);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch
+        {
+            // Preserve the existing warning when a fresh scan cannot be completed.
+        }
+        finally { Volatile.Write(ref _permissionScanInProgress, 0); }
+    }
+
     private void UpdateInaccessibleProfileState(IReadOnlyList<BrowserProfileInfo> profiles)
     {
         var inaccessible = profiles.Where(p => !p.IsAccessible).ToList();
@@ -1998,6 +2017,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (_hasLoadedInitialConnection)
             return;
         _hasLoadedInitialConnection = true;
+        _ = RefreshBrowserPermissionStateAsync(ct);
         await EnsureBackgroundAgentAsync(ct);
         await RefreshCollectionFailureAsync();
         _failureRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };

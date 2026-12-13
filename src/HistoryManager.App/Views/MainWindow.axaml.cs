@@ -126,6 +126,7 @@ public partial class MainWindow : Window
             await _viewModel.LoadSavedConnectionAsync();
         };
 
+        Activated += (_, _) => _ = _viewModel.RefreshBrowserPermissionStateAsync();
         Closing += (_, _) => PersistWindowBoundsImmediate();
 
         AddHandler(PointerPressedEvent, OnWindowTunnelPointerPressed, RoutingStrategies.Tunnel);

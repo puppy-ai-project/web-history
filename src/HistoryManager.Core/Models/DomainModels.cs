@@ -39,7 +39,8 @@ public sealed record Visit(
     long? DurationUs,
     VisitSourceType SourceType,
     long CreatedAtUtcUs,
-    long? DeletedAtUtcUs);
+    long? DeletedAtUtcUs,
+    string? CollectorVersion = null);
 
 public sealed record CollectorAnchor(long Id, string RawTime);
 

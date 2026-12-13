@@ -293,7 +293,7 @@
       "historymanager.collectors": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.8, )",
+          "HistoryManager.Core": "[0.2.9, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )"
         }
       },
@@ -303,7 +303,7 @@
       "historymanager.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.8, )",
+          "HistoryManager.Core": "[0.2.9, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.0, )"
         }
@@ -311,7 +311,7 @@
       "historymanager.platform": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.8, )"
+          "HistoryManager.Core": "[0.2.9, )"
         }
       },
       "Microsoft.Data.Sqlite": {

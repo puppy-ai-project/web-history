@@ -88,7 +88,29 @@ public sealed class MainWindowHeadlessTests
         Assert.False(about.IsVisible);
     }
 
-    private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind)
+    [AvaloniaFact]
+    public async Task PermissionWarningRefreshesWithoutNavigating()
+    {
+        var discovery = new MutablePermissionDiscovery();
+        var vm = CreateTestViewModel(PlatformKind.MacOS, discovery);
+        var previousTab = vm.SelectedNavIndex;
+        await vm.RefreshBrowserPermissionStateAsync();
+        Assert.True(vm.ShowPermissionBanner);
+        Assert.Contains("Chrome", vm.InaccessibleBrowsersSummary);
+        Assert.Equal(previousTab, vm.SelectedNavIndex);
+        discovery.Accessible = true;
+        await vm.RefreshBrowserPermissionStateAsync();
+        Assert.False(vm.ShowPermissionBanner);
+    }
+
+    private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery
+    {
+        public bool Accessible;
+        public Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<BrowserProfileInfo>>([new("chrome", "test", "test", "test", Accessible)]);
+    }
+
+    private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind, Core.Interfaces.IBrowserDiscovery? discoveryOverride = null)
     {
         var platform = new DefaultWindowPlatform(platformKind);
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
@@ -99,7 +121,7 @@ public sealed class MainWindowHeadlessTests
         var deviceRepo = new Infrastructure.Turso.TursoDeviceRepository(turso, connProvider);
         var historyRepo = new Infrastructure.Turso.TursoHistoryRepository(turso, connProvider, deviceRepo);
         var identity = new Infrastructure.Settings.InstallationIdentityService(settings, deviceRepo, platform);
-        var discovery = new Collectors.Chromium.ChromiumBrowserDiscovery([]);
+        var discovery = discoveryOverride ?? new Collectors.Chromium.ChromiumBrowserDiscovery([]);
         var queue = new Infrastructure.Queue.EncryptedSqlitePendingQueue(Path.Combine(Path.GetTempPath(), $"hm_ui_test_{Guid.NewGuid():N}.db"), creds);
         var orchestrator = new Infrastructure.Sync.HistorySyncOrchestrator(deviceRepo, historyRepo, queue, Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Sync.HistorySyncOrchestrator>.Instance);
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);

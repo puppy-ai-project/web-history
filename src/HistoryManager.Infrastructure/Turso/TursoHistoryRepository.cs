@@ -25,8 +25,7 @@ public sealed class TursoHistoryRepository : IHistoryRepository
     public async Task InitializeSchemaAsync(CancellationToken ct = default)
     {
         var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
-        var stmts = TursoSchema.InitializeStatements.Select(s => new TursoStatement(s)).ToList();
-        await _client.ExecutePipelineAsync(uri, token, stmts, ct);
+        await TursoSchemaMigrator.InitializeAsync(_client, uri, token, ct);
     }
 
     public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default)
@@ -103,7 +102,7 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var pageSql = new StringBuilder("""
             SELECT id, device_id, browser, profile_id, database_generation, visit_id,
                    raw_visit_time, visited_at, url, title, domain, duration_us,
-                   source_type, created_at, deleted_at
+                   source_type, created_at, deleted_at, collector_version
             FROM visits
             """);
         pageSql.Append(' ').Append(whereSql);
@@ -213,8 +212,8 @@ public sealed class TursoHistoryRepository : IHistoryRepository
                 INSERT INTO visits (
                     id, device_id, browser, profile_id, database_generation, visit_id,
                     raw_visit_time, visited_at, url, title, domain, duration_us,
-                    source_type, created_at, deleted_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                    source_type, created_at, deleted_at, collector_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
                 ON CONFLICT DO NOTHING
                 """,
                 [
@@ -231,7 +230,8 @@ public sealed class TursoHistoryRepository : IHistoryRepository
                     TursoArg.Text(v.Domain),
                     TursoArg.Integer(v.DurationUs),
                     TursoArg.Text(v.SourceType.ToString().ToLowerInvariant()),
-                    TursoArg.Integer(v.CreatedAtUtcUs)
+                    TursoArg.Integer(v.CreatedAtUtcUs),
+                    TursoArg.Text(v.CollectorVersion)
                 ]));
         }
 
@@ -315,7 +315,8 @@ public sealed class TursoHistoryRepository : IHistoryRepository
             DurationUs: ParseNullableLong(row[11]),
             SourceType: sourceType,
             CreatedAtUtcUs: ParseLong(row[13]),
-            DeletedAtUtcUs: ParseNullableLong(row[14]));
+            DeletedAtUtcUs: ParseNullableLong(row[14]),
+            CollectorVersion: row.Count > 15 ? row[15] : null);
     }
 
     private static long ParseLong(string? val)
