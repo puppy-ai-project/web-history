@@ -563,6 +563,10 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasInaccessibleProfiles;
 
+    [ObservableProperty]
+    private string _inaccessibleBrowsersSummary = string.Empty;
+
+    public bool ShowPermissionBanner => HasInaccessibleProfiles;
     public bool ShowMacPermissionGuide => HasInaccessibleProfiles && _windowPlatform.SupportsFullDiskAccessGuide;
 
     public ObservableCollection<DeviceItemViewModel> Devices { get; } = [];
@@ -650,6 +654,8 @@ public partial class MainWindowViewModel : ObservableObject
                 var dev = Devices.FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
                 dev?.UpdateLastSeen(lastSeenUtcUs);
             });
+        _backgroundCollector.ProfilesDiscovered += profiles =>
+            Dispatcher.UIThread.Post(() => UpdateInaccessibleProfileState(profiles));
 
         _selectedCloudProvider = _cloudProviders.GetProvider(null);
     }
@@ -1520,7 +1526,31 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanFilterHistory));
     }
 
-    partial void OnHasInaccessibleProfilesChanged(bool value) => OnPropertyChanged(nameof(ShowMacPermissionGuide));
+    partial void OnHasInaccessibleProfilesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowPermissionBanner));
+        OnPropertyChanged(nameof(ShowMacPermissionGuide));
+    }
+
+    private void UpdateInaccessibleProfileState(IReadOnlyList<BrowserProfileInfo> profiles)
+    {
+        var inaccessible = profiles.Where(p => !p.IsAccessible).ToList();
+        if (inaccessible.Count == 0)
+        {
+            HasInaccessibleProfiles = false;
+            InaccessibleBrowsersSummary = string.Empty;
+            return;
+        }
+
+        var browserNames = string.Join("、", inaccessible
+            .Select(p => char.ToUpperInvariant(p.Browser[0]) + p.Browser[1..])
+            .Distinct(StringComparer.OrdinalIgnoreCase));
+
+        InaccessibleBrowsersSummary = _windowPlatform.SupportsFullDiskAccessGuide
+            ? $"无法读取 {browserNames} 的历史记录。请打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，找到 HistoryManager.app 开启开关（若未列出请点左下角「+」添加）。"
+            : $"无法读取 {browserNames} 的历史记录，请检查浏览器数据目录的读取权限。";
+        HasInaccessibleProfiles = true;
+    }
 
     partial void OnSelectedNavIndexChanged(int value)
     {
@@ -1576,7 +1606,7 @@ public partial class MainWindowViewModel : ObservableObject
                 DiscoveredProfiles.Add(p);
             }
 
-            HasInaccessibleProfiles = profiles.Any(p => !p.IsAccessible);
+            UpdateInaccessibleProfileState(profiles);
 
             var queueBytes = await _pendingQueue.GetCurrentSizeBytesAsync(ct);
             QueueSizeDisplay = $"{queueBytes:N0} B";

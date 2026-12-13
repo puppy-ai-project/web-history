@@ -30,14 +30,22 @@ public sealed class SafariBrowserDiscovery : IBrowserDiscovery
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "Library", "Safari", "History.db");
 
-        if (!File.Exists(path))
-            return Task.FromResult<IReadOnlyList<BrowserProfileInfo>>(results);
-
         var accessible = true;
         string? reason = null;
         try
         {
+            // Do NOT gate with File.Exists(path) first: on macOS without Full Disk Access,
+            // File.Exists() swallows EPERM and returns false, preventing both accurate permission
+            // detection and macOS TCC from auto-listing HistoryManager.app in Full Disk Access.
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+        catch (FileNotFoundException)
+        {
+            return Task.FromResult<IReadOnlyList<BrowserProfileInfo>>(results);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return Task.FromResult<IReadOnlyList<BrowserProfileInfo>>(results);
         }
         catch (UnauthorizedAccessException)
         {

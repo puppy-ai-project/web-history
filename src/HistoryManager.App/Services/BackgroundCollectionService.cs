@@ -14,6 +14,7 @@ public interface IBackgroundCollectionService : IDisposable
     event Action<string>? StatusUpdated;
     event Action<int>? VisitsUploaded;
     event Action<string, long>? DeviceHeartbeatUpdated;
+    event Action<IReadOnlyList<Core.Models.BrowserProfileInfo>>? ProfilesDiscovered;
     void Start(TimeSpan? interval = null);
     Task StopAsync();
 }
@@ -46,6 +47,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     public event Action<string>? StatusUpdated;
     public event Action<int>? VisitsUploaded;
     public event Action<string, long>? DeviceHeartbeatUpdated;
+    public event Action<IReadOnlyList<Core.Models.BrowserProfileInfo>>? ProfilesDiscovered;
 
     public BackgroundCollectionService(
         IBrowserDiscovery browserDiscovery,
@@ -223,14 +225,26 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     {
         var (deviceId, _) = await _identityService.GetOrCreateLocalIdentityAsync(ct: ct);
         var profiles = await _browserDiscovery.DiscoverProfilesAsync(ct);
+        ProfilesDiscovered?.Invoke(profiles);
         var totalUploaded = 0;
 
         foreach (var profile in profiles.Where(p => p.IsAccessible))
         {
             ct.ThrowIfCancellationRequested();
-            var collector = BrowserCollectorFactory.Create(profile.Browser);
-            var summary = await _orchestrator.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
-            totalUploaded += summary.UploadedLocalVisits;
+            try
+            {
+                var collector = BrowserCollectorFactory.Create(profile.Browser);
+                var summary = await _orchestrator.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
+                totalUploaded += summary.UploadedLocalVisits;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Sync failed for {Browser}/{Profile}; continuing with other profiles.", profile.Browser, profile.ProfileId);
+            }
         }
 
         var now = DateTimeOffset.UtcNow;

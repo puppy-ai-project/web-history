@@ -19,7 +19,9 @@ public sealed class SingleInstanceService : IDisposable
 
     public SingleInstanceService(string? pipeNameOverride = null)
     {
-        _pipeName = pipeNameOverride ?? BuildDefaultPipeName();
+        _pipeName = pipeNameOverride
+            ?? Environment.GetEnvironmentVariable("HM_IPC_PIPE")
+            ?? BuildDefaultPipeName();
     }
 
     private static string BuildDefaultPipeName()

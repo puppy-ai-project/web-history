@@ -686,6 +686,42 @@
                               ScrollChanged="OnHistoryScrollChanged">
                   <StackPanel Spacing="10" Margin="24,18,24,24" HorizontalAlignment="Stretch">
 
+                    <!-- Proactive Browser Permission Warning Banner -->
+                    <Border IsVisible="{Binding ShowPermissionBanner}"
+                            Background="{DynamicResource WarningContainerBrush}"
+                            BorderBrush="{DynamicResource WarningBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="16,12"
+                            Margin="0,0,0,4">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,14,0" VerticalAlignment="Center">
+                          <TextBlock Text="缺少浏览器历史读取权限"
+                                     FontSize="13.5"
+                                     FontWeight="Bold"
+                                     Foreground="{DynamicResource WarningBrush}" />
+                          <TextBlock Text="{Binding InaccessibleBrowsersSummary}"
+                                     FontSize="12"
+                                     TextWrapping="Wrap"
+                                     LineHeight="18"
+                                     Foreground="{DynamicResource OnSurfaceBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Button Classes="primary"
+                                  Content="前往系统设置"
+                                  Height="32"
+                                  Padding="14,0"
+                                  IsVisible="{Binding ShowMacPermissionGuide}"
+                                  Command="{Binding OpenFullDiskAccessSettingsCommand}" />
+                          <Button Classes="secondary"
+                                  Content="重新检测"
+                                  Height="32"
+                                  Padding="12,0"
+                                  Command="{Binding DiscoverBrowsersCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+
                     <!-- Empty State -->
                     <Border IsVisible="{Binding IsHistoryEmpty}"
                             Background="{DynamicResource SurfaceContainerLowBrush}"
