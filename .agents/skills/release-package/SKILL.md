@@ -1,47 +1,17 @@
 ---
 name: release-package
-description: Release and packaging workflow for HistoryManager (puppy-ai-project/web-history). Use whenever the user asks to package, release, tag, or publish a new macOS build.
+description: Build and release HistoryManager packages locally or through GitHub Actions.
 ---
 
-# HistoryManager Release & Packaging Skill
+# HistoryManager packaging and release
 
-Follow this exact procedure whenever packaging or releasing a new version of **HistoryManager**.
-
-## Fixed Metadata
-- **Repository**: `https://github.com/puppy-ai-project/web-history.git` (`puppy-ai-project/web-history`)
-- **macOS Bundle ID**: `com.withqq.web-history`
-- **Packaging Script**: `scripts/package-macos.sh`
-- **CI Release Workflow**: `.github/workflows/release.yml` (builds macOS `arm64` + `x64` `.zip` + `SHA256SUMS.txt` and publishes GitHub Release automatically)
-
-## Required Steps
-
-### 1. Commit All Local Changes First (Mandatory Pre-flight)
-Before creating any tag, triggering GitHub Actions, or running local packaging:
-1. Run `git status` and inspect all modified/untracked files.
-2. Verify no sensitive files (tokens, `settings.json`, `dist/`, `Library/`, `.DS_Store`) are staged.
-3. Run `dotnet test HistoryManager.sln` to confirm all tests pass.
-4. Stage and commit **all** pending workspace changes with a clear commit message (`git add -A && git commit -m "..."`).
-5. Confirm `git status` reports a clean working tree.
-
-### 2. Verify Version & Bundle ID
-1. Confirm `BUNDLE_ID="com.withqq.web-history"` in `scripts/package-macos.sh`.
-2. Confirm `AppUpdateService.DefaultRepositorySlug == "puppy-ai-project/web-history"` in `src/HistoryManager.App/Services/AppUpdateService.cs`.
-3. Choose the next semantic version tag `vX.Y.Z` (e.g., `v0.2.2`) and update `<Version>` in `Directory.Build.props` (and `DefaultCurrentVersion` in `AppUpdateService.cs`) to `X.Y.Z` before committing.
-
-### 3. Push & Trigger GitHub Actions Auto-Release
-```bash
-git push origin HEAD
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
-GitHub Actions (`.github/workflows/release.yml`) will automatically:
-1. Restore and run `dotnet test HistoryManager.sln -c Release` on `macos-15`.
-2. Package self-contained `HistoryManager-X.Y.Z-mac-arm64.zip` and `HistoryManager-X.Y.Z-mac-x64.zip` with `AppIcon.icns`, `Info.plist` (`com.withqq.web-history`), and ad-hoc code signing.
-3. Generate `SHA256SUMS.txt` and publish the formal GitHub Release (`draft: false`).
-
-### 4. Optional Local Dry-Run Verification
-Only when local testing of the `.app` bundle is needed:
-```bash
-./scripts/package-macos.sh arm64 X.Y.Z
-```
-Artifacts are written to `dist/` (git-ignored).
+- Respect the user's requested scope. A local package request does not authorize a push, tag, workflow dispatch, or GitHub Release. Only perform those actions when explicitly requested.
+- Review the working tree and preserve user changes. Do not commit, amend, or stage unrelated changes without authorization; do not include credentials, settings, build output or local data in commits.
+- Use .NET 11 and run appropriate tests. The updater expects `HistoryManager-VERSION-mac-arm64.zip`, `HistoryManager-VERSION-mac-x64.zip`, and `HistoryManager-VERSION-win-x64.zip`; releases also include `SHA256SUMS.txt`.
+- `scripts/package-macos.sh` builds macOS arm64/x64. `scripts/package-windows.ps1` builds Windows x64. Plain local development builds via `scripts/package-macos.sh` use ad-hoc signing (`-`), and must be labeled as such.
+- **Local signed macOS production builds**: Use `scripts/package-macos-local-signed.sh [arm64|x64] [version]` (defaults to host arch and `<Version>` from `Directory.Build.props`).
+  - Signing credentials live in `https://github.com/withqq-com/mac-code-sign.git`. If `<repo-root>/mac-code-sign` does not exist, the script automatically clones it into the repository root (`mac-code-sign/` is gitignored and must NEVER be committed).
+  - It reads `mac-code-sign/证书.p12` (certificate) and `mac-code-sign/pwd` (password), imports them into an ephemeral keychain, selects `ipuppy Code Signing`, runs `scripts/package-macos.sh` with `HISTORY_MANAGER_KEYCHAIN` (`codesign --keychain`, without modifying the user's keychain search list) and `HISTORY_MANAGER_REQUIRE_SIGNING=1` (verifying outer `HistoryManager.app` and helper `Contents/Helpers/HistoryManager.app` signatures and failing on missing, invalid, or ad-hoc signing), and deletes the ephemeral keychain on all exits. Never print secrets.
+- The GitHub Release workflow alone accesses `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD`. `scripts/release-macos-signed.sh` imports the P12 into a temporary keychain, selects `ipuppy Code Signing`, requires non-ad-hoc signing and checks outer/helper signatures; failure must stop publication. Its trap deletes credentials and restores keychain search settings. Never log secrets.
+- CI and pull requests must not access signing secrets. Release jobs must complete on all three targets before publishing artifacts. Tag pushes and explicitly authorized manual dispatch can create a formal GitHub Release; never push, tag or dispatch without explicit permission.
+- Report actual checks and platform limits. Do not claim a workflow, signed release, cross-platform execution, or upgrade permission preservation was validated unless it actually ran. Certificate signing alone does not imply Apple notarization or Developer ID trust.

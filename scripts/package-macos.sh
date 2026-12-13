@@ -13,11 +13,17 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ARCH="${1:-arm64}"
 VERSION="${2:-0.1.0}"
 VERSION="${VERSION#v}"
+case "${ARCH}" in arm64|x64) ;; *) echo "Unsupported macOS architecture: ${ARCH}" >&2; exit 2;; esac
+if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Invalid version" >&2; exit 2; fi
 RID="osx-${ARCH}"
 
 APP_NAME="HistoryManager"
 BUNDLE_ID="${HISTORY_MANAGER_BUNDLE_ID:-com.withqq.web-history}"
 SIGNING_IDENTITY="${HISTORY_MANAGER_SIGNING_IDENTITY:--}"
+if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 && ( -z "${SIGNING_IDENTITY}" || "${SIGNING_IDENTITY}" == "-" ) ]]; then
+  echo "Release signing identity is required; ad-hoc signing is forbidden." >&2
+  exit 1
+fi
 OUTPUT_DIR="${HISTORY_MANAGER_OUTPUT_DIR:-${ROOT_DIR}/dist}"
 PUBLISH_DIR="${OUTPUT_DIR}/publish-${RID}"
 AGENT_PUBLISH_DIR="${OUTPUT_DIR}/publish-agent-${RID}"
@@ -162,7 +168,21 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 EOF
 
 echo "==> Code signing ${APP_BUNDLE}"
-codesign --force --deep --sign "${SIGNING_IDENTITY}" "${APP_BUNDLE}"
+CODESIGN_ARGS=(--force --deep --sign "${SIGNING_IDENTITY}")
+if [[ -n "${HISTORY_MANAGER_KEYCHAIN:-}" ]]; then
+  CODESIGN_ARGS+=(--keychain "${HISTORY_MANAGER_KEYCHAIN}")
+fi
+codesign "${CODESIGN_ARGS[@]}" "${APP_BUNDLE}"
+codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
+if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 ]]; then
+  for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}"; do
+    signing_details="$(codesign -dv --verbose=4 "${signed_app}" 2>&1)"
+    if ! grep -Fq "Authority=ipuppy Code Signing" <<< "${signing_details}" || grep -Fq 'Signature=adhoc' <<< "${signing_details}"; then
+      echo "Signing identity verification failed for ${signed_app}" >&2
+      exit 1
+    fi
+  done
+fi
 
 echo "==> Creating release archive ${ZIP_OUT}"
 ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_OUT}"
