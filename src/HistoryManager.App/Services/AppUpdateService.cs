@@ -586,6 +586,12 @@ public sealed partial class AppUpdateService : IAppUpdateService
 
             xattr -dr com.apple.quarantine "$NEW_APP" 2>/dev/null || true
 
+            # Do not replace a bundle while its old collector is still running.
+            # The staged agent speaks the same control protocol as installed versions.
+            STAGED_AGENT="$NEW_APP/Contents/Helpers/HistoryManager.app/Contents/MacOS/HistoryManager.Agent"
+            [ -x "$STAGED_AGENT" ] || exit 1
+            "$STAGED_AGENT" --stop-agent || exit 1
+
             if [ -d "$TARGET_APP" ]; then
                 mv "$TARGET_APP" "$BACKUP_APP" || exit 1
             fi
@@ -593,11 +599,13 @@ public sealed partial class AppUpdateService : IAppUpdateService
             if /usr/bin/ditto "$NEW_APP" "$TARGET_APP"; then
                 xattr -dr com.apple.quarantine "$TARGET_APP" 2>/dev/null || true
                 rm -rf "$BACKUP_APP" "$CLEANUP_DIR" 2>/dev/null || true
+                /usr/bin/open -n -g -j "$TARGET_APP/Contents/Helpers/HistoryManager.app" --args --sync-agent
                 /usr/bin/open -n "$TARGET_APP"
             else
                 if [ -d "$BACKUP_APP" ]; then
                     rm -rf "$TARGET_APP" 2>/dev/null || true
                     mv "$BACKUP_APP" "$TARGET_APP" 2>/dev/null || true
+                    /usr/bin/open -n -g -j "$TARGET_APP/Contents/Helpers/HistoryManager.app" --args --sync-agent || true
                 fi
                 exit 1
             fi

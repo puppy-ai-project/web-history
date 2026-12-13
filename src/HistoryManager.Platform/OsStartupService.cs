@@ -258,7 +258,25 @@ public sealed class OsStartupService : IStartupService
     public async Task EnsureAgentRunningAsync(CancellationToken ct = default)
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows()) return;
-        if (IsSyncAgentRunning()) return;
+        if (IsSyncAgentRunning())
+        {
+            var actual = await ReadAgentVersionAsync(ct);
+            var version = typeof(OsStartupService).Assembly
+                .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+                .FirstOrDefault()?.InformationalVersion.Split('+', 2)[0];
+#if DEBUG
+            var expected = "dev-v" + version;
+#else
+            var expected = "prod-v" + version;
+#endif
+            if (actual == expected) return;
+            TryStopSyncAgentPipe();
+            var stopDeadline = DateTimeOffset.UtcNow.AddSeconds(60);
+            while (IsSyncAgentRunning() && DateTimeOffset.UtcNow < stopDeadline)
+                await Task.Delay(200, ct);
+            if (IsSyncAgentRunning()) throw new InvalidOperationException("旧版后台采集服务未能退出。");
+        }
         var args = ResolveSyncAgentArguments();
         if (args.Count < 2) throw new InvalidOperationException("无法确定后台服务程序路径。");
         var useMacHelper = OperatingSystem.IsMacOS() && args[0].Contains(".app/Contents/Helpers/", StringComparison.Ordinal);
@@ -271,6 +289,7 @@ public sealed class OsStartupService : IStartupService
             psi.ArgumentList.Add("--args");
         }
         for (var i = 1; i < args.Count; i++) psi.ArgumentList.Add(args[i]);
+        psi.ArgumentList.Add("--wait-for-owner");
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动后台采集服务。");
         var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
         while (DateTimeOffset.UtcNow < deadline)
@@ -282,6 +301,24 @@ public sealed class OsStartupService : IStartupService
         }
         if (IsSyncAgentRunning()) return;
         throw new InvalidOperationException("后台采集服务未能启动，请检查连接和系统权限。");
+    }
+
+    private static async Task<string?> ReadAgentVersionAsync(CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            await using var client = new NamedPipeClientStream(".", BuildAgentPipeName(), PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(timeout.Token);
+            await using var writer = new StreamWriter(client, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+            using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
+            await writer.WriteLineAsync("VERSION".AsMemory(), timeout.Token);
+            return await reader.ReadLineAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (IOException) { return null; }
+        catch (TimeoutException) { return null; }
     }
 
     private static async Task<bool> IsWindowsRunEntryPresentAsync(CancellationToken ct)

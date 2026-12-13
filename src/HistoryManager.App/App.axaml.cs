@@ -134,7 +134,7 @@ public partial class App : Application
     {
         try
         {
-            var uri = new Uri("avares://HistoryManager.App/Assets/app-icon.png");
+            var uri = new Uri($"avares://{typeof(App).Assembly.GetName().Name}/Assets/app-icon.png");
             if (!AssetLoader.Exists(uri))
                 return null;
 

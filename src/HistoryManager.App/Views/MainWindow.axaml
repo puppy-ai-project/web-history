@@ -996,6 +996,20 @@
                                                          VerticalAlignment="Center"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
+                                            <Grid ColumnDefinitions="32,70,*">
+                                              <TextBlock Grid.Column="1"
+                                                         Text="收集时间"
+                                                         FontSize="11"
+                                                         FontWeight="SemiBold"
+                                                         Margin="0,0,8,0"
+                                                         VerticalAlignment="Center"
+                                                         Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              <TextBlock Grid.Column="2"
+                                                         Text="{Binding CollectedTimeLabel}"
+                                                         FontSize="12"
+                                                         VerticalAlignment="Center"
+                                                         Foreground="{DynamicResource OnSurfaceBrush}" />
+                                            </Grid>
                                           </StackPanel>
                                         </Border>
                                       </StackPanel>

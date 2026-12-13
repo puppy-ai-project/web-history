@@ -84,12 +84,24 @@ public static class HeadlessSyncAgentHost
 
     public static int Run(string[] args)
     {
+        var stopOnly = Array.IndexOf(args, "--stop-agent") >= 0;
+        var readyIndex = Array.IndexOf(args, "--handoff-ready");
+        var handoff = readyIndex >= 0 && readyIndex + 1 < args.Length;
+        var waitForOwner = handoff || Array.IndexOf(args, "--wait-for-owner") >= 0;
+        if (stopOnly) TryStopRunningAgent();
+        if (handoff)
+        {
+            try { File.WriteAllText(args[readyIndex + 1], "ready"); }
+            catch { return 1; }
+        }
         // Hold the named mutex on this thread for the lifetime of the agent.
         using var mutex = new Mutex(false, BuildProductionAgentPipeName() + "_owner");
         bool acquired;
-        try { acquired = mutex.WaitOne(0); }
+        try { acquired = mutex.WaitOne(stopOnly || waitForOwner ? TimeSpan.FromSeconds(60) : TimeSpan.Zero); }
         catch (AbandonedMutexException) { acquired = true; }
-        if (!acquired || IsAgentRunning()) return 0;
+        if (!acquired) return stopOnly || waitForOwner ? 1 : 0;
+        if (stopOnly) return IsAgentRunning() ? 1 : 0;
+        if (IsAgentRunning()) return 0;
         if (BuildAgentPipeName() != BuildProductionAgentPipeName() &&
             TrySendCommandTo(BuildProductionAgentPipeName(), "PING")) return 0;
 
@@ -112,6 +124,11 @@ public static class HeadlessSyncAgentHost
         ConfigureHeadlessServices(services);
         using var provider = services.BuildServiceProvider();
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("SyncAgent");
+
+#if !DEBUG
+        if (OperatingSystem.IsMacOS() && parentIndex < 0)
+            _ = WatchInstalledAgentAsync(cts, logger);
+#endif
 
         // Listen on named pipe for STOP / PING commands
         var pipeName = BuildAgentPipeName();
@@ -136,6 +153,48 @@ public static class HeadlessSyncAgentHost
         }
 
         return 0;
+    }
+
+    private static async Task WatchInstalledAgentAsync(CancellationTokenSource cts, ILogger logger)
+    {
+        var assemblyPath = typeof(HeadlessSyncAgentHost).Assembly.Location;
+        var executable = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(executable) || !executable.Contains(".app/Contents/Helpers/", StringComparison.Ordinal)) return;
+        var helper = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(executable)!, "..", ".."));
+        byte[] original;
+        try { original = SHA256.HashData(await File.ReadAllBytesAsync(assemblyPath, cts.Token)); }
+        catch (Exception ex) { logger.LogWarning(ex, "Unable to monitor installed agent."); return; }
+        while (!cts.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), cts.Token);
+                var current = SHA256.HashData(await File.ReadAllBytesAsync(assemblyPath, cts.Token));
+                if (original.AsSpan().SequenceEqual(current)) continue;
+                // A Finder replacement can briefly leave a partially copied bundle. Wait
+                // until the executable and managed code have stopped changing.
+                await Task.Delay(TimeSpan.FromSeconds(3), cts.Token);
+                var stable = SHA256.HashData(await File.ReadAllBytesAsync(assemblyPath, cts.Token));
+                if (!current.AsSpan().SequenceEqual(stable) || !File.Exists(executable)) continue;
+                var marker = Path.Combine(Path.GetTempPath(), $"historymanager-handoff-{Guid.NewGuid():N}");
+                try
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
+                    foreach (var arg in new[] { "-n", "-g", "-j", helper, "--args", "--sync-agent", "--handoff-ready", marker }) psi.ArgumentList.Add(arg);
+                    using var launcher = System.Diagnostics.Process.Start(psi);
+                    if (launcher is null) continue;
+                    await launcher.WaitForExitAsync(cts.Token);
+                    if (launcher.ExitCode != 0) continue;
+                    for (var i = 0; i < 100 && !File.Exists(marker); i++) await Task.Delay(100, cts.Token);
+                    if (!File.Exists(marker)) continue;
+                    cts.Cancel();
+                    return;
+                }
+                finally { try { File.Delete(marker); } catch { } }
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested) { return; }
+            catch (Exception ex) { logger.LogWarning(ex, "Agent update handoff failed; will retry."); }
+        }
     }
 
     private static async Task WatchParentAsync(int parentPid, CancellationTokenSource cts)
@@ -248,6 +307,12 @@ public static class HeadlessSyncAgentHost
                 {
                     cts.Cancel();
                     break;
+                }
+                if (line == "VERSION")
+                {
+                    await using var versionWriter = new StreamWriter(server, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+                    await versionWriter.WriteLineAsync(CollectorBuildVersion.Current);
+                    continue;
                 }
                 if (line is null || line == "PING") continue;
                 AgentCommand? command;

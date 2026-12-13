@@ -31,6 +31,7 @@ public partial class VisitItemViewModel : ObservableObject
     public long VisitedAtUtcUs { get; }
     public string TimeOnlyLabel { get; }
     public string FullTimeLabel { get; }
+    public string CollectedTimeLabel { get; }
     public DateOnly LocalDate { get; }
     public string DateGroupKey { get; }
     public string SubtitleLabel { get; }
@@ -75,6 +76,7 @@ public partial class VisitItemViewModel : ObservableObject
         var local = TimestampConverter.ToLocalDateTimeOffset(visit.VisitedAtUtcUs);
         TimeOnlyLabel = local.ToString("HH:mm");
         FullTimeLabel = local.ToString("yyyy-MM-dd HH:mm:ss");
+        CollectedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(visit.CreatedAtUtcUs).ToString("yyyy-MM-dd HH:mm:ss");
         LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
         SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
