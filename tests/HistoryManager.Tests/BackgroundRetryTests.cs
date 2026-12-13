@@ -1,0 +1,86 @@
+using HistoryManager.App.Services;
+using HistoryManager.Core.Interfaces;
+using HistoryManager.Core.Models;
+using HistoryManager.Infrastructure.Settings;
+using HistoryManager.Infrastructure.Sync;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace HistoryManager.Tests;
+
+public class BackgroundRetryTests
+{
+    [Fact]
+    public async Task FailedCollectionIsRetriedAndManualRequestRunsInSameLoop()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm-failure-{Guid.NewGuid():N}.json");
+        var failures = new CollectionFailureStore(path);
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sync = new RetryingSync();
+        using var collector = new BackgroundCollectionService(new Discovery(), new Identity(), new Devices(), sync, NullLogger<BackgroundCollectionService>.Instance, failures);
+        collector.StatusUpdated += status =>
+        {
+            if (status.Contains("采集异常")) failed.TrySetResult();
+            if (status.Contains("运行中")) recovered.TrySetResult();
+        };
+        collector.RequestScan("chrome", "profile", true);
+        collector.Start(TimeSpan.FromMilliseconds(30));
+        try
+        {
+            await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotNull(await failures.ReadAsync());
+            sync.Continue.TrySetResult();
+            await sync.ManualCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await recovered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Null(await failures.ReadAsync());
+            Assert.True(sync.Attempts >= 3);
+            Assert.Equal(1, sync.MaxConcurrent);
+        }
+        finally { sync.Continue.TrySetResult(); await collector.StopAsync(); if (File.Exists(path)) File.Delete(path); }
+    }
+
+    private sealed class Discovery : IBrowserDiscovery
+    {
+        public Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<BrowserProfileInfo>>([new("chrome", "profile", "test", "/nonexistent/History", true)]);
+    }
+    private sealed class Identity : IInstallationIdentityService
+    {
+        public Task<(string DeviceId, string DeviceName)> GetOrCreateLocalIdentityAsync(string? preferredName = null, CancellationToken ct = default) => Task.FromResult(("device", "test"));
+        public Task<Device> RegisterCurrentDeviceAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+    private sealed class Devices : IDeviceRepository
+    {
+        public Task TouchLastSeenAsync(string id, long time, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<Device?> GetAsync(string id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task UpsertAsync(Device device, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task RenameAsync(string id, string name, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task SetDisabledAsync(string id, long? disabled, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> DeleteDisabledEmptyDeviceAsync(string id, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+    private sealed class RetryingSync : IHistorySyncOrchestrator
+    {
+        public int Attempts;
+        public int MaxConcurrent;
+        private int _active;
+        public TaskCompletionSource ManualCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<ProfileSyncSummary> SyncProfileAsync(string id, BrowserProfileInfo profile, IHistoryCollector collector, int batchSize = 200, int maxBatchesPerRun = 20, bool resetCheckpoint = false, CancellationToken ct = default)
+        {
+            var active = Interlocked.Increment(ref _active);
+            MaxConcurrent = Math.Max(MaxConcurrent, active);
+            try
+            {
+                var n = Interlocked.Increment(ref Attempts);
+                await Task.Delay(5, ct);
+                if (n <= 2) throw new IOException("synthetic failure");
+                await Continue.Task.WaitAsync(ct);
+                if (resetCheckpoint) ManualCompleted.TrySetResult();
+                return new(profile.Browser, profile.ProfileId, profile.DisplayName, 0, 0, 0, 0);
+            }
+            finally { Interlocked.Decrement(ref _active); }
+        }
+    }
+}

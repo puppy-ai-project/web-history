@@ -445,6 +445,7 @@
                       BorderThickness="0,1,0,0"
                       Margin="0,12,0,0"
                       Padding="6,12,6,2">
+                <StackPanel Spacing="5">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Ellipse Width="6" Height="6" VerticalAlignment="Center"
                            Fill="{DynamicResource SuccessBrush}"
@@ -458,6 +459,8 @@
                              MaxWidth="172"
                              VerticalAlignment="Center"
                              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                </StackPanel>
+                <TextBlock Text="{Binding CollectionFailure}" IsVisible="{Binding HasCollectionFailure}" TextWrapping="Wrap" MaxWidth="172" Foreground="{DynamicResource ErrorBrush}" FontSize="11" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
               </Border>
             </Grid>

@@ -16,6 +16,7 @@ public interface IBackgroundCollectionService : IDisposable
     event Action<string, long>? DeviceHeartbeatUpdated;
     event Action<IReadOnlyList<Core.Models.BrowserProfileInfo>>? ProfilesDiscovered;
     void Start(TimeSpan? interval = null);
+    void RequestScan(string browser, string profileId, bool fullRescan);
     Task StopAsync();
 }
 
@@ -33,8 +34,10 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     private readonly IDeviceRepository _deviceRepository;
     private readonly IHistorySyncOrchestrator _orchestrator;
     private readonly ILogger<BackgroundCollectionService> _logger;
+    private readonly CollectionFailureStore? _failures;
 
     private readonly List<FileSystemWatcher> _watchers = [];
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Browser, string ProfileId, bool FullRescan)> _manualScans = new();
     private readonly Channel<bool> _triggerChannel = Channel.CreateBounded<bool>(
         new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
 
@@ -43,7 +46,12 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     private Task? _loopTask;
     private DateTimeOffset _lastHeartbeatAt = DateTimeOffset.MinValue;
 
-    public bool IsPaused { get; set; }
+    private volatile bool _isPaused;
+    public bool IsPaused
+    {
+        get => _isPaused;
+        set { _isPaused = value; if (!value) _triggerChannel.Writer.TryWrite(true); }
+    }
     public event Action<string>? StatusUpdated;
     public event Action<int>? VisitsUploaded;
     public event Action<string, long>? DeviceHeartbeatUpdated;
@@ -54,13 +62,15 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         IInstallationIdentityService identityService,
         IDeviceRepository deviceRepository,
         IHistorySyncOrchestrator orchestrator,
-        ILogger<BackgroundCollectionService> logger)
+        ILogger<BackgroundCollectionService> logger,
+        CollectionFailureStore? failures = null)
     {
         _browserDiscovery = browserDiscovery;
         _identityService = identityService;
         _deviceRepository = deviceRepository;
         _orchestrator = orchestrator;
         _logger = logger;
+        _failures = failures;
     }
 
     public void Start(TimeSpan? interval = null)
@@ -70,6 +80,12 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _loopTask = Task.Run(() => RunLoopAsync(period, token), token);
+    }
+
+    public void RequestScan(string browser, string profileId, bool fullRescan)
+    {
+        _manualScans.Enqueue((browser, profileId, fullRescan));
+        _triggerChannel.Writer.TryWrite(true);
     }
 
     public async Task StopAsync()
@@ -115,14 +131,15 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                 {
                     await RunOnceAsync(ct);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     break;
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogDebug(ex, "Background collection tick failed.");
-                    StatusUpdated?.Invoke($"后台采集待机：{ex.Message}");
+                    _logger.LogWarning("Background collection tick failed ({ErrorType}).", ex.GetType().Name);
+                    await RecordFailureAsync(DescribeFailure(ex), ct);
+                    StatusUpdated?.Invoke("后台采集失败，请检查网络和连接设置");
                 }
             }
         }
@@ -227,23 +244,56 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         var profiles = await _browserDiscovery.DiscoverProfilesAsync(ct);
         ProfilesDiscovered?.Invoke(profiles);
         var totalUploaded = 0;
+        var failedProfiles = 0;
+        string? lastFailure = null;
 
         foreach (var profile in profiles.Where(p => p.IsAccessible))
         {
             ct.ThrowIfCancellationRequested();
+            if (IsPaused) return;
             try
             {
                 var collector = BrowserCollectorFactory.Create(profile.Browser);
                 var summary = await _orchestrator.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
                 totalUploaded += summary.UploadedLocalVisits;
+                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = "浏览器采集未完成，请检查浏览器权限或采集配置。"; }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Sync failed for {Browser}/{Profile}; continuing with other profiles.", profile.Browser, profile.ProfileId);
+                failedProfiles++;
+                lastFailure = DescribeFailure(ex);
+                _logger.LogWarning("Browser collection failed ({ErrorType}); continuing with other profiles.", ex.GetType().Name);
+            }
+        }
+
+        // Manual requests execute in this same loop, never in the UI process.
+        // A failed request remains queued for a later polling cycle.
+        while (_manualScans.TryPeek(out var request))
+        {
+            if (IsPaused) return;
+            var profile = profiles.FirstOrDefault(p => p.Browser == request.Browser && p.ProfileId == request.ProfileId && p.IsAccessible);
+            if (profile is null) { failedProfiles++; lastFailure = "手动采集的浏览器配置不可用，请检查浏览器权限。"; break; }
+            try
+            {
+                var summary = await _orchestrator.SyncProfileAsync(deviceId, profile,
+                    BrowserCollectorFactory.Create(profile.Browser), batchSize: 200,
+                    maxBatchesPerRun: request.FullRescan ? 200 : 50,
+                    resetCheckpoint: request.FullRescan, ct: ct);
+                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = "手动采集未完成，请检查浏览器权限或采集配置。"; break; }
+                totalUploaded += summary.UploadedLocalVisits;
+                _manualScans.TryDequeue(out _);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                failedProfiles++;
+                lastFailure = DescribeFailure(ex);
+                _logger.LogWarning("Manual collection failed ({ErrorType}); will retry.", ex.GetType().Name);
+                break;
             }
         }
 
@@ -262,11 +312,42 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             DeviceHeartbeatUpdated?.Invoke(deviceId, nowUtcUs);
         }
 
+        if (lastFailure is not null) await RecordFailureAsync(lastFailure, ct);
+        else if (profiles.Any(p => p.IsAccessible))
+        {
+            try { _failures?.Clear(); }
+            catch (IOException) { _logger.LogWarning("Could not clear collection failure status."); }
+            catch (UnauthorizedAccessException) { _logger.LogWarning("Could not clear collection failure status."); }
+        }
+
         var watchLabel = _watchers.Count > 0 ? "实时监听" : "定时轮询";
-        StatusUpdated?.Invoke(totalUploaded > 0
-            ? $"{watchLabel} · 已上传 {totalUploaded} 条 · {DateTime.Now:HH:mm:ss}"
-            : $"{watchLabel}运行中 · {DateTime.Now:HH:mm:ss}");
+        StatusUpdated?.Invoke(failedProfiles > 0
+            ? $"{failedProfiles} 个浏览器配置采集异常，请检查连接与权限"
+            : totalUploaded > 0
+                ? $"{watchLabel} · 已上传 {totalUploaded} 条 · {DateTime.Now:HH:mm:ss}"
+                : $"{watchLabel}运行中 · {DateTime.Now:HH:mm:ss}");
     }
+
+    private async Task RecordFailureAsync(string message, CancellationToken ct)
+    {
+        if (_failures is null) return;
+        try { await _failures.WriteAsync(message, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { _logger.LogWarning("Could not persist collection failure ({ErrorType}).", ex.GetType().Name); }
+    }
+
+    internal static string DescribeFailure(Exception ex) => ex switch
+    {
+        HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.AuthFailed } => "云端授权失败，请检查 Token；后台会继续重试。",
+        HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.RateLimited } => "云端请求受限，后台会继续重试。",
+        HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.Network } => "无法连接云端，请检查网络；后台会继续重试。",
+        HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.SqlError } => "云端数据库查询失败，请检查数据库结构；后台会继续重试。",
+        HistoryManager.Infrastructure.Turso.TursoException t => $"云端连接或采集失败（{t.Kind}），后台会继续重试。",
+        UnauthorizedAccessException => "浏览器历史读取权限不足，后台会继续重试。",
+        OperationCanceledException or TimeoutException => "采集或连接超时，后台会继续重试。",
+        IOException => "读取浏览器数据或网络连接失败，后台会继续重试。",
+        _ => $"后台采集失败（{ex.GetType().Name}），后台会继续重试。"
+    };
 
     private void DisposeWatchers()
     {

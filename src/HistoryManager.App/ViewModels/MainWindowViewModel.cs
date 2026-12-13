@@ -322,6 +322,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBackgroundPaused;
 
+#if DEBUG
+    public bool IsProductionBuild => false;
+#else
+    public bool IsProductionBuild => true;
+#endif
+
     [ObservableProperty]
     private bool _isLaunchAtLoginEnabled = true;
 
@@ -350,6 +356,53 @@ public partial class MainWindowViewModel : ObservableObject
             _suppressLaunchAtLoginSync = false;
             ShowToast($"设置开机启动失败：{ex.Message}");
         }
+    }
+
+    private readonly CollectionPreferenceStore _collectionPreferences = new();
+    private readonly SemaphoreSlim _collectionPreferenceLock = new(1, 1);
+
+    private async Task SetAgentPausedAsync(bool paused)
+    {
+        await _collectionPreferenceLock.WaitAsync();
+        try
+        {
+            await _collectionPreferences.WriteEnabledAsync(!paused);
+            var accepted = await HeadlessSyncAgentHost.SendControlAsync(new("reload-preferences"));
+            if (IsBackgroundPaused == paused)
+                BackgroundStatus = accepted ? (paused ? "后台采集已暂停" : "后台采集已恢复")
+                    : "采集设置已保存，后台服务将在启动后读取";
+        }
+        catch
+        {
+            if (IsBackgroundPaused == paused)
+            {
+                _suppressAgentPauseSync = true;
+                IsBackgroundPaused = !paused;
+                _suppressAgentPauseSync = false;
+                OnPropertyChanged(nameof(BackgroundToggleLabel));
+                OnPropertyChanged(nameof(IsBackgroundActive));
+                BackgroundStatus = "无法保存采集设置，请检查本地存储权限";
+            }
+        }
+        finally { _collectionPreferenceLock.Release(); }
+    }
+
+    private readonly CollectionFailureStore _collectionFailures = new();
+    private DispatcherTimer? _failureRefreshTimer;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCollectionFailure))]
+    private string _collectionFailure = string.Empty;
+    public bool HasCollectionFailure => !string.IsNullOrEmpty(CollectionFailure);
+
+    private async Task RefreshCollectionFailureAsync()
+    {
+        try
+        {
+            var failure = await _collectionFailures.ReadAsync();
+            CollectionFailure = failure is null ? string.Empty : $"上次失败 · {failure.Time.LocalDateTime:MM-dd HH:mm:ss}：{failure.Message}";
+        }
+        catch { /* Keep the last visible error if the status file is temporarily unavailable. */ }
     }
 
     [ObservableProperty]
@@ -663,12 +716,13 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSelectedCloudProviderChanged(ICloudStorageProvider? value)
         => OnPropertyChanged(nameof(ConnectionBadgeLabel));
 
+    private bool _suppressAgentPauseSync;
     partial void OnIsBackgroundPausedChanged(bool value)
     {
-        _backgroundCollector.IsPaused = value;
+        if (_suppressAgentPauseSync) return;
         OnPropertyChanged(nameof(BackgroundToggleLabel));
         OnPropertyChanged(nameof(IsBackgroundActive));
-        BackgroundStatus = value ? "后台采集已暂停" : "后台采集运行中";
+        _ = SetAgentPausedAsync(value);
     }
 
     partial void OnSelectedDateRangeChanged(string value)
@@ -1646,43 +1700,15 @@ public partial class MainWindowViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var (deviceId, _) = await _identityService.GetOrCreateLocalIdentityAsync(ct: ct);
-            var collector = BrowserCollectorFactory.Create(profile.Browser);
-            var summary = await _syncOrchestrator.SyncProfileAsync(
-                deviceId,
-                profile,
-                collector,
-                batchSize: 200,
-                maxBatchesPerRun: maxBatches,
-                resetCheckpoint: resetCheckpoint,
-                ct: ct);
-
-            var queueBytes = await _pendingQueue.GetCurrentSizeBytesAsync(ct);
-            QueueSizeDisplay = $"{queueBytes:N0} B";
-
-            var modeLabel = resetCheckpoint ? "全量核对" : "增量采集";
-            var msg = $"[{summary.Browser}/{summary.DisplayName}] {modeLabel} — 本机上传: {summary.UploadedLocalVisits} 条 | 跳过同步: {summary.SkippedSyncedVisits} | 跳过未知来源: {summary.SkippedUnknownVisits} | 位点 ID: {summary.FinalLastVisitId}";
-            if (!string.IsNullOrWhiteSpace(summary.WarningOrError))
-            {
-                msg += Environment.NewLine + $"提示：{summary.WarningOrError}";
-            }
-
-            CollectionLog = msg;
-            StatusMessage = $"{modeLabel}完成：{summary.Browser}/{summary.DisplayName}（上传 {summary.UploadedLocalVisits} 条）";
-            if (summary.UploadedLocalVisits > 0)
-            {
-                await LoadHistoryAsync(reset: true, ct);
-            }
-        }
-        catch (Exception ex)
-        {
-            CollectionLog = $"采集失败：{ex.Message}";
+            var accepted = await HeadlessSyncAgentHost.SendControlAsync(
+                new("scan", profile.Browser, profile.ProfileId, resetCheckpoint), ct);
+            CollectionLog = accepted
+                ? "采集请求已交给后台服务，失败时会继续重试。"
+                : "后台服务不可用或版本过旧，请启动后台服务后重试。";
             StatusMessage = CollectionLog;
         }
-        finally
-        {
-            IsBusy = false;
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
@@ -1932,6 +1958,10 @@ public partial class MainWindowViewModel : ObservableObject
         if (_hasLoadedInitialConnection)
             return;
         _hasLoadedInitialConnection = true;
+        await RefreshCollectionFailureAsync();
+        _failureRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _failureRefreshTimer.Tick += async (_, _) => await RefreshCollectionFailureAsync();
+        _failureRefreshTimer.Start();
 
         // Start automatic update checks: once on startup + every 30 minutes
         _updateService?.StartPeriodicChecks(TimeSpan.FromMinutes(30));
@@ -1939,6 +1969,12 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             var settings = await _settingsStore.LoadAsync(ct);
+            var collectionEnabled = await _collectionPreferences.ReadEnabledAsync(ct);
+            _suppressAgentPauseSync = true;
+            IsBackgroundPaused = !collectionEnabled;
+            _suppressAgentPauseSync = false;
+            OnPropertyChanged(nameof(BackgroundToggleLabel));
+            OnPropertyChanged(nameof(IsBackgroundActive));
             ThemeMode = settings.ThemeMode is "light" or "dark" ? settings.ThemeMode : "system";
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
 
@@ -1947,7 +1983,7 @@ public partial class MainWindowViewModel : ObservableObject
             _suppressLaunchAtLoginSync = true;
             IsLaunchAtLoginEnabled = desiredLaunchAtLogin;
             _suppressLaunchAtLoginSync = false;
-            if (_startupService is not null)
+            if (IsProductionBuild && _startupService is not null)
             {
                 try
                 {
@@ -1961,9 +1997,16 @@ public partial class MainWindowViewModel : ObservableObject
                         await _startupService.SetEnabledAsync(true, ct);
                     }
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch
                 {
-                    // Non-fatal if OS startup registration fails in restricted environments
+                    _suppressLaunchAtLoginSync = true;
+                    IsLaunchAtLoginEnabled = false;
+                    _suppressLaunchAtLoginSync = false;
+                    ShowToast("后台启动服务未能加载，请检查系统登录项设置。");
                 }
             }
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))
@@ -1997,7 +2040,10 @@ public partial class MainWindowViewModel : ObservableObject
                     IsStorageSetupError = false;
                     SelectedNavIndex = 3; // 全部历史
                     StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
-                    _backgroundCollector.Start(TimeSpan.FromSeconds(15));
+                    BackgroundStatus = HeadlessSyncAgentHost.IsAgentRunning() ? "后台服务已启动" : "后台服务未运行";
+#if DEBUG
+                    if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
+#endif
                     await RefreshDevicesCoreAsync(silent: true, ct);
                     await LoadHistoryAsync(reset: true, ct);
                 }
@@ -2099,7 +2145,10 @@ public partial class MainWindowViewModel : ObservableObject
             IsStorageSetupModalVisible = false;
             StorageSetupModalError = string.Empty;
             IsStorageSetupError = false;
-            _backgroundCollector.Start(TimeSpan.FromSeconds(15));
+            BackgroundStatus = HeadlessSyncAgentHost.IsAgentRunning() ? "后台服务已启动" : "后台服务未运行";
+#if DEBUG
+                    if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
+#endif
             StatusMessage = "连接测试、建表与本机设备注册均已成功！";
 
             if (wasSetupModalOpen)

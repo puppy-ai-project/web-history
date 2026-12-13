@@ -34,9 +34,17 @@ public sealed class SafariBrowserDiscovery : IBrowserDiscovery
         string? reason = null;
         try
         {
+            // First enumerate ~/Library/Safari (POSIX opendir) to trigger macOS TCC's
+            // Full Disk Access check so the OS registers HistoryManager.app in the list.
+            var safariDir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(safariDir))
+            {
+                using var enumerator = Directory.EnumerateFileSystemEntries(safariDir).GetEnumerator();
+                _ = enumerator.MoveNext();
+            }
+
             // Do NOT gate with File.Exists(path) first: on macOS without Full Disk Access,
-            // File.Exists() swallows EPERM and returns false, preventing both accurate permission
-            // detection and macOS TCC from auto-listing HistoryManager.app in Full Disk Access.
+            // File.Exists() swallows EPERM and returns false.
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         }
         catch (FileNotFoundException)

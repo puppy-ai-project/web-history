@@ -259,7 +259,7 @@
                       </Border>
                       <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="后台实时采集" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        <TextBlock Text="关闭主窗口后将继续在后台静默同步（按 ⌘Q 或从 Dock 右键退出可完全结束）" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <TextBlock Text="独立后台同步服务在关闭主窗口后继续静默同步浏览记录" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       </StackPanel>
                       <ToggleSwitch Grid.Column="2"
                                     IsChecked="{Binding IsBackgroundActive}"
@@ -269,7 +269,7 @@
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="后台实时采集开关" />
                     </Grid>
-                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                    <Border IsVisible="{Binding IsProductionBuild}" BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                       <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                           <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
@@ -284,6 +284,7 @@
                                       AutomationProperties.Name="开机自动启动开关" />
                       </Grid>
                     </Border>
+                    <TextBlock Text="{Binding CollectionFailure}" IsVisible="{Binding HasCollectionFailure}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
                     <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsBackgroundActive}" />

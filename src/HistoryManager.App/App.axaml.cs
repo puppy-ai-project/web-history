@@ -36,26 +36,13 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
 
             var vm = Services.GetRequiredService<MainWindowViewModel>();
             var mainWindow = new MainWindow(vm);
             RestoreWindowBounds(mainWindow, Services.GetRequiredService<IConnectionSettingsStore>());
             ApplyAppIcon(mainWindow);
-
-            var startInBackground = desktop.Args?.Any(a =>
-                string.Equals(a, "--background", StringComparison.OrdinalIgnoreCase)) == true;
-
-            if (startInBackground)
-            {
-                // Launched silently at login: run headless in background without Dock dot, tray icon, or window
-                MacDockIconHelper.TrySetDockVisibility(showInDock: false);
-                _ = vm.LoadSavedConnectionAsync();
-            }
-            else
-            {
-                desktop.MainWindow = mainWindow;
-            }
+            desktop.MainWindow = mainWindow;
 
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             {
@@ -67,6 +54,45 @@ public partial class App : Application
                 singleInstance.ShowRequested += () =>
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowMainWindow(desktop, mainWindow));
             }
+
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                mainWindow.PersistWindowBoundsImmediate();
+#if DEBUG
+                try { Program.DebugAgent?.Dispose(); }
+                catch (Exception) { /* UI shutdown must still complete. */ }
+#endif
+                try
+                {
+                    var bg = Services?.GetService<IBackgroundCollectionService>();
+                    if (bg is not null)
+                    {
+                        Task.Run(() => bg.StopAsync()).Wait(TimeSpan.FromMilliseconds(800));
+                    }
+                }
+                catch
+                {
+                    // Non-fatal on shutdown
+                }
+
+                try
+                {
+                    Program.SingleInstance?.Dispose();
+                }
+                catch
+                {
+                    // Non-fatal on shutdown
+                }
+
+                // Workaround for macOS AvaloniaNative + .NET 11 CoreCLR shutdown race:
+                // NSApplication.terminate: calls exit(0) -> __cxa_finalize_ranges ->
+                // libAvaloniaNative ComPtr<IAvnDispatcher>::~ComPtr() calling into managed Release()
+                // after CoreCLR EbrCollector detached the thread, causing SIGABRT crash dialogs.
+                if (OperatingSystem.IsMacOS())
+                {
+                    Program.ExitMacProcessCleanly(0);
+                }
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -126,25 +126,13 @@ public partial class MainWindow : Window
             await _viewModel.LoadSavedConnectionAsync();
         };
 
-        Closing += (_, args) =>
-        {
-            PersistWindowBoundsImmediate();
-            if (!AllowClose &&
-                args.CloseReason != WindowCloseReason.ApplicationShutdown &&
-                args.CloseReason != WindowCloseReason.OSShutdown)
-            {
-                args.Cancel = true;
-                Hide();
-                Platform.MacDockIconHelper.TrySetDockVisibility(showInDock: false);
-            }
-        };
+        Closing += (_, _) => PersistWindowBoundsImmediate();
 
         AddHandler(PointerPressedEvent, OnWindowTunnelPointerPressed, RoutingStrategies.Tunnel);
     }
 
     public void BringToFront()
     {
-        Platform.MacDockIconHelper.TrySetDockVisibility(showInDock: true);
         if (!IsVisible)
         {
             Show();

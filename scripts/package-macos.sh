@@ -43,9 +43,35 @@ dotnet publish "${ROOT_DIR}/src/HistoryManager.App/HistoryManager.App.csproj" \
 echo "==> Assembling ${APP_BUNDLE}"
 mkdir -p "${APP_BUNDLE}/Contents/MacOS"
 mkdir -p "${APP_BUNDLE}/Contents/Resources"
+mkdir -p "${APP_BUNDLE}/Contents/Library/LaunchAgents"
 
 cp -R "${PUBLISH_DIR}/"* "${APP_BUNDLE}/Contents/MacOS/"
 chmod +x "${APP_BUNDLE}/Contents/MacOS/HistoryManager.App"
+
+# Embedded LaunchAgent plist for macOS SMAppService.agentServiceWithPlistName:
+cat > "${APP_BUNDLE}/Contents/Library/LaunchAgents/${BUNDLE_ID}.agent.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${BUNDLE_ID}.agent</string>
+  <key>BundleProgram</key>
+  <string>Contents/MacOS/HistoryManager.App</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>Contents/MacOS/HistoryManager.App</string>
+    <string>--sync-agent</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>
+EOF
 
 # Generate AppIcon.icns from Assets/app-icon.png
 if [ -f "${ICON_SRC}" ]; then
