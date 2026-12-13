@@ -11,7 +11,6 @@ namespace HistoryManager.App.Views;
 public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
-    private PreferencesWindow? _preferencesWindow;
     private bool _isManualResizing;
     private WindowEdge _resizeEdge;
     private PixelPoint _resizeStartScreen;
@@ -21,6 +20,8 @@ public partial class MainWindow : Window
     private double _lastNormalHeight = 760;
     private bool _hasOpened;
     private CancellationTokenSource? _boundsSaveCts;
+
+    public bool AllowClose { get; set; }
 
     public MainWindow() : this(CreateDesignTimeViewModel())
     {
@@ -77,6 +78,10 @@ public partial class MainWindow : Window
             }
         };
         _viewModel.OpenPreferencesRequested += OpenPreferencesWindow;
+        if (this.FindControl<PreferencesWindow>("PreferencesPanel") is { } prefPanel)
+        {
+            prefPanel.CloseRequested += () => _viewModel.IsPreferencesOpen = false;
+        }
 
         PropertyChanged += (_, args) =>
         {
@@ -121,8 +126,32 @@ public partial class MainWindow : Window
             await _viewModel.LoadSavedConnectionAsync();
         };
 
-        Closing += (_, _) => PersistWindowBoundsImmediate();
+        Closing += (_, args) =>
+        {
+            PersistWindowBoundsImmediate();
+            if (!AllowClose &&
+                args.CloseReason != WindowCloseReason.ApplicationShutdown &&
+                args.CloseReason != WindowCloseReason.OSShutdown)
+            {
+                args.Cancel = true;
+                Hide();
+            }
+        };
+
         AddHandler(PointerPressedEvent, OnWindowTunnelPointerPressed, RoutingStrategies.Tunnel);
+    }
+
+    public void BringToFront()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
     }
 
     private void ScheduleWindowBoundsSave()
@@ -149,7 +178,7 @@ public partial class MainWindow : Window
         }, ct);
     }
 
-    private void PersistWindowBoundsImmediate()
+    internal void PersistWindowBoundsImmediate()
     {
         _boundsSaveCts?.Cancel();
         _boundsSaveCts?.Dispose();
@@ -199,31 +228,26 @@ public partial class MainWindow : Window
             : WindowState.Maximized;
     }
 
-    private async void OpenPreferencesWindow(bool openAboutTab)
+    private void OpenPreferencesWindow(bool openAboutTab)
     {
-        if (_preferencesWindow is not null)
+        if (this.FindControl<PreferencesWindow>("PreferencesPanel") is { } prefPanel)
         {
-            if (openAboutTab) _preferencesWindow.SelectAboutTab();
-            _preferencesWindow.Activate();
-            return;
+            if (openAboutTab)
+                prefPanel.SelectAboutTab();
+            else
+                prefPanel.SelectGeneralTab();
         }
-
-        _preferencesWindow = new PreferencesWindow(_viewModel, openAboutTab);
         _viewModel.IsPreferencesOpen = true;
-        try
-        {
-            await _preferencesWindow.ShowDialog(this);
-        }
-        finally
-        {
-            _viewModel.IsPreferencesOpen = false;
-            _preferencesWindow = null;
-        }
     }
 
     private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        _preferencesWindow?.Activate();
+        _viewModel.IsPreferencesOpen = false;
+    }
+
+    private void OnPreferencesPanelPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)

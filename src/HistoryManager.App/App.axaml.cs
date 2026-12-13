@@ -36,14 +36,39 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
             var vm = Services.GetRequiredService<MainWindowViewModel>();
             var mainWindow = new MainWindow(vm);
             RestoreWindowBounds(mainWindow, Services.GetRequiredService<IConnectionSettingsStore>());
             ApplyAppIcon(mainWindow);
-            desktop.MainWindow = mainWindow;
+
+            var startInBackground = desktop.Args?.Any(a =>
+                string.Equals(a, "--background", StringComparison.OrdinalIgnoreCase)) == true;
+
+            if (startInBackground)
+            {
+                // Launched silently at login: run headless in background without tray icon or popup window
+                _ = vm.LoadSavedConnectionAsync();
+            }
+            else
+            {
+                desktop.MainWindow = mainWindow;
+            }
+
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+            {
+                activatable.Activated += (_, _) => ShowMainWindow(desktop, mainWindow);
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ShowMainWindow(IClassicDesktopStyleApplicationLifetime desktop, MainWindow mainWindow)
+    {
+        desktop.MainWindow ??= mainWindow;
+        mainWindow.BringToFront();
     }
 
     private static void RestoreWindowBounds(MainWindow mainWindow, IConnectionSettingsStore settingsStore)
@@ -64,13 +89,13 @@ public partial class App : Application
         }
     }
 
-    private static void ApplyAppIcon(Window mainWindow)
+    private static WindowIcon? ApplyAppIcon(Window mainWindow)
     {
         try
         {
             var uri = new Uri("avares://HistoryManager.App/Assets/app-icon.png");
             if (!AssetLoader.Exists(uri))
-                return;
+                return null;
 
             using var stream = AssetLoader.Open(uri);
             using var ms = new MemoryStream();
@@ -78,16 +103,19 @@ public partial class App : Application
             var bytes = ms.ToArray();
 
             ms.Position = 0;
-            mainWindow.Icon = new WindowIcon(ms);
+            var icon = new WindowIcon(ms);
+            mainWindow.Icon = icon;
             MacDockIconHelper.TrySetDockIcon(bytes);
             mainWindow.Opened += (_, _) =>
             {
                 MacDockIconHelper.TrySetDockIcon(bytes);
             };
+            return icon;
         }
         catch
         {
             // Non-fatal in headless or restricted environments
+            return null;
         }
     }
 
@@ -110,6 +138,7 @@ public partial class App : Application
 
         services.AddSingleton<IWindowPlatform, DefaultWindowPlatform>();
         services.AddSingleton<IExternalLauncher, DefaultExternalLauncher>();
+        services.AddSingleton<IStartupService, OsStartupService>();
         services.AddSingleton<IConnectionSettingsStore, JsonConnectionSettingsStore>();
         services.AddSingleton<ICredentialStore, OsCredentialStore>();
         services.AddSingleton<ITursoConnectionProvider, SavedTursoConnectionProvider>();

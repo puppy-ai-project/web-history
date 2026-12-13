@@ -1,19 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:HistoryManager.App.ViewModels"
-        x:Class="HistoryManager.App.Views.PreferencesWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="偏好设置"
-        Width="780"
-        Height="560"
-        CanResize="False"
-        SystemDecorations="None"
-        TransparencyLevelHint="Transparent"
-        Background="Transparent"
-        WindowStartupLocation="CenterOwner"
-        ShowInTaskbar="False">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HistoryManager.App.ViewModels"
+             x:Class="HistoryManager.App.Views.PreferencesWindow"
+             x:DataType="vm:MainWindowViewModel"
+             Width="780"
+             Height="560">
 
-  <Window.Styles>
+  <UserControl.Styles>
     <!-- Sidebar Tab Button -->
     <Style Selector="Button.pref-tab">
       <Setter Property="Height" Value="36" />
@@ -96,21 +89,22 @@
       <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
     </Style>
-  </Window.Styles>
+  </UserControl.Styles>
 
-  <Grid>
-    <!-- Rounded Shell -->
-    <Border CornerRadius="18"
-            ClipToBounds="True"
-            Background="{DynamicResource SurfaceBrush}">
-      <Grid ColumnDefinitions="210,*">
+  <Border CornerRadius="18"
+          BoxShadow="0 20 48 -8 #480F172A">
+    <Grid>
+      <!-- Rounded Shell -->
+      <Border CornerRadius="18"
+              ClipToBounds="True"
+              Background="{DynamicResource SurfaceBrush}">
+        <Grid ColumnDefinitions="210,*">
 
-        <!-- Left Navigation Sidebar (210px, matching nova-launch) -->
-        <Border Grid.Column="0"
-                Background="{DynamicResource SurfaceContainerLowBrush}"
-                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                BorderThickness="0,0,1,0"
-                PointerPressed="OnHeaderPointerPressed">
+          <!-- Left Navigation Sidebar (210px, matching nova-launch) -->
+          <Border Grid.Column="0"
+                  Background="{DynamicResource SurfaceContainerLowBrush}"
+                  BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                  BorderThickness="0,0,1,0">
           <Grid RowDefinitions="Auto,*,Auto">
             <TextBlock Grid.Row="0"
                        Text="设置"
@@ -169,11 +163,10 @@
 
         <!-- Right Content Area (488px) -->
         <Grid Grid.Column="1" RowDefinitions="58,*">
-          <!-- Draggable Header -->
+          <!-- Header -->
           <Grid Grid.Row="0"
                 ColumnDefinitions="*,Auto"
-                Background="Transparent"
-                PointerPressed="OnHeaderPointerPressed">
+                Background="Transparent">
             <TextBlock Grid.Column="0"
                        x:Name="PageHeaderTitle"
                        Text="通用"
@@ -266,7 +259,7 @@
                       </Border>
                       <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="后台实时采集" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        <TextBlock Text="自动监听本机浏览器历史变更并增量同步到云端" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <TextBlock Text="关闭主窗口后将继续在后台静默同步（按 ⌘Q 或从 Dock 右键退出可完全结束）" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       </StackPanel>
                       <ToggleSwitch Grid.Column="2"
                                     IsChecked="{Binding IsBackgroundActive}"
@@ -276,6 +269,21 @@
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="后台实时采集开关" />
                     </Grid>
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                      <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          <TextBlock Text="登录系统后自动在后台静默启动并持续同步浏览记录" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsChecked="{Binding IsLaunchAtLoginEnabled}"
+                                      OnContent=""
+                                      OffContent=""
+                                      Margin="8,0,0,0"
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.Name="开机自动启动开关" />
+                      </Grid>
+                    </Border>
                     <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
                       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsBackgroundActive}" />
@@ -560,10 +568,11 @@
       </Grid>
     </Border>
 
-    <!-- Crisp Outer Rounded Border Overlay -->
-    <Border CornerRadius="18"
-            BorderBrush="{DynamicResource OutlineVariantBrush}"
-            BorderThickness="1"
-            IsHitTestVisible="False" />
-  </Grid>
-</Window>
+      <!-- Crisp Outer Rounded Border Overlay -->
+      <Border CornerRadius="18"
+              BorderBrush="{DynamicResource OutlineVariantBrush}"
+              BorderThickness="1"
+              IsHitTestVisible="False" />
+    </Grid>
+  </Border>
+</UserControl>

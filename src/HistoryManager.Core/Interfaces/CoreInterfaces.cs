@@ -72,7 +72,8 @@ public sealed record ConnectionSettings(
     string ThemeMode = "system",
     double? WindowWidth = null,
     double? WindowHeight = null,
-    bool IsWindowMaximized = false);
+    bool IsWindowMaximized = false,
+    bool? LaunchAtLogin = null);
 
 public interface IConnectionSettingsStore
 {

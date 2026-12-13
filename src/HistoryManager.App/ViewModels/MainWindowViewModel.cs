@@ -240,6 +240,9 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IFaviconService? _faviconService;
     private readonly IAppUpdateService? _updateService;
     private readonly IFavoriteRepository? _favoriteRepository;
+    private readonly IStartupService? _startupService;
+    private bool _suppressLaunchAtLoginSync;
+    private bool _hasLoadedInitialConnection;
 
     private CancellationTokenSource? _searchDebounceCts;
     private CancellationTokenSource? _toastCts;
@@ -318,6 +321,36 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isBackgroundPaused;
+
+    [ObservableProperty]
+    private bool _isLaunchAtLoginEnabled = true;
+
+    partial void OnIsLaunchAtLoginEnabledChanged(bool value)
+    {
+        if (_suppressLaunchAtLoginSync) return;
+        _ = ApplyLaunchAtLoginPreferenceAsync(value);
+    }
+
+    private async Task ApplyLaunchAtLoginPreferenceAsync(bool enabled)
+    {
+        try
+        {
+            if (_startupService is not null)
+            {
+                await _startupService.SetEnabledAsync(enabled);
+            }
+            var current = await _settingsStore.LoadAsync();
+            await _settingsStore.SaveAsync(current with { LaunchAtLogin = enabled });
+            ShowToast(enabled ? "已开启开机自动启动。" : "已关闭开机自动启动。");
+        }
+        catch (Exception ex)
+        {
+            _suppressLaunchAtLoginSync = true;
+            IsLaunchAtLoginEnabled = !enabled;
+            _suppressLaunchAtLoginSync = false;
+            ShowToast($"设置开机启动失败：{ex.Message}");
+        }
+    }
 
     [ObservableProperty]
     private string _backgroundStatus = "后台采集待机";
@@ -579,7 +612,8 @@ public partial class MainWindowViewModel : ObservableObject
         IBackgroundCollectionService backgroundCollector,
         IFaviconService? faviconService = null,
         IAppUpdateService? updateService = null,
-        IFavoriteRepository? favoriteRepository = null)
+        IFavoriteRepository? favoriteRepository = null,
+        IStartupService? startupService = null)
     {
         _windowPlatform = windowPlatform;
         _cloudProviders = cloudProviders;
@@ -597,6 +631,7 @@ public partial class MainWindowViewModel : ObservableObject
         _faviconService = faviconService;
         _updateService = updateService;
         _favoriteRepository = favoriteRepository;
+        _startupService = startupService;
 
         if (_updateService is not null)
         {
@@ -1864,6 +1899,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     public async Task LoadSavedConnectionAsync(CancellationToken ct = default)
     {
+        if (_hasLoadedInitialConnection)
+            return;
+        _hasLoadedInitialConnection = true;
+
         // Start automatic update checks: once on startup + every 30 minutes
         _updateService?.StartPeriodicChecks(TimeSpan.FromMinutes(30));
 
@@ -1872,6 +1911,31 @@ public partial class MainWindowViewModel : ObservableObject
             var settings = await _settingsStore.LoadAsync(ct);
             ThemeMode = settings.ThemeMode is "light" or "dark" ? settings.ThemeMode : "system";
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
+
+            // Launch at Login: enabled by default on first run
+            var desiredLaunchAtLogin = settings.LaunchAtLogin ?? true;
+            _suppressLaunchAtLoginSync = true;
+            IsLaunchAtLoginEnabled = desiredLaunchAtLogin;
+            _suppressLaunchAtLoginSync = false;
+            if (_startupService is not null)
+            {
+                try
+                {
+                    if (settings.LaunchAtLogin is null)
+                    {
+                        await _startupService.SetEnabledAsync(true, ct);
+                        await _settingsStore.SaveAsync(settings with { LaunchAtLogin = true }, ct);
+                    }
+                    else if (desiredLaunchAtLogin)
+                    {
+                        await _startupService.SetEnabledAsync(true, ct);
+                    }
+                }
+                catch
+                {
+                    // Non-fatal if OS startup registration fails in restricted environments
+                }
+            }
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))
             {
                 TursoUrl = settings.TursoUrl;

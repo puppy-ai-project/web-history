@@ -4,6 +4,7 @@
         xmlns:models="using:HistoryManager.Core.Models"
         xmlns:interfaces="using:HistoryManager.Core.Interfaces"
         xmlns:controls="using:HistoryManager.App.Controls"
+        xmlns:views="using:HistoryManager.App.Views"
         x:Class="HistoryManager.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
@@ -1921,11 +1922,17 @@
         </Grid>
       </Grid>
 
-      <!-- Translucent Modal Backdrop when Preferences Window is Open -->
-      <Border x:Name="PreferencesBackdrop"
-              Background="#66000000"
-              IsVisible="{Binding IsPreferencesOpen}"
-              PointerPressed="OnBackdropPointerPressed" />
+      <!-- In-App Preferences Modal Overlay -->
+      <Grid x:Name="PreferencesOverlay"
+            Margin="0,38,0,0"
+            Background="#66000000"
+            IsVisible="{Binding IsPreferencesOpen}"
+            PointerPressed="OnBackdropPointerPressed">
+        <views:PreferencesWindow x:Name="PreferencesPanel"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 PointerPressed="OnPreferencesPanelPointerPressed" />
+      </Grid>
 
       <!-- Add / Edit Favorite Modal Dialog -->
       <Grid IsVisible="{Binding IsFavoriteModalVisible}" Background="#66000000">
