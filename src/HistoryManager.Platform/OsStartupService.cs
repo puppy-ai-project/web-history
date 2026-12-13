@@ -10,12 +10,8 @@ using HistoryManager.Core.Interfaces;
 namespace HistoryManager.Platform;
 
 /// <summary>
-/// Cross-platform Background Sync Agent &amp; Launch-at-Login manager:
-/// - macOS (.app bundle, macOS 13+): native SMAppService.agentServiceWithPlistName("com.withqq.web-history.agent.plist")
-///   which runs <c>HistoryManager.App --sync-agent</c> as an independent launchd background agent
-///   (appears under System Settings → General → Login Items → Background App Activity as "Running in background").
-/// - Windows: HKCU\Software\Microsoft\Windows\CurrentVersion\Run\HistoryManager launching <c>"HistoryManager.App.exe" --sync-agent</c>,
-///   plus immediate detached background launch / graceful Named Pipe STOP.
+/// Manages login registration independently from ensuring the background agent is running.
+/// macOS uses a per-user LaunchAgent; Windows uses a per-user Run entry.
 /// </summary>
 public sealed class OsStartupService : IStartupService
 {
@@ -53,14 +49,6 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS())
         {
-            if (string.IsNullOrWhiteSpace(_macPlistPathOverride) && IsRunningInMacAppBundle())
-            {
-                // Unregister any legacy SMAppService entries so login doesn't pop open the UI
-                // or conflict with the ~/Library/LaunchAgents agent (SMAppService rejects ad-hoc signed apps).
-                MacSmAppService.TryUnregisterMainApp();
-                MacSmAppService.TrySetAgentEnabled(MacAgentPlistName, enabled: false);
-            }
-
             await SetMacLaunchAgentPlistAsync(enabled, ct).ConfigureAwait(false);
             return;
         }
@@ -68,14 +56,6 @@ public sealed class OsStartupService : IStartupService
         if (OperatingSystem.IsWindows())
         {
             await SetWindowsRunEntryAsync(enabled, ct).ConfigureAwait(false);
-            if (enabled)
-            {
-                EnsureWindowsSyncAgentRunning();
-            }
-            else
-            {
-                TryStopSyncAgentPipe();
-            }
         }
     }
 
@@ -90,17 +70,9 @@ public sealed class OsStartupService : IStartupService
 
         if (!enabled)
         {
-            if (isRealMacEnvironment)
-            {
-                if (await _launchctl(["print", $"gui/{GetMacUid()}/{MacAgentLabel}"], ct).ConfigureAwait(false) == 0 &&
-                    await _launchctl(["bootout", $"gui/{GetMacUid()}/{MacAgentLabel}"], ct).ConfigureAwait(false) != 0)
-                    throw new InvalidOperationException("无法卸载 macOS 后台启动服务。");
-            }
-            TryDeleteFile(plistPath);
-            if (isRealMacEnvironment)
-            {
-                TryStopSyncAgentPipe();
-            }
+            // Removing the login plist leaves a running agent alone and does
+            // not override the user's system-level background preference.
+            if (File.Exists(plistPath)) File.Delete(plistPath);
             return;
         }
 
@@ -153,16 +125,11 @@ public sealed class OsStartupService : IStartupService
             var uid = GetMacUid();
             var label = $"gui/{uid}/{MacAgentLabel}";
             var loaded = await _launchctl(["print", label], ct).ConfigureAwait(false) == 0;
-            if (changed && loaded)
-            {
-                if (await _launchctl(["bootout", label], ct).ConfigureAwait(false) != 0)
-                    throw new InvalidOperationException("无法重新加载 macOS 后台启动服务。");
-                loaded = false;
-            }
-            if (!loaded && await _launchctl(["bootstrap", $"gui/{uid}", plistPath], ct).ConfigureAwait(false) != 0)
-                throw new InvalidOperationException("无法启动 macOS 后台服务，请检查登录项权限和系统设置。");
-            if (await _launchctl(["print", label], ct).ConfigureAwait(false) != 0)
-                throw new InvalidOperationException("macOS 后台服务未能加载，请检查登录项权限和系统设置。");
+            // An existing detached agent continues to serve this session. The
+            // registered plist is loaded on the next login; never stop it here.
+            if (!loaded && (!isRealMacEnvironment || !IsSyncAgentRunning()) &&
+                await _launchctl(["bootstrap", $"gui/{uid}", plistPath], ct).ConfigureAwait(false) != 0)
+                throw new InvalidOperationException("无法注册 macOS 后台启动服务。");
         }
     }
 
@@ -280,31 +247,25 @@ public sealed class OsStartupService : IStartupService
         }
     }
 
-    private static void EnsureWindowsSyncAgentRunning()
+    public async Task EnsureAgentRunningAsync(CancellationToken ct = default)
     {
-        if (!OperatingSystem.IsWindows() || IsSyncAgentRunning())
-            return;
-
-        try
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows()) return;
+        if (IsSyncAgentRunning()) return;
+        var args = ResolveSyncAgentArguments();
+        if (args.Count < 2) throw new InvalidOperationException("无法确定后台服务程序路径。");
+        var psi = new ProcessStartInfo(args[0]) { UseShellExecute = false, CreateNoWindow = true };
+        for (var i = 1; i < args.Count; i++) psi.ArgumentList.Add(args[i]);
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动后台采集服务。");
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (DateTimeOffset.UtcNow < deadline)
         {
-            var args = ResolveSyncAgentArguments();
-            if (args.Count < 2) return;
-
-            var psi = new ProcessStartInfo(args[0])
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            for (var i = 1; i < args.Count; i++)
-            {
-                psi.ArgumentList.Add(args[i]);
-            }
-            Process.Start(psi);
+            ct.ThrowIfCancellationRequested();
+            if (IsSyncAgentRunning()) return;
+            if (process.HasExited) break;
+            await Task.Delay(100, ct).ConfigureAwait(false);
         }
-        catch
-        {
-            // Non-fatal
-        }
+        if (IsSyncAgentRunning()) return;
+        throw new InvalidOperationException("后台采集服务未能启动，请检查连接和系统权限。");
     }
 
     private static async Task<bool> IsWindowsRunEntryPresentAsync(CancellationToken ct)
@@ -336,6 +297,7 @@ public sealed class OsStartupService : IStartupService
 
     private static async Task SetWindowsRunEntryAsync(bool enabled, CancellationToken ct)
     {
+        if (!enabled && !await IsWindowsRunEntryPresentAsync(ct).ConfigureAwait(false)) return;
         var psi = new ProcessStartInfo("reg.exe")
         {
             UseShellExecute = false,
@@ -370,11 +332,9 @@ public sealed class OsStartupService : IStartupService
             psi.ArgumentList.Add("/f");
         }
 
-        using var proc = Process.Start(psi);
-        if (proc is not null)
-        {
-            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-        }
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("无法启动 Windows 注册表工具。");
+        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        if (proc.ExitCode != 0) throw new InvalidOperationException("无法更新 Windows 开机启动项。");
     }
 
     /// <summary>

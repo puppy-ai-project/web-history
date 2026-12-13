@@ -40,6 +40,50 @@ public class BackgroundRetryTests
         finally { sync.Continue.TrySetResult(); await collector.StopAsync(); if (File.Exists(path)) File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NextAttemptWaitsAfterPreviousAttemptFinishes(bool failFirst)
+    {
+        var identity = new TimedIdentity(failFirst);
+        using var collector = new BackgroundCollectionService(new Discovery(), identity, new Devices(), new EmptySync(), NullLogger<BackgroundCollectionService>.Instance);
+        collector.Start(TimeSpan.FromMilliseconds(150));
+        try
+        {
+            await identity.FirstFinished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            collector.RequestScan("chrome", "profile", false);
+            var elapsed = await identity.SecondStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(elapsed >= TimeSpan.FromMilliseconds(120), $"Only {elapsed.TotalMilliseconds}ms elapsed after the previous attempt.");
+        }
+        finally { await collector.StopAsync(); }
+    }
+
+    private sealed class TimedIdentity(bool failFirst) : IInstallationIdentityService
+    {
+        private int _count;
+        private long _firstFinished;
+        public TaskCompletionSource FirstFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<TimeSpan> SecondStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<(string DeviceId, string DeviceName)> GetOrCreateLocalIdentityAsync(string? preferredName = null, CancellationToken ct = default)
+        {
+            if (Interlocked.Increment(ref _count) == 1)
+            {
+                _firstFinished = System.Diagnostics.Stopwatch.GetTimestamp();
+                FirstFinished.TrySetResult();
+                if (failFirst) throw new IOException("synthetic failure");
+            }
+            else SecondStarted.TrySetResult(System.Diagnostics.Stopwatch.GetElapsedTime(_firstFinished));
+            return Task.FromResult(("device", "test"));
+        }
+        public Task<Device> RegisterCurrentDeviceAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    private sealed class EmptySync : IHistorySyncOrchestrator
+    {
+        public Task<ProfileSyncSummary> SyncProfileAsync(string id, BrowserProfileInfo profile, IHistoryCollector collector, int batchSize = 200, int maxBatchesPerRun = 20, bool resetCheckpoint = false, CancellationToken ct = default) =>
+            Task.FromResult(new ProfileSyncSummary(profile.Browser, profile.ProfileId, profile.DisplayName, 0, 0, 0, 0));
+    }
+
     private sealed class Discovery : IBrowserDiscovery
     {
         public Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default) =>

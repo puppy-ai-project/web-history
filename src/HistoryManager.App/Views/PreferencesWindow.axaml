@@ -269,13 +269,14 @@
                                     VerticalAlignment="Center"
                                     AutomationProperties.Name="后台实时采集开关" />
                     </Grid>
-                    <Border IsVisible="{Binding IsProductionBuild}" BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                       <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                           <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                          <TextBlock Text="登录系统后自动在后台静默启动并持续同步浏览记录" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <TextBlock Text="{Binding LaunchAtLoginDescription}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1"
+                                      IsEnabled="{Binding IsProductionBuild}"
                                       IsChecked="{Binding IsLaunchAtLoginEnabled}"
                                       OnContent=""
                                       OffContent=""

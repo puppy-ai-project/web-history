@@ -24,7 +24,7 @@ public interface IBackgroundCollectionService : IDisposable
 /// Real-time + periodic background collector (per TECHNICAL_DESIGN.md Section 6.6):
 /// - FileSystemWatcher monitors browser history DB files and companion -wal files
 ///   with a 2-second debounce to trigger immediate incremental collection.
-/// - Periodic polling (default 30s) acts as a reliable fallback.
+/// - Polling waits for the configured interval after each collection attempt.
 /// - All collection runs are strictly serialized (single task per device).
 /// </summary>
 public sealed class BackgroundCollectionService : IBackgroundCollectionService
@@ -76,7 +76,8 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     public void Start(TimeSpan? interval = null)
     {
         if (_cts is not null) return;
-        var period = interval ?? TimeSpan.FromSeconds(30);
+        var period = interval ?? TimeSpan.FromSeconds(3);
+        if (period <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(interval));
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         _loopTask = Task.Run(() => RunLoopAsync(period, token), token);
@@ -104,29 +105,20 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
 
     private async Task RunLoopAsync(TimeSpan period, CancellationToken ct)
     {
-        // Initial setup of FileSystemWatchers + immediate first run
+        // Start immediately, then wait for the configured interval after every
+        // completed attempt. File changes and manual requests cannot bypass it.
         await SetupWatchersAsync(ct);
-        _triggerChannel.Writer.TryWrite(true);
-
-        // Fallback polling timer pushes a trigger every 'period'
-        _ = Task.Run(async () =>
-        {
-            using var timer = new PeriodicTimer(period);
-            try
-            {
-                while (await timer.WaitForNextTickAsync(ct))
-                {
-                    _triggerChannel.Writer.TryWrite(true);
-                }
-            }
-            catch (OperationCanceledException) { }
-        }, ct);
-
         try
         {
-            await foreach (var _ in _triggerChannel.Reader.ReadAllAsync(ct))
+            while (!ct.IsCancellationRequested)
             {
-                if (IsPaused) continue;
+                if (IsPaused)
+                {
+                    await _triggerChannel.Reader.ReadAsync(ct);
+                    continue;
+                }
+
+                while (_triggerChannel.Reader.TryRead(out _)) { }
                 try
                 {
                     await RunOnceAsync(ct);
@@ -141,9 +133,11 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                     await RecordFailureAsync(DescribeFailure(ex), ct);
                     StatusUpdated?.Invoke("后台采集失败，请检查网络和连接设置");
                 }
+
+                await Task.Delay(period, ct);
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         finally
         {
             DisposeWatchers();
@@ -320,7 +314,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             catch (UnauthorizedAccessException) { _logger.LogWarning("Could not clear collection failure status."); }
         }
 
-        var watchLabel = _watchers.Count > 0 ? "实时监听" : "定时轮询";
+        const string watchLabel = "定时采集";
         StatusUpdated?.Invoke(failedProfiles > 0
             ? $"{failedProfiles} 个浏览器配置采集异常，请检查连接与权限"
             : totalUploaded > 0

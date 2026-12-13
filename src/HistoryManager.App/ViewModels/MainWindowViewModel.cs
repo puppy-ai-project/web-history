@@ -324,12 +324,14 @@ public partial class MainWindowViewModel : ObservableObject
 
 #if DEBUG
     public bool IsProductionBuild => false;
+    public string LaunchAtLoginDescription => "调试版不注册开机启动，关闭窗口后后台进程退出。";
 #else
     public bool IsProductionBuild => true;
+    public string LaunchAtLoginDescription => "登录系统后自动启动后台服务；关闭此项不会停止后台采集。";
 #endif
 
     [ObservableProperty]
-    private bool _isLaunchAtLoginEnabled = true;
+    private bool _isLaunchAtLoginEnabled;
 
     partial void OnIsLaunchAtLoginEnabledChanged(bool value)
     {
@@ -337,25 +339,57 @@ public partial class MainWindowViewModel : ObservableObject
         _ = ApplyLaunchAtLoginPreferenceAsync(value);
     }
 
-    private async Task ApplyLaunchAtLoginPreferenceAsync(bool enabled)
+    private readonly SemaphoreSlim _launchAtLoginLock = new(1, 1);
+    private readonly SemaphoreSlim _ensureBackgroundLock = new(1, 1);
+
+    public async Task EnsureBackgroundAgentAsync(CancellationToken ct = default)
     {
+        if (!IsProductionBuild || _startupService is null) return;
+        await _ensureBackgroundLock.WaitAsync(ct);
         try
         {
-            if (_startupService is not null)
-            {
-                await _startupService.SetEnabledAsync(enabled);
-            }
+            await _startupService.EnsureAgentRunningAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch
+        {
+            BackgroundStatus = "后台服务未运行，请检查系统后台运行权限";
+        }
+        finally { _ensureBackgroundLock.Release(); }
+    }
+
+    private async Task ApplyLaunchAtLoginPreferenceAsync(bool enabled)
+    {
+        if (!IsProductionBuild) return;
+        await _launchAtLoginLock.WaitAsync();
+        var saved = false;
+        try
+        {
             var current = await _settingsStore.LoadAsync();
             await _settingsStore.SaveAsync(current with { LaunchAtLogin = enabled });
-            ShowToast(enabled ? "已开启开机自动启动。" : "已关闭开机自动启动。");
+            saved = true;
+            if (_startupService is not null)
+            {
+                try { await _startupService.SetEnabledAsync(enabled); }
+                finally { await _startupService.EnsureAgentRunningAsync(); }
+            }
+            if (IsLaunchAtLoginEnabled == enabled)
+                ShowToast(enabled ? "已开启开机自动启动。" : "已关闭开机自动启动。");
         }
-        catch (Exception ex)
+        catch
         {
-            _suppressLaunchAtLoginSync = true;
-            IsLaunchAtLoginEnabled = !enabled;
-            _suppressLaunchAtLoginSync = false;
-            ShowToast($"设置开机启动失败：{ex.Message}");
+            if (IsLaunchAtLoginEnabled == enabled)
+            {
+                if (!saved)
+                {
+                    _suppressLaunchAtLoginSync = true;
+                    IsLaunchAtLoginEnabled = !enabled;
+                    _suppressLaunchAtLoginSync = false;
+                }
+                ShowToast(saved ? "设置已保存，但系统启动项更新失败；下次启动将重试。" : "无法保存开机启动设置。");
+            }
         }
+        finally { _launchAtLoginLock.Release(); }
     }
 
     private readonly CollectionPreferenceStore _collectionPreferences = new();
@@ -1958,6 +1992,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (_hasLoadedInitialConnection)
             return;
         _hasLoadedInitialConnection = true;
+        await EnsureBackgroundAgentAsync(ct);
         await RefreshCollectionFailureAsync();
         _failureRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _failureRefreshTimer.Tick += async (_, _) => await RefreshCollectionFailureAsync();
@@ -1978,8 +2013,8 @@ public partial class MainWindowViewModel : ObservableObject
             ThemeMode = settings.ThemeMode is "light" or "dark" ? settings.ThemeMode : "system";
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
 
-            // Launch at Login: enabled by default on first run
-            var desiredLaunchAtLogin = settings.LaunchAtLogin ?? true;
+            // Explicit opt-in; an absent setting does not register a login item.
+            var desiredLaunchAtLogin = settings.LaunchAtLogin ?? false;
             _suppressLaunchAtLoginSync = true;
             IsLaunchAtLoginEnabled = desiredLaunchAtLogin;
             _suppressLaunchAtLoginSync = false;
@@ -1987,15 +2022,8 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 try
                 {
-                    if (settings.LaunchAtLogin is null)
-                    {
-                        await _startupService.SetEnabledAsync(true, ct);
-                        await _settingsStore.SaveAsync(settings with { LaunchAtLogin = true }, ct);
-                    }
-                    else if (desiredLaunchAtLogin)
-                    {
-                        await _startupService.SetEnabledAsync(true, ct);
-                    }
+                    try { await _startupService.SetEnabledAsync(desiredLaunchAtLogin, ct); }
+                    finally { await _startupService.EnsureAgentRunningAsync(ct); }
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -2003,10 +2031,7 @@ public partial class MainWindowViewModel : ObservableObject
                 }
                 catch
                 {
-                    _suppressLaunchAtLoginSync = true;
-                    IsLaunchAtLoginEnabled = false;
-                    _suppressLaunchAtLoginSync = false;
-                    ShowToast("后台启动服务未能加载，请检查系统登录项设置。");
+                    ShowToast("无法更新开机启动设置，请检查系统登录项设置。");
                 }
             }
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))

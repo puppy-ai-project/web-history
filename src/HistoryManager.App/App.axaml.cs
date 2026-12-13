@@ -46,13 +46,21 @@ public partial class App : Application
 
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             {
-                activatable.Activated += (_, _) => ShowMainWindow(desktop, mainWindow);
+                activatable.Activated += (_, _) =>
+                {
+                    ShowMainWindow(desktop, mainWindow);
+                    _ = vm.EnsureBackgroundAgentAsync();
+                };
             }
 
             if (Program.SingleInstance is { } singleInstance)
             {
                 singleInstance.ShowRequested += () =>
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowMainWindow(desktop, mainWindow));
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        ShowMainWindow(desktop, mainWindow);
+                        _ = vm.EnsureBackgroundAgentAsync();
+                    });
             }
 
             desktop.ShutdownRequested += (_, _) =>

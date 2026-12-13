@@ -101,6 +101,7 @@ public interface IStartupService
 {
     Task<bool> IsEnabledAsync(CancellationToken ct = default);
     Task SetEnabledAsync(bool enabled, CancellationToken ct = default);
+    Task EnsureAgentRunningAsync(CancellationToken ct = default);
 }
 
 public interface IExternalLauncher

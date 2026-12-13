@@ -49,4 +49,52 @@ public class MacStartupServiceTests
         }
         finally { Directory.Delete(dir, true); }
     }
+    [Fact]
+    public async Task DisablingLoginRemovesRegistrationWithoutStoppingAgent()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "agent.plist");
+            await File.WriteAllTextAsync(path, "test");
+            var commands = new List<string>();
+            Task<int> Launchctl(IReadOnlyList<string> args, CancellationToken _)
+            {
+                commands.Add(args[0]);
+                return Task.FromResult(0);
+            }
+            var service = new OsStartupService(path, Launchctl);
+            await service.SetEnabledAsync(false);
+            Assert.DoesNotContain("disable", commands);
+            Assert.DoesNotContain("bootout", commands);
+            Assert.False(File.Exists(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task EnablingLoginDoesNotRestartAnAlreadyLoadedAgent()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "agent.plist");
+            await File.WriteAllTextAsync(path, "old configuration");
+            var commands = new List<string>();
+            var service = new OsStartupService(path, (args, _) =>
+            {
+                commands.Add(args[0]);
+                return Task.FromResult(0);
+            });
+            await service.SetEnabledAsync(true);
+            Assert.DoesNotContain("enable", commands);
+            Assert.DoesNotContain("bootout", commands);
+            Assert.DoesNotContain("bootstrap", commands);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

@@ -194,7 +194,7 @@ public static class HeadlessSyncAgentHost
                         var (_, deviceName) = await identityService.GetOrCreateLocalIdentityAsync(ct: ct).ConfigureAwait(false);
                         await identityService.RegisterCurrentDeviceAsync(deviceName, ct).ConfigureAwait(false);
 
-                        backgroundCollector.Start(TimeSpan.FromSeconds(15));
+                        backgroundCollector.Start(TimeSpan.FromSeconds(3));
                         started = true;
                         logger.LogInformation("Headless sync agent started and syncing in background.");
                     }
@@ -205,7 +205,7 @@ public static class HeadlessSyncAgentHost
                 }
                 catch (Exception ex)
                 {
-                    logger.LogWarning("Headless sync agent connection failed ({ErrorType}); retrying in 15s.", ex.GetType().Name);
+                    logger.LogWarning("Headless sync agent connection failed ({ErrorType}); retrying in 3s.", ex.GetType().Name);
                     try { await failures.WriteAsync(BackgroundCollectionService.DescribeFailure(ex), ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch (Exception statusEx) { logger.LogWarning("Could not persist collection failure ({ErrorType}).", statusEx.GetType().Name); }
@@ -214,7 +214,7 @@ public static class HeadlessSyncAgentHost
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
