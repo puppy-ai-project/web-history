@@ -223,7 +223,7 @@
                               Foreground="{DynamicResource OnPrimaryBrush}" />
                   </Border>
                   <StackPanel VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Text="HistoryManager"
+                    <TextBlock Text="{Binding AppDisplayName}"
                                FontSize="14.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource OnSurfaceBrush}" />

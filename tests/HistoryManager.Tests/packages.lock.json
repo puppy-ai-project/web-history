@@ -337,7 +337,7 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "historymanager.app": {
+      "HistoryManager-Dev": {
         "type": "Project",
         "dependencies": {
           "Avalonia": "[11.2.3, )",
@@ -345,10 +345,10 @@
           "Avalonia.Fonts.Inter": "[11.2.3, )",
           "Avalonia.Themes.Fluent": "[11.2.3, )",
           "CommunityToolkit.Mvvm": "[8.4.0, )",
-          "HistoryManager.Collectors": "[1.0.0, )",
-          "HistoryManager.Core": "[1.0.0, )",
-          "HistoryManager.Infrastructure": "[1.0.0, )",
-          "HistoryManager.Platform": "[1.0.0, )",
+          "HistoryManager.Collectors": "[0.2.7, )",
+          "HistoryManager.Core": "[0.2.7, )",
+          "HistoryManager.Infrastructure": "[0.2.7, )",
+          "HistoryManager.Platform": "[0.2.7, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.0, )",
           "Microsoft.Extensions.Logging": "[10.0.0, )",
           "Microsoft.Extensions.Logging.Console": "[10.0.0, )"
@@ -357,7 +357,7 @@
       "historymanager.collectors": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[1.0.0, )",
+          "HistoryManager.Core": "[0.2.7, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )"
         }
       },
@@ -367,7 +367,7 @@
       "historymanager.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[1.0.0, )",
+          "HistoryManager.Core": "[0.2.7, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.0, )"
         }
@@ -375,7 +375,7 @@
       "historymanager.platform": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[1.0.0, )"
+          "HistoryManager.Core": "[0.2.7, )"
         }
       },
       "Avalonia": {

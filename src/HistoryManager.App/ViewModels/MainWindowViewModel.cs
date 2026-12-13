@@ -253,7 +253,13 @@ public partial class MainWindowViewModel : ObservableObject
     private Dictionary<DateOnly, long> _dailyTotalCounts = new();
 
     [ObservableProperty]
+#if DEBUG
+    private string _title = "HistoryManager-Dev — 浏览历史管理器";
+    public string AppDisplayName => "HistoryManager-Dev";
+#else
     private string _title = "HistoryManager — 浏览历史管理器";
+    public string AppDisplayName => "HistoryManager";
+#endif
 
     [ObservableProperty]
     private bool _isMaximized;
