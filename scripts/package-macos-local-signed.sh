@@ -51,11 +51,20 @@ fi
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hm-local-signing.XXXXXX")"
 KEYCHAIN="${WORK_DIR}/local-release.keychain-db"
 KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+ORIGINAL_KEYCHAINS="${WORK_DIR}/original-keychains.txt"
+security list-keychains -d user | sed -E 's/^[[:space:]]*"(.*)"$/\1/' > "${ORIGINAL_KEYCHAINS}"
+ORIGINAL_KEYCHAIN_ARR=()
+while IFS= read -r item; do
+  [[ -z "${item}" ]] || ORIGINAL_KEYCHAIN_ARR+=("${item}")
+done < "${ORIGINAL_KEYCHAINS}"
 
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
   unset CERT_PASSWORD KEYCHAIN_PASSWORD
+  if [[ ${#ORIGINAL_KEYCHAIN_ARR[@]} -gt 0 ]]; then
+    security list-keychains -d user -s "${ORIGINAL_KEYCHAIN_ARR[@]}" >/dev/null 2>&1 || true
+  fi
   security delete-keychain "${KEYCHAIN}" >/dev/null 2>&1 || true
   rm -rf "${WORK_DIR}"
   exit "${status}"
@@ -68,6 +77,7 @@ security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
 security import "${CERT_FILE}" -k "${KEYCHAIN}" -P "${CERT_PASSWORD}" -T /usr/bin/codesign >/dev/null
 unset CERT_PASSWORD
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}" >/dev/null
+security list-keychains -d user -s "${KEYCHAIN}" "${ORIGINAL_KEYCHAIN_ARR[@]}"
 
 IDENTITIES="$(security find-identity -v -p codesigning "${KEYCHAIN}")"
 IDENTITY="$(printf '%s\n' "${IDENTITIES}" | awk '/"ipuppy Code Signing"/ && !/CSSMERR/ {print $2}')"
