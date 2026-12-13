@@ -429,6 +429,20 @@
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
     </Style>
+    <!-- Unified Dropdown Chevron Management (ComboBox + Custom Dropdown Buttons) -->
+    <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
+      <Setter Property="RenderTransform" Value="scale(0.8)" />
+      <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+    </Style>
+    <Style Selector="PathIcon.dropdown-chevron">
+      <Setter Property="Data" Value="{DynamicResource IconChevronDown}" />
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="RenderTransform" Value="scale(0.8)" />
+      <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource ComboBoxDropDownGlyphForeground}" />
+    </Style>
     <Style Selector="ComboBox /template/ Border#PopupBorder">
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
@@ -671,7 +685,7 @@
       <StreamGeometry x:Key="IconDelete">M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z</StreamGeometry>
       <StreamGeometry x:Key="IconFolder">M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z</StreamGeometry>
       <StreamGeometry x:Key="IconRefresh">M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z</StreamGeometry>
-      <StreamGeometry x:Key="IconChevronDown">M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z</StreamGeometry>
+      <StreamGeometry x:Key="IconChevronDown">M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z</StreamGeometry>
       <StreamGeometry x:Key="IconDatabase">M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z</StreamGeometry>
 
       <ResourceDictionary.ThemeDictionaries>
@@ -704,6 +718,9 @@
           <SolidColorBrush x:Key="InverseOnSurfaceBrush" Color="#F8FAFC" />
           <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#CBD5E1" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#94A3B8" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#64748B" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#64748B" />
           <SolidColorBrush x:Key="CalendarViewBackground" Color="#FFFFFF" />
           <SolidColorBrush x:Key="CalendarViewBorderBrush" Color="#CBD5E1" />
           <SolidColorBrush x:Key="CalendarViewCalendarItemBackground" Color="#FFFFFF" />
@@ -741,6 +758,9 @@
           <SolidColorBrush x:Key="InverseOnSurfaceBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#111827" />
           <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#334155" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#64748B" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#94A3B8" />
+          <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#94A3B8" />
           <SolidColorBrush x:Key="CalendarViewBackground" Color="#111827" />
           <SolidColorBrush x:Key="CalendarViewBorderBrush" Color="#334155" />
           <SolidColorBrush x:Key="CalendarViewCalendarItemBackground" Color="#111827" />

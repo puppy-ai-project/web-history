@@ -209,9 +209,11 @@
     </Style>
     <Style Selector="Button.cal-inline-clear PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="Opacity" Value="0.55" />
     </Style>
     <Style Selector="Button.cal-inline-clear:pointerover PathIcon">
       <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="Opacity" Value="1" />
     </Style>
   </UserControl.Styles>
 
@@ -256,7 +258,7 @@
             ToolTip.Tip="清空日期"
             AutomationProperties.Name="清空日期">
       <PathIcon Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
-                Width="11" Height="11" />
+                Width="8.5" Height="8.5" />
     </Button>
 
     <!-- Custom-Drawn Single-Date Popover Card -->

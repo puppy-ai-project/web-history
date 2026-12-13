@@ -495,7 +495,7 @@
                       <Button Classes="secondary" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                           <TextBlock Text="导出" VerticalAlignment="Center" />
-                          <PathIcon Data="{StaticResource IconChevronDown}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <PathIcon Classes="dropdown-chevron" />
                         </StackPanel>
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
