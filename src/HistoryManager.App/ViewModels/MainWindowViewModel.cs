@@ -400,7 +400,7 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             var failure = await _collectionFailures.ReadAsync();
-            CollectionFailure = failure is null ? string.Empty : $"上次失败 · {failure.Time.LocalDateTime:MM-dd HH:mm:ss}：{failure.Message}";
+            CollectionFailure = failure is null ? string.Empty : $"后台采集历史记录失败 · {failure.Time.LocalDateTime:MM-dd HH:mm:ss}：{failure.Message}";
         }
         catch { /* Keep the last visible error if the status file is temporarily unavailable. */ }
     }

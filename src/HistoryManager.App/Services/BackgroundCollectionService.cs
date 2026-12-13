@@ -256,7 +256,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                 var collector = BrowserCollectorFactory.Create(profile.Browser);
                 var summary = await _orchestrator.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
                 totalUploaded += summary.UploadedLocalVisits;
-                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = "浏览器采集未完成，请检查浏览器权限或采集配置。"; }
+                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = WithBrowser(profile.Browser, "采集未完成，请检查浏览器权限或采集配置。"); }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -265,7 +265,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             catch (Exception ex)
             {
                 failedProfiles++;
-                lastFailure = DescribeFailure(ex);
+                lastFailure = WithBrowser(profile.Browser, DescribeFailure(ex));
                 _logger.LogWarning("Browser collection failed ({ErrorType}); continuing with other profiles.", ex.GetType().Name);
             }
         }
@@ -276,14 +276,14 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         {
             if (IsPaused) return;
             var profile = profiles.FirstOrDefault(p => p.Browser == request.Browser && p.ProfileId == request.ProfileId && p.IsAccessible);
-            if (profile is null) { failedProfiles++; lastFailure = "手动采集的浏览器配置不可用，请检查浏览器权限。"; break; }
+            if (profile is null) { failedProfiles++; lastFailure = WithBrowser(request.Browser, "浏览器配置不可用，请检查浏览器权限。"); break; }
             try
             {
                 var summary = await _orchestrator.SyncProfileAsync(deviceId, profile,
                     BrowserCollectorFactory.Create(profile.Browser), batchSize: 200,
                     maxBatchesPerRun: request.FullRescan ? 200 : 50,
                     resetCheckpoint: request.FullRescan, ct: ct);
-                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = "手动采集未完成，请检查浏览器权限或采集配置。"; break; }
+                if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = WithBrowser(profile.Browser, "手动采集未完成，请检查浏览器权限或采集配置。"); break; }
                 totalUploaded += summary.UploadedLocalVisits;
                 _manualScans.TryDequeue(out _);
             }
@@ -291,7 +291,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             catch (Exception ex)
             {
                 failedProfiles++;
-                lastFailure = DescribeFailure(ex);
+                lastFailure = WithBrowser(profile.Browser, DescribeFailure(ex));
                 _logger.LogWarning("Manual collection failed ({ErrorType}); will retry.", ex.GetType().Name);
                 break;
             }
@@ -334,6 +334,20 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         try { await _failures.WriteAsync(message, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { _logger.LogWarning("Could not persist collection failure ({ErrorType}).", ex.GetType().Name); }
+    }
+
+    private static string WithBrowser(string browser, string message)
+    {
+        var name = browser.ToLowerInvariant() switch
+        {
+            "chrome" => "Chrome",
+            "edge" => "Edge",
+            "brave" => "Brave",
+            "firefox" => "Firefox",
+            "safari" => "Safari",
+            _ => "浏览器"
+        };
+        return $"{name}：{message}";
     }
 
     internal static string DescribeFailure(Exception ex) => ex switch

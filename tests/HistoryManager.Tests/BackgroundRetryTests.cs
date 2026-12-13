@@ -29,7 +29,7 @@ public class BackgroundRetryTests
         try
         {
             await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.NotNull(await failures.ReadAsync());
+            Assert.StartsWith("Chrome：", (await failures.ReadAsync())?.Message);
             sync.Continue.TrySetResult();
             await sync.ManualCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await recovered.Task.WaitAsync(TimeSpan.FromSeconds(5));

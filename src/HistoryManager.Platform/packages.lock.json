@@ -11,7 +11,6 @@
       "historymanager.core": {
         "type": "Project"
       }
-    },
-    "net11.0/osx-arm64": {}
+    }
   }
 }
