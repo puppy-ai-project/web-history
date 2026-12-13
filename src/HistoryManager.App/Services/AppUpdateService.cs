@@ -63,7 +63,7 @@ public interface IAppUpdateService
 public sealed partial class AppUpdateService : IAppUpdateService
 {
     public const string DefaultRepositorySlug = "puppy-ai-project/web-history";
-    public const string DefaultCurrentVersion = "0.2.11";
+    public const string DefaultCurrentVersion = "0.2.12";
 
     private readonly HttpClient _httpClient;
     private readonly string _updatesDir;

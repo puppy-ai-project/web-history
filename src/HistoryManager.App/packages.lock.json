@@ -293,10 +293,10 @@
       "historymanager.agenthost": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Collectors": "[0.2.11, )",
-          "HistoryManager.Core": "[0.2.11, )",
-          "HistoryManager.Infrastructure": "[0.2.11, )",
-          "HistoryManager.Platform": "[0.2.11, )",
+          "HistoryManager.Collectors": "[0.2.12, )",
+          "HistoryManager.Core": "[0.2.12, )",
+          "HistoryManager.Infrastructure": "[0.2.12, )",
+          "HistoryManager.Platform": "[0.2.12, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.0, )",
           "Microsoft.Extensions.Logging.Console": "[10.0.0, )"
         }
@@ -304,7 +304,7 @@
       "historymanager.collectors": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.11, )",
+          "HistoryManager.Core": "[0.2.12, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )"
         }
       },
@@ -314,7 +314,7 @@
       "historymanager.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.11, )",
+          "HistoryManager.Core": "[0.2.12, )",
           "Microsoft.Data.Sqlite": "[10.0.0, )",
           "Microsoft.Extensions.Http": "[10.0.0, )"
         }
@@ -322,7 +322,7 @@
       "historymanager.platform": {
         "type": "Project",
         "dependencies": {
-          "HistoryManager.Core": "[0.2.11, )"
+          "HistoryManager.Core": "[0.2.12, )"
         }
       },
       "Microsoft.Data.Sqlite": {
