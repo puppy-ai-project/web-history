@@ -32,12 +32,8 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS())
         {
-            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride))
-            {
-                if (!MacSmAppService.TryGetAgentStatus(MacAgentPlistName, out var status))
-                    throw new InvalidOperationException("无法读取 macOS 开机启动状态。");
-                return status == 1;
-            }
+            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride) && FindOuterMacBundle() is { } outer)
+                return await RunMacEntryAsync(outer, "status", ct).ConfigureAwait(false) == 0;
             return File.Exists(GetMacPlistPath()) &&
                 await _launchctl(["print", $"gui/{GetMacUid()}/{MacAgentLabel}"], ct).ConfigureAwait(false) == 0;
         }
@@ -54,16 +50,26 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS())
         {
-            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride))
+            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride) && FindOuterMacBundle() is null && !File.Exists(GetMacPlistPath()))
             {
                 ct.ThrowIfCancellationRequested();
-                if (!MacSmAppService.TrySetAgentEnabled(MacAgentPlistName, enabled))
-                    throw new InvalidOperationException("无法更新 macOS 开机启动设置，请检查系统后台项目权限。");
-                // The legacy launchd job is not unloaded here: it may own an
-                // existing collector. Removing its plist prevents re-registration
-                // at the next login without interrupting the current collector.
-                TryDeleteFile(GetMacPlistPath());
-                TryDeleteFile(GetLegacyMacPlistPath());
+                if (!MacSmAppService.TryGetAgentStatus(MacAgentPlistName, out var status))
+                    throw new InvalidOperationException("无法读取 macOS 开机启动状态。");
+                // Do not replace a registration the user disabled in System Settings.
+                if (enabled && status == 2) return;
+                if (status != 0 && !MacSmAppService.TrySetAgentEnabled(MacAgentPlistName, false))
+                    throw new InvalidOperationException("无法移除旧的 macOS 开机启动注册。");
+            }
+            if (IsRunningInMacAppBundle() && string.IsNullOrWhiteSpace(_macPlistPathOverride) && FindOuterMacBundle() is { } outer)
+            {
+                if (await RunMacEntryAsync(outer, enabled ? "enable" : "disable", ct).ConfigureAwait(false) != 0)
+                    throw new InvalidOperationException("无法更新 macOS 登录项，请检查系统登录项权限。");
+                var oldPlist = GetMacPlistPath();
+                if (File.Exists(oldPlist))
+                {
+                    await _launchctl(["bootout", $"gui/{GetMacUid()}", oldPlist], ct).ConfigureAwait(false);
+                    File.Delete(oldPlist);
+                }
                 return;
             }
             await SetMacLaunchAgentPlistAsync(enabled, ct).ConfigureAwait(false);
@@ -87,8 +93,9 @@ public sealed class OsStartupService : IStartupService
 
         if (!enabled)
         {
-            // Removing the login plist leaves a running agent alone and does
-            // not override the user's system-level background preference.
+            // This job owns only the short-lived launcher, never the collector.
+            if (isRealMacEnvironment && File.Exists(plistPath))
+                await _launchctl(["bootout", $"gui/{GetMacUid()}", plistPath], ct).ConfigureAwait(false);
             if (File.Exists(plistPath)) File.Delete(plistPath);
             return;
         }
@@ -99,7 +106,10 @@ public sealed class OsStartupService : IStartupService
             Directory.CreateDirectory(dir);
         }
 
-        var args = ResolveSyncAgentArguments();
+        var isBundledMacApp = isRealMacEnvironment && IsRunningInMacAppBundle();
+        IReadOnlyList<string> args = isBundledMacApp
+            ? ["/usr/bin/open", "-g", "-j", Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Helpers", "HistoryManager.app")), "--args", "--sync-agent"]
+            : ResolveSyncAgentArguments();
         var argsXml = string.Join(
             "\n",
             args.Select(a => $"        <string>{SecurityElement.Escape(a)}</string>"));
@@ -120,7 +130,7 @@ public sealed class OsStartupService : IStartupService
                 <key>RunAtLoad</key>
                 <true/>
                 <key>KeepAlive</key>
-                <true/>
+                <{(isBundledMacApp ? "false" : "true")}/>
                 <key>ProcessType</key>
                 <string>Background</string>
             </dict>
@@ -142,9 +152,15 @@ public sealed class OsStartupService : IStartupService
             var uid = GetMacUid();
             var label = $"gui/{uid}/{MacAgentLabel}";
             var loaded = await _launchctl(["print", label], ct).ConfigureAwait(false) == 0;
+            if (isBundledMacApp && changed && loaded)
+            {
+                if (await _launchctl(["bootout", $"gui/{uid}", plistPath], ct).ConfigureAwait(false) != 0)
+                    throw new InvalidOperationException("无法刷新 macOS 开机启动项。");
+                loaded = false;
+            }
             // An existing detached agent continues to serve this session. The
             // registered plist is loaded on the next login; never stop it here.
-            if (!loaded && (!isRealMacEnvironment || !IsSyncAgentRunning()) &&
+            if (!loaded && (isBundledMacApp || !isRealMacEnvironment || !IsSyncAgentRunning()) &&
                 await _launchctl(["bootstrap", $"gui/{uid}", plistPath], ct).ConfigureAwait(false) != 0)
                 throw new InvalidOperationException("无法注册 macOS 后台启动服务。");
         }
@@ -192,6 +208,29 @@ public sealed class OsStartupService : IStartupService
         return processPath.Contains(".app/Contents/MacOS/", StringComparison.Ordinal);
     }
 
+    private static string? FindOuterMacBundle()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (dir.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(Path.Combine(dir.FullName, "Contents", "MacOS", "HistoryManager.Entry")))
+                return dir.FullName;
+        return null;
+    }
+
+    private static async Task<int> RunMacEntryAsync(string bundle, string action, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(Path.Combine(bundle, "Contents", "MacOS", "HistoryManager.Entry"))
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+        };
+        psi.ArgumentList.Add("--login-item-" + action);
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动登录项管理程序。");
+        var error = process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+        await error.ConfigureAwait(false);
+        return process.ExitCode;
+    }
+
     private string GetMacPlistPath()
     {
         if (!string.IsNullOrWhiteSpace(_macPlistPathOverride))
@@ -220,7 +259,10 @@ public sealed class OsStartupService : IStartupService
     {
         if (OperatingSystem.IsMacOS() && IsRunningInMacAppBundle())
         {
-            var helper = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Helpers", "HistoryManager.app", "Contents", "MacOS", "HistoryManager.Agent"));
+            var outer = FindOuterMacBundle();
+            var helper = outer is null
+                ? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Helpers", "HistoryManager.app", "Contents", "MacOS", "HistoryManager.Agent"))
+                : Path.Combine(outer, "Contents", "Helpers", "HistoryManager.app", "Contents", "MacOS", "HistoryManager.Agent");
             return [helper, "--sync-agent"];
         }
         var localAgent = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "HistoryManager.Agent.exe" : "HistoryManager.Agent");
@@ -488,6 +530,8 @@ public sealed class OsStartupService : IStartupService
                 if (enabled)
                 {
                     if (status == 1) return true;
+                    // Respect a system-level denial; do not re-register around it.
+                    if (status == 2) return true;
                     var ok = objc_msgSend_Error(agent, sel_registerName("registerAndReturnError:"), out _);
                     if (!ok) return false;
                     var after = objc_msgSend_Int64(agent, sel_registerName("status"));

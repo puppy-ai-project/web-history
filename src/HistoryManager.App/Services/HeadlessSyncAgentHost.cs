@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -138,6 +139,40 @@ public static class HeadlessSyncAgentHost
         using var preferenceGate = new SemaphoreSlim(1, 1);
         _ = Task.Run(() => ListenForControlCommandsAsync(pipeName, collector, preferences, preferenceGate, cts), cts.Token);
 
+        var useMacAppKitHost = OperatingSystem.IsMacOS() &&
+                               Environment.ProcessPath is { Length: > 0 } procPath &&
+                               procPath.Contains(".app/Contents/", StringComparison.Ordinal);
+
+        if (useMacAppKitHost)
+        {
+            var exitCode = 0;
+            var loopTask = Task.Run(async () =>
+            {
+                try
+                {
+                    await RunLoopAsync(provider, logger, preferenceGate, cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Normal shutdown
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Headless sync agent terminated unexpectedly.");
+                    exitCode = 1;
+                }
+                finally
+                {
+                    MacBackgroundAppHost.Stop();
+                }
+            });
+
+            using var stopReg = cts.Token.Register(MacBackgroundAppHost.Stop);
+            MacBackgroundAppHost.Run();
+            loopTask.GetAwaiter().GetResult();
+            return exitCode;
+        }
+
         try
         {
             RunLoopAsync(provider, logger, preferenceGate, cts.Token).GetAwaiter().GetResult();
@@ -153,6 +188,112 @@ public static class HeadlessSyncAgentHost
         }
 
         return 0;
+    }
+
+    private static class MacBackgroundAppHost
+    {
+        private const string ObjCLib = "/usr/lib/libobjc.A.dylib";
+        private const string AppKitLib = "/System/Library/Frameworks/AppKit.framework/AppKit";
+
+        private static IntPtr _nsApp;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NSPoint
+        {
+            public double X;
+            public double Y;
+        }
+
+        [DllImport(ObjCLib)]
+        private static extern IntPtr objc_getClass(string name);
+
+        [DllImport(ObjCLib)]
+        private static extern IntPtr sel_registerName(string name);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr objc_msgSend_IntPtr(IntPtr receiver, IntPtr selector);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        private static extern void objc_msgSend_Void(IntPtr receiver, IntPtr selector);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        private static extern void objc_msgSend_Void_IntPtr(IntPtr receiver, IntPtr selector, IntPtr arg1);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        private static extern void objc_msgSend_Void_IntPtr_Bool(IntPtr receiver, IntPtr selector, IntPtr arg1, [MarshalAs(UnmanagedType.I1)] bool arg2);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool objc_msgSend_Bool_Int64(IntPtr receiver, IntPtr selector, long arg1);
+
+        [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr objc_msgSend_CreateOtherEvent(
+            IntPtr receiver,
+            IntPtr selector,
+            nuint type,
+            NSPoint location,
+            nuint modifierFlags,
+            double timestamp,
+            nint windowNumber,
+            IntPtr context,
+            short subtype,
+            nint data1,
+            nint data2);
+
+        public static void Run()
+        {
+            try
+            {
+                if (!NativeLibrary.TryLoad(AppKitLib, out _)) return;
+                var nsAppCls = objc_getClass("NSApplication");
+                if (nsAppCls == IntPtr.Zero) return;
+                var app = objc_msgSend_IntPtr(nsAppCls, sel_registerName("sharedApplication"));
+                if (app == IntPtr.Zero) return;
+                _nsApp = app;
+                // NSApplicationActivationPolicyAccessory (1): background helper, no Dock icon.
+                objc_msgSend_Bool_Int64(app, sel_registerName("setActivationPolicy:"), 1);
+                objc_msgSend_Void(app, sel_registerName("run"));
+            }
+            catch
+            {
+                // Fall back cleanly if AppKit cannot initialize
+            }
+        }
+
+        public static void Stop()
+        {
+            var app = _nsApp;
+            if (app == IntPtr.Zero) return;
+            try
+            {
+                objc_msgSend_Void_IntPtr(app, sel_registerName("stop:"), IntPtr.Zero);
+                var evCls = objc_getClass("NSEvent");
+                if (evCls != IntPtr.Zero)
+                {
+                    // NSEventTypeApplicationDefined = 15; wakes [NSApp run] immediately so stop: takes effect.
+                    var ev = objc_msgSend_CreateOtherEvent(
+                        evCls,
+                        sel_registerName("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:"),
+                        15,
+                        default,
+                        0,
+                        0,
+                        0,
+                        IntPtr.Zero,
+                        0,
+                        0,
+                        0);
+                    if (ev != IntPtr.Zero)
+                    {
+                        objc_msgSend_Void_IntPtr_Bool(app, sel_registerName("postEvent:atStart:"), ev, true);
+                    }
+                }
+            }
+            catch
+            {
+                // Best-effort shutdown
+            }
+        }
     }
 
     private static async Task WatchInstalledAgentAsync(CancellationTokenSource cts, ILogger logger)

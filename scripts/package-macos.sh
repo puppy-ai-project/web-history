@@ -60,14 +60,31 @@ mkdir -p "${APP_BUNDLE}/Contents/MacOS"
 mkdir -p "${APP_BUNDLE}/Contents/Resources"
 mkdir -p "${APP_BUNDLE}/Contents/Library/LaunchAgents"
 
-cp -R "${PUBLISH_DIR}/"* "${APP_BUNDLE}/Contents/MacOS/"
-chmod +x "${APP_BUNDLE}/Contents/MacOS/HistoryManager.App"
+UI_BUNDLE="${APP_BUNDLE}/Contents/Helpers/HistoryManager.UI.app"
+mkdir -p "${UI_BUNDLE}/Contents/MacOS" "${UI_BUNDLE}/Contents/Resources"
+cp -R "${PUBLISH_DIR}/"* "${UI_BUNDLE}/Contents/MacOS/"
+chmod +x "${UI_BUNDLE}/Contents/MacOS/HistoryManager.App"
+cat > "${UI_BUNDLE}/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>${BUNDLE_ID}.ui</string>
+  <key>CFBundleName</key><string>${APP_NAME}</string>
+  <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+  <key>CFBundleExecutable</key><string>HistoryManager.App</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+</dict></plist>
+EOF
 
 # The login service is a short-lived launcher. The collector itself is started
 # through Launch Services and is not owned by the login registration.
 SWIFT_ARCH="${ARCH}"
 if [ "${SWIFT_ARCH}" = "x64" ]; then SWIFT_ARCH="x86_64"; fi
 swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-login-starter.swift" -o "${APP_BUNDLE}/Contents/MacOS/HistoryManager.LoginStarter"
+swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-entry.swift" -o "${APP_BUNDLE}/Contents/MacOS/HistoryManager.Entry"
 
 AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/${APP_NAME}.app"
 mkdir -p "${AGENT_BUNDLE}/Contents/MacOS" "${AGENT_BUNDLE}/Contents/Resources"
@@ -133,6 +150,7 @@ if [ -f "${ICON_SRC}" ]; then
 
   iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
   cp "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "${AGENT_BUNDLE}/Contents/Resources/AppIcon.icns"
+  cp "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "${UI_BUNDLE}/Contents/Resources/AppIcon.icns"
   rm -rf "${ICONSET_DIR}"
 fi
 
@@ -152,7 +170,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key>
   <string>${VERSION}</string>
   <key>CFBundleExecutable</key>
-  <string>HistoryManager.App</string>
+  <string>HistoryManager.Entry</string>
+  <key>LSUIElement</key>
+  <true/>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleIconFile</key>
@@ -175,7 +195,7 @@ fi
 codesign "${CODESIGN_ARGS[@]}" "${APP_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 ]]; then
-  for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}"; do
+  for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}" "${UI_BUNDLE}"; do
     signing_details="$(codesign -dv --verbose=4 "${signed_app}" 2>&1)"
     if ! grep -Fq "Authority=ipuppy Code Signing" <<< "${signing_details}" || grep -Fq 'Signature=adhoc' <<< "${signing_details}"; then
       echo "Signing identity verification failed for ${signed_app}" >&2

@@ -63,7 +63,7 @@ public interface IAppUpdateService
 public sealed partial class AppUpdateService : IAppUpdateService
 {
     public const string DefaultRepositorySlug = "puppy-ai-project/web-history";
-    public const string DefaultCurrentVersion = "0.2.16";
+    public const string DefaultCurrentVersion = "0.2.26";
 
     private readonly HttpClient _httpClient;
     private readonly string _updatesDir;
@@ -560,13 +560,14 @@ public sealed partial class AppUpdateService : IAppUpdateService
     private static string? FindRunningMacAppBundle()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        string? outer = null;
         while (dir is not null)
         {
             if (IsValidMacAppBundle(dir.FullName))
-                return dir.FullName;
+                outer = dir.FullName;
             dir = dir.Parent;
         }
-        return null;
+        return outer;
     }
 
     private static void LaunchMacReplaceAndRelaunch(string extractedApp, string targetApp, string cleanupDir, int currentPid)
