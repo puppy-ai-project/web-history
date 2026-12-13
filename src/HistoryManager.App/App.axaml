@@ -359,6 +359,16 @@
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
     </Style>
 
+    <!-- Global High-Contrast Text Selection -->
+    <Style Selector="TextBox">
+      <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextSelectionForegroundBrush}" />
+      <Setter Property="CaretBrush" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="SelectableTextBlock">
+      <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
+    </Style>
+
     <!-- Bare Search TextBox (no nested focus outline inside pill container) -->
     <Style Selector="TextBox.search-bare">
       <Setter Property="Background" Value="Transparent" />
@@ -721,6 +731,8 @@
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#94A3B8" />
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#64748B" />
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#64748B" />
+          <SolidColorBrush x:Key="TextSelectionBrush" Color="#BFDBFE" />
+          <SolidColorBrush x:Key="TextSelectionForegroundBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="CalendarViewBackground" Color="#FFFFFF" />
           <SolidColorBrush x:Key="CalendarViewBorderBrush" Color="#CBD5E1" />
           <SolidColorBrush x:Key="CalendarViewCalendarItemBackground" Color="#FFFFFF" />
@@ -761,6 +773,8 @@
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForeground" Color="#64748B" />
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocused" Color="#94A3B8" />
           <SolidColorBrush x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" Color="#94A3B8" />
+          <SolidColorBrush x:Key="TextSelectionBrush" Color="#2563EB" />
+          <SolidColorBrush x:Key="TextSelectionForegroundBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="CalendarViewBackground" Color="#111827" />
           <SolidColorBrush x:Key="CalendarViewBorderBrush" Color="#334155" />
           <SolidColorBrush x:Key="CalendarViewCalendarItemBackground" Color="#111827" />

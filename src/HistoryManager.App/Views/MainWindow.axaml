@@ -199,31 +199,31 @@
           </StackPanel>
         </Grid>
 
-        <!-- Body: Stitch BrowseLog Sidebar (260px) + Main Content -->
-        <Grid Grid.Row="1" ColumnDefinitions="260,*">
+        <!-- Body: Compact Navigation Sidebar (216px) + Main Content -->
+        <Grid Grid.Row="1" ColumnDefinitions="216,*">
 
           <!-- Left Navigation Sidebar -->
           <Border Grid.Column="0"
                   Background="{DynamicResource SurfaceContainerLowBrush}"
                   BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                   BorderThickness="0,1,1,0"
-                  Padding="16,20,16,14">
+                  Padding="12,18,12,14">
             <Grid RowDefinitions="*,Auto">
               <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-              <StackPanel Spacing="18">
+              <StackPanel Spacing="16">
 
                 <!-- App Identity -->
-                <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0">
-                  <Border Width="36" Height="36"
-                          CornerRadius="10"
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,0">
+                  <Border Width="32" Height="32"
+                          CornerRadius="9"
                           Background="{DynamicResource PrimaryBrush}">
                     <PathIcon Data="{StaticResource IconHistory}"
-                              Width="18" Height="18"
+                              Width="16" Height="16"
                               Foreground="{DynamicResource OnPrimaryBrush}" />
                   </Border>
                   <StackPanel VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="HistoryManager"
-                               FontSize="15"
+                               FontSize="14.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource OnSurfaceBrush}" />
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -232,7 +232,7 @@
                       <Ellipse Width="6" Height="6" VerticalAlignment="Center"
                                Fill="{DynamicResource WarningBrush}" IsVisible="{Binding !IsConnected}" />
                       <TextBlock Text="{Binding ConnectionBadgeLabel}"
-                                 FontSize="11"
+                                 FontSize="10.5"
                                  Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                     </StackPanel>
                   </StackPanel>
@@ -454,7 +454,7 @@
                   <TextBlock Text="{Binding BackgroundStatus}"
                              FontSize="11"
                              TextWrapping="Wrap"
-                             MaxWidth="200"
+                             MaxWidth="172"
                              VerticalAlignment="Center"
                              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                 </StackPanel>

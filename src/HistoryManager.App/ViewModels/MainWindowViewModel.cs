@@ -93,9 +93,9 @@ public partial class VisitItemViewModel : ObservableObject
             DayOfWeek.Saturday => "周六",
             _ => "周日"
         };
-        if (date == today) return $"今天 — {date:yyyy年MM月dd日} {dow}";
-        if (date == today.AddDays(-1)) return $"昨天 — {date:yyyy年MM月dd日} {dow}";
-        return $"{date:yyyy年MM月dd日} {dow}";
+        if (date == today) return $"今天 · {date:yyyy年MM月dd日} · {dow}";
+        if (date == today.AddDays(-1)) return $"昨天 · {date:yyyy年MM月dd日} · {dow}";
+        return $"{date:yyyy年MM月dd日} · {dow}";
     }
 }
 
@@ -357,7 +357,18 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool HasStartDate => FilterStartDate.HasValue;
     public bool HasEndDate => FilterEndDate.HasValue;
-    public bool HasDateRangeFilter => FilterStartDate.HasValue || FilterEndDate.HasValue;
+    public bool HasDateRangeFilter =>
+        FilterStartDate.HasValue ||
+        FilterEndDate.HasValue ||
+        FilterStartHour != "00" ||
+        FilterStartMinute != "00" ||
+        FilterEndHour != "23" ||
+        FilterEndMinute != "59";
+
+    partial void OnFilterStartHourChanged(string value) => OnPropertyChanged(nameof(HasDateRangeFilter));
+    partial void OnFilterStartMinuteChanged(string value) => OnPropertyChanged(nameof(HasDateRangeFilter));
+    partial void OnFilterEndHourChanged(string value) => OnPropertyChanged(nameof(HasDateRangeFilter));
+    partial void OnFilterEndMinuteChanged(string value) => OnPropertyChanged(nameof(HasDateRangeFilter));
 
     [ObservableProperty]
     private string _selectedDeviceFilterId = "all";
@@ -745,7 +756,26 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ClearDateRange()
     {
-        SelectedDateRange = "all";
+        _suppressDateSync = true;
+        try
+        {
+            FilterStartDate = null;
+            FilterStartHour = "00";
+            FilterStartMinute = "00";
+            FilterEndDate = null;
+            FilterEndHour = "23";
+            FilterEndMinute = "59";
+            SelectedDateRange = "all";
+        }
+        finally
+        {
+            _suppressDateSync = false;
+        }
+
+        OnPropertyChanged(nameof(HasStartDate));
+        OnPropertyChanged(nameof(HasEndDate));
+        OnPropertyChanged(nameof(HasDateRangeFilter));
+        TriggerImmediateHistorySearch();
     }
 
     [RelayCommand]
