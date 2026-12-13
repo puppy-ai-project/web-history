@@ -28,6 +28,43 @@ public static class MacDockIconHelper
     [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
     private static extern void ObjcMsgSend_Void_IntPtr(IntPtr receiver, IntPtr selector, IntPtr arg1);
 
+    [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool ObjcMsgSend_Bool_Int64(IntPtr receiver, IntPtr selector, long arg1);
+
+    [DllImport(ObjCLib, EntryPoint = "objc_msgSend")]
+    private static extern void ObjcMsgSend_Void_Bool(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.I1)] bool arg1);
+
+    /// <summary>
+    /// Switches macOS NSApplication activation policy:
+    /// - showInDock = true  -> Regular (0): shows in Dock and activates app.
+    /// - showInDock = false -> Accessory (1): removes Dock running dot while keeping silent background sync alive.
+    /// </summary>
+    public static bool TrySetDockVisibility(bool showInDock)
+    {
+        if (!OperatingSystem.IsMacOS())
+            return false;
+
+        try
+        {
+            var nsAppClass = ObjcGetClass("NSApplication");
+            if (nsAppClass == IntPtr.Zero) return false;
+            var sharedApp = ObjcMsgSend(nsAppClass, SelRegisterName("sharedApplication"));
+            if (sharedApp == IntPtr.Zero) return false;
+
+            var ok = ObjcMsgSend_Bool_Int64(sharedApp, SelRegisterName("setActivationPolicy:"), showInDock ? 0 : 1);
+            if (showInDock)
+            {
+                ObjcMsgSend_Void_Bool(sharedApp, SelRegisterName("activateIgnoringOtherApps:"), true);
+            }
+            return ok;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool TrySetDockIcon(byte[] pngBytes)
     {
         if (!OperatingSystem.IsMacOS() || pngBytes is null || pngBytes.Length == 0)

@@ -135,6 +135,7 @@ public partial class MainWindow : Window
             {
                 args.Cancel = true;
                 Hide();
+                Platform.MacDockIconHelper.TrySetDockVisibility(showInDock: false);
             }
         };
 
@@ -143,6 +144,7 @@ public partial class MainWindow : Window
 
     public void BringToFront()
     {
+        Platform.MacDockIconHelper.TrySetDockVisibility(showInDock: true);
         if (!IsVisible)
         {
             Show();

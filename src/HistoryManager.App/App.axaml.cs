@@ -48,7 +48,8 @@ public partial class App : Application
 
             if (startInBackground)
             {
-                // Launched silently at login: run headless in background without tray icon or popup window
+                // Launched silently at login: run headless in background without Dock dot, tray icon, or window
+                MacDockIconHelper.TrySetDockVisibility(showInDock: false);
                 _ = vm.LoadSavedConnectionAsync();
             }
             else
