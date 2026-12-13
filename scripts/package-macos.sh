@@ -16,15 +16,17 @@ VERSION="${VERSION#v}"
 RID="osx-${ARCH}"
 
 APP_NAME="HistoryManager"
-BUNDLE_ID="com.withqq.web-history"
+BUNDLE_ID="${HISTORY_MANAGER_BUNDLE_ID:-com.withqq.web-history}"
+SIGNING_IDENTITY="${HISTORY_MANAGER_SIGNING_IDENTITY:--}"
 PUBLISH_DIR="${ROOT_DIR}/dist/publish-${RID}"
+AGENT_PUBLISH_DIR="${ROOT_DIR}/dist/publish-agent-${RID}"
 APP_BUNDLE="${ROOT_DIR}/dist/${APP_NAME}.app"
 ZIP_OUT="${ROOT_DIR}/dist/${APP_NAME}-${VERSION}-mac-${ARCH}.zip"
 ICON_SRC="${ROOT_DIR}/src/HistoryManager.App/Assets/app-icon.png"
 
 echo "==> Packaging ${APP_NAME} v${VERSION} (${RID})"
 
-rm -rf "${PUBLISH_DIR}" "${APP_BUNDLE}" "${ZIP_OUT}"
+rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}" "${APP_BUNDLE}" "${ZIP_OUT}"
 mkdir -p "${ROOT_DIR}/dist"
 
 echo "==> Running dotnet publish (${RID}, self-contained)"
@@ -40,6 +42,12 @@ dotnet publish "${ROOT_DIR}/src/HistoryManager.App/HistoryManager.App.csproj" \
   -o "${PUBLISH_DIR}" \
   --disable-build-servers
 
+dotnet publish "${ROOT_DIR}/src/HistoryManager.Agent/HistoryManager.Agent.csproj" \
+  -c Release -r "${RID}" --self-contained true \
+  -p:Version="${VERSION}" -p:InformationalVersion="${VERSION}" \
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false \
+  -o "${AGENT_PUBLISH_DIR}" --disable-build-servers
+
 echo "==> Assembling ${APP_BUNDLE}"
 mkdir -p "${APP_BUNDLE}/Contents/MacOS"
 mkdir -p "${APP_BUNDLE}/Contents/Resources"
@@ -47,6 +55,26 @@ mkdir -p "${APP_BUNDLE}/Contents/Library/LaunchAgents"
 
 cp -R "${PUBLISH_DIR}/"* "${APP_BUNDLE}/Contents/MacOS/"
 chmod +x "${APP_BUNDLE}/Contents/MacOS/HistoryManager.App"
+
+AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/${APP_NAME}.app"
+mkdir -p "${AGENT_BUNDLE}/Contents/MacOS" "${AGENT_BUNDLE}/Contents/Resources"
+cp -R "${AGENT_PUBLISH_DIR}/"* "${AGENT_BUNDLE}/Contents/MacOS/"
+chmod +x "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Agent"
+cat > "${AGENT_BUNDLE}/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>${BUNDLE_ID}.collector</string>
+  <key>CFBundleName</key><string>${APP_NAME}</string>
+  <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+  <key>CFBundleExecutable</key><string>HistoryManager.Agent</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>${VERSION}</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+EOF
 
 # Embedded LaunchAgent plist for macOS SMAppService.agentServiceWithPlistName:
 cat > "${APP_BUNDLE}/Contents/Library/LaunchAgents/${BUNDLE_ID}.agent.plist" <<EOF
@@ -57,10 +85,10 @@ cat > "${APP_BUNDLE}/Contents/Library/LaunchAgents/${BUNDLE_ID}.agent.plist" <<E
   <key>Label</key>
   <string>${BUNDLE_ID}.agent</string>
   <key>BundleProgram</key>
-  <string>Contents/MacOS/HistoryManager.App</string>
+  <string>Contents/Helpers/${APP_NAME}.app/Contents/MacOS/HistoryManager.Agent</string>
   <key>ProgramArguments</key>
   <array>
-    <string>Contents/MacOS/HistoryManager.App</string>
+    <string>Contents/Helpers/${APP_NAME}.app/Contents/MacOS/HistoryManager.Agent</string>
     <string>--sync-agent</string>
   </array>
   <key>RunAtLoad</key>
@@ -92,6 +120,7 @@ if [ -f "${ICON_SRC}" ]; then
   cp "${ICON_SRC}"  "${ICONSET_DIR}/icon_512x512@2x.png"
 
   iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
+  cp "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "${AGENT_BUNDLE}/Contents/Resources/AppIcon.icns"
   rm -rf "${ICONSET_DIR}"
 fi
 
@@ -126,13 +155,13 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "==> Ad-hoc code signing ${APP_BUNDLE}"
-codesign --force --deep --sign - "${APP_BUNDLE}"
+echo "==> Code signing ${APP_BUNDLE}"
+codesign --force --deep --sign "${SIGNING_IDENTITY}" "${APP_BUNDLE}"
 
 echo "==> Creating release archive ${ZIP_OUT}"
 ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_OUT}"
 
-rm -rf "${PUBLISH_DIR}"
+rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}"
 
 echo "==> Done!"
 echo "    App Bundle: ${APP_BUNDLE}"

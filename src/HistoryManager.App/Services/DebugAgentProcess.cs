@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 
 namespace HistoryManager.App.Services;
 
@@ -25,10 +24,9 @@ public sealed class DebugAgentProcess : IDisposable
     {
         if (_process is { HasExited: false }) return true;
         if (_productionRunning()) return false;
-        var executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定调试程序路径。");
+        var executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "HistoryManager.Agent.exe" : "HistoryManager.Agent");
+        if (!File.Exists(executable)) throw new InvalidOperationException("找不到调试后台程序。");
         var info = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
-        if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
-            info.ArgumentList.Add(Assembly.GetEntryAssembly()?.Location ?? throw new InvalidOperationException("无法确定调试程序程序集。"));
         info.ArgumentList.Add("--sync-agent");
         info.ArgumentList.Add("--parent-pid");
         info.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));

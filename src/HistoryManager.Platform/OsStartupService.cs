@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Security.Cryptography;
@@ -201,22 +200,13 @@ public sealed class OsStartupService : IStartupService
 
     private static IReadOnlyList<string> ResolveSyncAgentArguments()
     {
-        var processPath = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(processPath))
-            return [AppContext.BaseDirectory];
-
-        var fileName = Path.GetFileName(processPath);
-        if (string.Equals(fileName, "dotnet", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fileName, "dotnet.exe", StringComparison.OrdinalIgnoreCase))
+        if (OperatingSystem.IsMacOS() && IsRunningInMacAppBundle())
         {
-            var entryDll = Assembly.GetEntryAssembly()?.Location;
-            if (!string.IsNullOrWhiteSpace(entryDll) && File.Exists(entryDll))
-            {
-                return [processPath, entryDll, "--sync-agent"];
-            }
+            var helper = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Helpers", "HistoryManager.app", "Contents", "MacOS", "HistoryManager.Agent"));
+            return [helper, "--sync-agent"];
         }
-
-        return [processPath, "--sync-agent"];
+        var localAgent = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "HistoryManager.Agent.exe" : "HistoryManager.Agent");
+        return [localAgent, "--sync-agent"];
     }
 
     private static string BuildAgentPipeName()
@@ -253,7 +243,15 @@ public sealed class OsStartupService : IStartupService
         if (IsSyncAgentRunning()) return;
         var args = ResolveSyncAgentArguments();
         if (args.Count < 2) throw new InvalidOperationException("无法确定后台服务程序路径。");
-        var psi = new ProcessStartInfo(args[0]) { UseShellExecute = false, CreateNoWindow = true };
+        var useMacHelper = OperatingSystem.IsMacOS() && args[0].Contains(".app/Contents/Helpers/", StringComparison.Ordinal);
+        var psi = new ProcessStartInfo(useMacHelper ? "/usr/bin/open" : args[0]) { UseShellExecute = false, CreateNoWindow = true };
+        if (useMacHelper)
+        {
+            psi.ArgumentList.Add("-g");
+            psi.ArgumentList.Add("-j");
+            psi.ArgumentList.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(args[0])!, "..", "..")));
+            psi.ArgumentList.Add("--args");
+        }
         for (var i = 1; i < args.Count; i++) psi.ArgumentList.Add(args[i]);
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动后台采集服务。");
         var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
@@ -261,7 +259,7 @@ public sealed class OsStartupService : IStartupService
         {
             ct.ThrowIfCancellationRequested();
             if (IsSyncAgentRunning()) return;
-            if (process.HasExited) break;
+            if (process.HasExited && (!useMacHelper || process.ExitCode != 0)) break;
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
         if (IsSyncAgentRunning()) return;

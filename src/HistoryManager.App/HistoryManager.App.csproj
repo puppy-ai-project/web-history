@@ -7,8 +7,25 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\HistoryManager.Agent\HistoryManager.Agent.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\HistoryManager.AgentHost\HistoryManager.AgentHost.csproj" />
     <AvaloniaResource Include="Assets\**" />
+    <Compile Remove="Services\HeadlessSyncAgentHost.cs" />
+    <Compile Remove="Services\BackgroundCollectionService.cs;Services\CollectionPreferenceStore.cs;Services\CollectionFailureStore.cs" />
   </ItemGroup>
+  <Target Name="CopyAgentForLocalRun" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <ItemGroup>
+      <AgentLocalFiles Include="$(MSBuildThisFileDirectory)..\HistoryManager.Agent\bin\$(Configuration)\$(TargetFramework)\HistoryManager.Agent*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AgentLocalFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyAgentForWindowsPublish" AfterTargets="Publish" Condition="$([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))">
+    <ItemGroup>
+      <AgentPublishFiles Include="$(MSBuildThisFileDirectory)..\HistoryManager.Agent\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\HistoryManager.Agent*" />
+    </ItemGroup>
+    <Error Condition="'@(AgentPublishFiles)' == ''" Text="The background agent was not built for $(RuntimeIdentifier)." />
+    <Copy SourceFiles="@(AgentPublishFiles)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="..\HistoryManager.Core\HistoryManager.Core.csproj" />
     <ProjectReference Include="..\HistoryManager.Infrastructure\HistoryManager.Infrastructure.csproj" />

@@ -15,9 +15,7 @@ using Microsoft.Extensions.Logging;
 namespace HistoryManager.App.Services;
 
 /// <summary>
-/// Independent headless background sync daemon launched via <c>HistoryManager.App --sync-agent</c>.
-/// Runs with zero GUI / Dock / Taskbar presence on both macOS (managed by SMAppService LaunchAgent)
-/// and Windows (managed by HKCU Run + detached launch).
+/// Headless background collection host, launched by the independent agent executable.
 /// </summary>
 public static class HeadlessSyncAgentHost
 {

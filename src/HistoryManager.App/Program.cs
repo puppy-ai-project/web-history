@@ -36,12 +36,6 @@ public static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // Independent headless background sync daemon mode (no GUI / no Dock icon)
-        if (args.Any(a => string.Equals(a, "--sync-agent", StringComparison.OrdinalIgnoreCase)))
-        {
-            return HeadlessSyncAgentHost.Run(args);
-        }
-
 #if DEBUG
         // Debug UI and agent never register or control the installed production service.
         Environment.SetEnvironmentVariable("HM_AGENT_SCOPE", "debug");

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\HistoryManager.Core\HistoryManager.Core.csproj" />
+    <ProjectReference Include="..\HistoryManager.Infrastructure\HistoryManager.Infrastructure.csproj" />
+    <ProjectReference Include="..\HistoryManager.Collectors\HistoryManager.Collectors.csproj" />
+    <ProjectReference Include="..\HistoryManager.Platform\HistoryManager.Platform.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\HistoryManager.App\Services\HeadlessSyncAgentHost.cs" Link="HeadlessSyncAgentHost.cs" />
+    <Compile Include="..\HistoryManager.App\Services\BackgroundCollectionService.cs" Link="BackgroundCollectionService.cs" />
+    <Compile Include="..\HistoryManager.App\Services\CollectionPreferenceStore.cs" Link="CollectionPreferenceStore.cs" />
+    <Compile Include="..\HistoryManager.App\Services\CollectionFailureStore.cs" Link="CollectionFailureStore.cs" />
+  </ItemGroup>
+</Project>
