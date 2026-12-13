@@ -164,6 +164,15 @@
               </StackPanel>
             </Button>
 
+            <TextBlock x:Name="TitleBarVersionText"
+                       Text="{Binding AppVersionLabel}"
+                       Foreground="{DynamicResource OnSurfaceVariantBrush}"
+                       Opacity="0.65"
+                       FontSize="11.5"
+                       VerticalAlignment="Center"
+                       Margin="0,0,2,0"
+                       IsHitTestVisible="False" />
+
             <Button x:Name="PreferencesButton"
                     Classes="ghost"
                     Width="28" Height="28"
