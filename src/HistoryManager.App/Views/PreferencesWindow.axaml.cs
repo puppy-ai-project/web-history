@@ -7,32 +7,25 @@ public partial class PreferencesWindow : UserControl
 {
     public event Action? CloseRequested;
 
-    public PreferencesWindow()
-    {
-        InitializeComponent();
-    }
+    public PreferencesWindow() => InitializeComponent();
 
-    public void SelectGeneralTab()
-    {
-        GeneralTabBtn.Classes.Set("selected", true);
-        AboutTabBtn.Classes.Set("selected", false);
-        GeneralPage.IsVisible = true;
-        AboutPage.IsVisible = false;
-        PageHeaderTitle.Text = "通用";
-    }
+    public void SelectGeneralTab() => SelectPage(GeneralTabBtn, GeneralPage, "通用");
+    public void SelectCollectionTab() => SelectPage(CollectionTabBtn, CollectionPage, "采集与启动");
+    public void SelectHistoryTab() => SelectPage(HistoryTabBtn, HistoryPage, "浏览记录");
+    public void SelectAboutTab() => SelectPage(AboutTabBtn, AboutPage, "关于");
 
-    public void SelectAboutTab()
+    private void SelectPage(Button selected, Control page, string title)
     {
-        GeneralTabBtn.Classes.Set("selected", false);
-        AboutTabBtn.Classes.Set("selected", true);
-        GeneralPage.IsVisible = false;
-        AboutPage.IsVisible = true;
-        PageHeaderTitle.Text = "关于";
+        foreach (var button in new[] { GeneralTabBtn, CollectionTabBtn, HistoryTabBtn, AboutTabBtn })
+            button.Classes.Set("selected", button == selected);
+        foreach (var item in new Control[] { GeneralPage, CollectionPage, HistoryPage, AboutPage })
+            item.IsVisible = item == page;
+        PageHeaderTitle.Text = title;
     }
 
     private void OnGeneralTabClick(object? sender, RoutedEventArgs e) => SelectGeneralTab();
-
+    private void OnCollectionTabClick(object? sender, RoutedEventArgs e) => SelectCollectionTab();
+    private void OnHistoryTabClick(object? sender, RoutedEventArgs e) => SelectHistoryTab();
     private void OnAboutTabClick(object? sender, RoutedEventArgs e) => SelectAboutTab();
-
     private void OnCloseClick(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 }

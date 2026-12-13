@@ -132,6 +132,24 @@
                 </StackPanel>
               </Button>
 
+              <Button x:Name="CollectionTabBtn" Classes="pref-tab" Click="OnCollectionTabClick" AutomationProperties.Name="采集与启动">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource SuccessBrush}">
+                    <PathIcon Data="{StaticResource IconClock}" Width="12" Height="12" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="采集与启动" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
+              <Button x:Name="HistoryTabBtn" Classes="pref-tab" Click="OnHistoryTabClick" AutomationProperties.Name="浏览记录">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <Border Width="22" Height="22" CornerRadius="6" Background="{DynamicResource PrimaryBrush}">
+                    <PathIcon Data="{StaticResource IconHistory}" Width="12" Height="12" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="浏览记录" FontSize="13.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+
               <!-- About Tab -->
               <Button x:Name="AboutTabBtn"
                       Classes="pref-tab"
@@ -244,6 +262,9 @@
                   </Grid>
                 </Border>
 
+              </StackPanel>
+
+              <StackPanel x:Name="CollectionPage" Spacing="14" IsVisible="False">
                 <!-- Card 2: Background Real-Time Collection -->
                 <Border Classes="pref-card">
                   <StackPanel Spacing="14">
@@ -296,6 +317,9 @@
                   </StackPanel>
                 </Border>
 
+              </StackPanel>
+
+              <StackPanel x:Name="HistoryPage" Spacing="14" IsVisible="False">
                 <!-- Card 3: History Search Panel Default -->
                 <Border Classes="pref-card">
                   <Grid ColumnDefinitions="Auto,*,Auto">

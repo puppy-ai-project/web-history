@@ -64,6 +64,30 @@ public sealed class MainWindowHeadlessTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void PreferencesNavigationShowsOnlySelectedCategory()
+    {
+        var preferences = new PreferencesWindow();
+        var general = preferences.FindControl<StackPanel>("GeneralPage")!;
+        var collection = preferences.FindControl<StackPanel>("CollectionPage")!;
+        var history = preferences.FindControl<StackPanel>("HistoryPage")!;
+        var about = preferences.FindControl<StackPanel>("AboutPage")!;
+        preferences.SelectCollectionTab();
+        Assert.True(collection.IsVisible);
+        Assert.False(general.IsVisible);
+        Assert.False(history.IsVisible);
+        Assert.False(about.IsVisible);
+        preferences.SelectHistoryTab();
+        Assert.True(history.IsVisible);
+        Assert.False(collection.IsVisible);
+        preferences.SelectAboutTab();
+        Assert.True(about.IsVisible);
+        Assert.False(history.IsVisible);
+        preferences.SelectGeneralTab();
+        Assert.True(general.IsVisible);
+        Assert.False(about.IsVisible);
+    }
+
     private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind)
     {
         var platform = new DefaultWindowPlatform(platformKind);
