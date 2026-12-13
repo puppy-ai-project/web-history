@@ -60,6 +60,12 @@ public partial class App : Application
             {
                 activatable.Activated += (_, _) => ShowMainWindow(desktop, mainWindow);
             }
+
+            if (Program.SingleInstance is { } singleInstance)
+            {
+                singleInstance.ShowRequested += () =>
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => ShowMainWindow(desktop, mainWindow));
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

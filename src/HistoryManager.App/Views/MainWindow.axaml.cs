@@ -242,7 +242,7 @@ public partial class MainWindow : Window
 
     private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        _viewModel.IsPreferencesOpen = false;
+        e.Handled = true;
     }
 
     private void OnPreferencesPanelPointerPressed(object? sender, PointerPressedEventArgs e)
