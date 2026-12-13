@@ -2040,6 +2040,149 @@
           </StackPanel>
         </Border>
       </Grid>
+      <!-- Mandatory Storage Setup Modal Dialog (shown on startup when unconfigured or connection fails) -->
+      <Grid IsVisible="{Binding IsStorageSetupModalVisible}"
+            Margin="0,38,0,0"
+            Background="#72000000">
+        <Border Width="490"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="26,22"
+                BoxShadow="0 18 44 -6 #400F172A">
+          <StackPanel Spacing="16">
+            <!-- Header -->
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <Border Width="40" Height="40"
+                      CornerRadius="10"
+                      Background="{DynamicResource SurfaceVariantTintBrush}">
+                <PathIcon Data="{StaticResource IconDatabase}"
+                          Width="20" Height="20"
+                          Foreground="{DynamicResource AccentPurpleBrush}" />
+              </Border>
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="配置云端存储"
+                           FontSize="17"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource OnSurfaceBrush}" />
+                <TextBlock Text="连接成功后即可自动进入应用并同步浏览记录"
+                           FontSize="12"
+                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Error / Guidance Banner -->
+            <Border IsVisible="{Binding HasStorageSetupMessage}"
+                    Background="{DynamicResource ErrorContainerBrush}"
+                    CornerRadius="10"
+                    Padding="12,10">
+              <TextBlock Text="{Binding StorageSetupModalError}"
+                         FontSize="12"
+                         TextWrapping="Wrap"
+                         LineHeight="18"
+                         Foreground="{DynamicResource OnErrorContainerBrush}" />
+            </Border>
+
+            <!-- Cloud Provider -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="云存储供应商" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <ComboBox Classes="pill-combo"
+                        Height="38"
+                        CornerRadius="8"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding AvailableCloudProviders}"
+                        SelectedItem="{Binding SelectedCloudProvider}"
+                        IsEnabled="{Binding !IsBusy}"
+                        AutomationProperties.Name="弹窗选择云存储供应商">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="interfaces:ICloudStorageProvider">
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <!-- Turso URL -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="Turso 数据库 URL" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <Border Height="38"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12,0">
+                <TextBox Classes="search-bare"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         Text="{Binding TursoUrl}"
+                         IsEnabled="{Binding !IsBusy}"
+                         Watermark="libsql://your-db-org.turso.io"
+                         AutomationProperties.Name="弹窗 Turso URL" />
+              </Border>
+            </StackPanel>
+
+            <!-- Auth Token -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <Border Height="38"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12,0">
+                <TextBox Classes="search-bare"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         PasswordChar="•"
+                         Text="{Binding TursoToken}"
+                         IsEnabled="{Binding !IsBusy}"
+                         Watermark="粘贴 Turso Auth Token（将加密存入系统钥匙串）"
+                         AutomationProperties.Name="弹窗 Auth Token" />
+              </Border>
+            </StackPanel>
+
+            <!-- Device Name -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="本机设备名称" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+              <Border Height="38"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12,0">
+                <TextBox Classes="search-bare"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         Text="{Binding CurrentDeviceName}"
+                         IsEnabled="{Binding !IsBusy}"
+                         Watermark="例如：MacBook Pro / 家里电脑"
+                         AutomationProperties.Name="弹窗设备名称" />
+              </Border>
+            </StackPanel>
+
+            <!-- Footer Actions -->
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+              <TextBlock Grid.Column="0"
+                         Text="正在测试连接并初始化数据表..."
+                         IsVisible="{Binding IsBusy}"
+                         FontSize="12"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource PrimaryBrush}" />
+              <Button Grid.Column="1"
+                      Classes="primary"
+                      Content="保存并连接"
+                      Height="36"
+                      Padding="22,0"
+                      IsEnabled="{Binding !IsBusy}"
+                      Command="{Binding TestAndInitializeCommand}"
+                      AutomationProperties.Name="保存并连接存储" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
       </Grid>
     </Border>
 

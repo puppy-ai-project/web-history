@@ -266,6 +266,20 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _isPreferencesOpen;
 
     [ObservableProperty]
+    private bool _isStorageSetupModalVisible;
+
+    [ObservableProperty]
+    private string _storageSetupModalError = string.Empty;
+
+    [ObservableProperty]
+    private bool _isStorageSetupError;
+
+    public bool HasStorageSetupMessage => !string.IsNullOrWhiteSpace(StorageSetupModalError);
+
+    partial void OnStorageSetupModalErrorChanged(string value)
+        => OnPropertyChanged(nameof(HasStorageSetupMessage));
+
+    [ObservableProperty]
     private int _selectedNavIndex = 3;
 
     [ObservableProperty]
@@ -1854,6 +1868,9 @@ public partial class MainWindowViewModel : ObservableObject
                     CurrentDeviceName = registered.Name;
 
                     IsConnected = true;
+                    IsStorageSetupModalVisible = false;
+                    StorageSetupModalError = string.Empty;
+                    IsStorageSetupError = false;
                     SelectedNavIndex = 3; // 全部历史
                     StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
                     _backgroundCollector.Start(TimeSpan.FromSeconds(15));
@@ -1863,19 +1880,27 @@ public partial class MainWindowViewModel : ObservableObject
                 catch (Exception connEx)
                 {
                     IsConnected = false;
-                    SelectedNavIndex = 0; // 连接与设置
+                    IsStorageSetupError = true;
+                    StorageSetupModalError = $"无法连接到云端存储：{connEx.Message}";
+                    IsStorageSetupModalVisible = true;
                     StatusMessage = $"自动连接失败，请检查配置：{connEx.Message}";
                 }
             }
             else
             {
                 IsConnected = false;
-                SelectedNavIndex = 0;
+                IsStorageSetupError = false;
+                StorageSetupModalError = "尚未配置云端存储，请填写 Turso URL 与 Auth Token 后连接。";
+                IsStorageSetupModalVisible = true;
                 StatusMessage = "请先填写 Turso URL 和 Auth Token 完成连接。";
             }
         }
         catch (Exception ex)
         {
+            IsConnected = false;
+            IsStorageSetupError = true;
+            StorageSetupModalError = $"读取本地存储配置失败：{ex.Message}";
+            IsStorageSetupModalVisible = true;
             StatusMessage = $"加载本地配置失败：{ex.Message}";
         }
     }
@@ -1946,14 +1971,31 @@ public partial class MainWindowViewModel : ObservableObject
             VerificationLog = string.Join(Environment.NewLine, logs);
 
             IsConnected = true;
+            var wasSetupModalOpen = IsStorageSetupModalVisible;
+            IsStorageSetupModalVisible = false;
+            StorageSetupModalError = string.Empty;
+            IsStorageSetupError = false;
             _backgroundCollector.Start(TimeSpan.FromSeconds(15));
             StatusMessage = "连接测试、建表与本机设备注册均已成功！";
+
+            if (wasSetupModalOpen)
+            {
+                SelectedNavIndex = 3;
+                await RefreshDevicesCoreAsync(silent: true, ct);
+                await LoadHistoryAsync(reset: true, ct);
+                ShowToast("存储连接成功！");
+            }
         }
         catch (Exception ex)
         {
             logs.Add($"[错误] {ex.Message}");
             VerificationLog = string.Join(Environment.NewLine, logs);
             StatusMessage = $"操作失败：{ex.Message}";
+            if (IsStorageSetupModalVisible || !IsConnected)
+            {
+                IsStorageSetupError = true;
+                StorageSetupModalError = $"连接失败：{ex.Message}";
+            }
         }
         finally
         {
