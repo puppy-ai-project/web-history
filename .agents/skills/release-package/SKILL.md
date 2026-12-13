@@ -26,7 +26,7 @@ Before creating any tag, triggering GitHub Actions, or running local packaging:
 ### 2. Verify Version & Bundle ID
 1. Confirm `BUNDLE_ID="com.withqq.web-history"` in `scripts/package-macos.sh`.
 2. Confirm `AppUpdateService.DefaultRepositorySlug == "puppy-ai-project/web-history"` in `src/HistoryManager.App/Services/AppUpdateService.cs`.
-3. Choose the next semantic version tag `vX.Y.Z` (e.g., `v0.1.0`).
+3. Choose the next semantic version tag `vX.Y.Z` (e.g., `v0.2.2`) and update `<Version>` in `Directory.Build.props` (and `DefaultCurrentVersion` in `AppUpdateService.cs`) to `X.Y.Z` before committing.
 
 ### 3. Push & Trigger GitHub Actions Auto-Release
 ```bash

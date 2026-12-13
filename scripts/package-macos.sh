@@ -33,6 +33,7 @@ dotnet publish "${ROOT_DIR}/src/HistoryManager.App/HistoryManager.App.csproj" \
   -r "${RID}" \
   --self-contained true \
   -p:Version="${VERSION}" \
+  -p:InformationalVersion="${VERSION}" \
   -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:DebugType=None \
   -p:DebugSymbols=false \
