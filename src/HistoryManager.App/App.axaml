@@ -492,8 +492,14 @@
       <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
       <Setter Property="Padding" Value="16,11" />
     </Style>
+    <Style Selector="ItemsControl > ContentPresenter:nth-child(even) > Border.timeline-row">
+      <Setter Property="Background" Value="{DynamicResource ListRowAlternateBrush}" />
+    </Style>
     <Style Selector="Border.timeline-row:pointerover">
-      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
+    </Style>
+    <Style Selector="ItemsControl > ContentPresenter:nth-child(even) > Border.timeline-row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
     </Style>
 
     <!-- Global High-Contrast Text Selection -->
@@ -813,6 +819,9 @@
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="16,12" />
     </Style>
+    <Style Selector="ItemsControl > ContentPresenter:nth-child(even) > Border.row-card">
+      <Setter Property="Background" Value="{DynamicResource ListRowAlternateBrush}" />
+    </Style>
 
     <!-- List Loading Skeleton & Spinner Animations -->
     <Style Selector="Border.skeleton-block">
@@ -981,6 +990,8 @@
           <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#F1F5F9" />
           <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#E2E8F0" />
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#CBD5E1" />
+          <SolidColorBrush x:Key="ListRowAlternateBrush" Color="#F4F7FB" />
+          <SolidColorBrush x:Key="ListRowHoverBrush" Color="#EBF2FC" />
           <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#E2E8F0" />
           <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#EFF3F8" />
           <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
@@ -1042,6 +1053,8 @@
           <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#1E293B" />
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#334155" />
+          <SolidColorBrush x:Key="ListRowAlternateBrush" Color="#162033" />
+          <SolidColorBrush x:Key="ListRowHoverBrush" Color="#1E293B" />
           <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#1E293B" />
           <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#172033" />
           <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">

@@ -506,19 +506,13 @@
                       BorderThickness="0,1,0,1"
                       Padding="24,14">
                 <StackPanel Spacing="12" HorizontalAlignment="Stretch">
-                  <!-- Row 1: Title + Page Actions -->
+                  <!-- Row 1: Record Count + Page Actions -->
                   <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                      <TextBlock Text="{Binding HistoryListTitle}"
-                                 FontSize="20"
-                                 FontWeight="Bold"
-                                 Foreground="{DynamicResource OnSurfaceBrush}" />
-                      <TextBlock Text="{Binding VisibleHistoryCountLabel}"
-                                 FontSize="12"
-                                 VerticalAlignment="Bottom"
-                                 Margin="0,0,0,2"
-                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                    </StackPanel>
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding VisibleHistoryCountLabel}"
+                               FontSize="12.5"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource OnSurfaceVariantBrush}" />
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <Button Classes="toolbar-btn"
@@ -593,57 +587,7 @@
 
                   <!-- Collapsible Search & Filter Panel -->
                   <StackPanel Spacing="10" IsVisible="{Binding IsSearchPanelExpanded}">
-                    <!-- Row 2: Input Group (Search Type + Search Input + Search Button) + Browser -->
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                      <!-- Unified Input Group -->
-                      <Border Grid.Column="0"
-                              Height="36"
-                              VerticalAlignment="Center"
-                              Background="{DynamicResource SurfaceContainerLowestBrush}"
-                              BorderBrush="{DynamicResource OutlineVariantBrush}"
-                              BorderThickness="1,1,0,1"
-                              CornerRadius="8,0,0,8"
-                              ClipToBounds="True">
-                        <Grid ColumnDefinitions="Auto,1,*">
-                          <ComboBox Grid.Column="0"
-                                    Classes="input-group-prefix"
-                                    Height="34"
-                                    MinWidth="82"
-                                    ItemsSource="{Binding SearchFieldOptions}"
-                                    SelectedItem="{Binding SelectedSearchField}"
-                                    AutomationProperties.Name="搜索类型" />
-                          <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
-                          <TextBox Grid.Column="2"
-                                   Classes="search-bare search-field"
-                                   Padding="12,0"
-                                   VerticalAlignment="Center"
-                                   VerticalContentAlignment="Center"
-                                   Text="{Binding SearchQuery}"
-                                   Watermark="输入关键词后点击搜索或按回车..."
-                                   AutomationProperties.Name="搜索历史记录">
-                            <TextBox.KeyBindings>
-                              <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}" />
-                            </TextBox.KeyBindings>
-                          </TextBox>
-                        </Grid>
-                      </Border>
-                      <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
-                              MinHeight="0" Padding="14,0" Margin="0,0,10,0"
-                              CornerRadius="0,8,8,0" FontSize="12"
-                              Command="{Binding ExecuteSearchCommand}"
-                              IsEnabled="{Binding CanExecuteHistorySearch}"
-                              AutomationProperties.Name="执行搜索" />
-
-                      <ComboBox Grid.Column="2"
-                                Classes="pill-combo"
-                                MinWidth="116"
-                                VerticalAlignment="Center"
-                                ItemsSource="{Binding BrowserFilterOptions}"
-                                SelectedItem="{Binding SelectedBrowserFilter}"
-                                AutomationProperties.Name="浏览器筛选" />
-                    </Grid>
-
-                    <!-- Row 3: Start & End Date + Compact HH:mm Dropdowns -->
+                    <!-- Row 2: Start & End Date + Compact HH:mm Dropdowns + Browser -->
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock Text="访问时间" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -719,12 +663,62 @@
                         </Border>
                       </StackPanel>
 
+                      <ComboBox Classes="pill-combo"
+                                Height="34"
+                                MinWidth="112"
+                                VerticalAlignment="Center"
+                                ItemsSource="{Binding BrowserFilterOptions}"
+                                SelectedItem="{Binding SelectedBrowserFilter}"
+                                AutomationProperties.Name="浏览器筛选" />
+
                       <Button Classes="ghost"
                               Content="清空全部"
                               IsVisible="{Binding HasDateRangeFilter}"
                               Command="{Binding ClearDateRangeCommand}"
                               AutomationProperties.Name="清空全部时间" />
                     </StackPanel>
+
+                    <!-- Row 3: Full-Width Input Group (Search Type + Search Input + Search Button) -->
+                    <Grid ColumnDefinitions="*,Auto">
+                      <!-- Unified Input Group -->
+                      <Border Grid.Column="0"
+                              Height="36"
+                              VerticalAlignment="Center"
+                              Background="{DynamicResource SurfaceContainerLowestBrush}"
+                              BorderBrush="{DynamicResource OutlineVariantBrush}"
+                              BorderThickness="1,1,0,1"
+                              CornerRadius="8,0,0,8"
+                              ClipToBounds="True">
+                        <Grid ColumnDefinitions="Auto,1,*">
+                          <ComboBox Grid.Column="0"
+                                    Classes="input-group-prefix"
+                                    Height="34"
+                                    MinWidth="82"
+                                    ItemsSource="{Binding SearchFieldOptions}"
+                                    SelectedItem="{Binding SelectedSearchField}"
+                                    AutomationProperties.Name="搜索类型" />
+                          <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
+                          <TextBox Grid.Column="2"
+                                   Classes="search-bare search-field"
+                                   Padding="12,0"
+                                   VerticalAlignment="Center"
+                                   VerticalContentAlignment="Center"
+                                   Text="{Binding SearchQuery}"
+                                   Watermark="输入关键词后点击搜索或按回车..."
+                                   AutomationProperties.Name="搜索历史记录">
+                            <TextBox.KeyBindings>
+                              <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}" />
+                            </TextBox.KeyBindings>
+                          </TextBox>
+                        </Grid>
+                      </Border>
+                      <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
+                              MinHeight="0" Padding="18,0"
+                              CornerRadius="0,8,8,0" FontSize="12"
+                              Command="{Binding ExecuteSearchCommand}"
+                              IsEnabled="{Binding CanExecuteHistorySearch}"
+                              AutomationProperties.Name="执行搜索" />
+                    </Grid>
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -1204,24 +1198,6 @@
                     </StackPanel>
                   </Grid>
                   <TextBlock IsVisible="{Binding HasTrashError}" Text="{Binding TrashError}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
-                  <Grid ColumnDefinitions="*,Auto,Auto">
-                    <Border Grid.Column="0" Height="36" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}"
-                            BorderThickness="1,1,0,1" CornerRadius="8,0,0,8" ClipToBounds="True">
-                      <Grid ColumnDefinitions="Auto,1,*">
-                        <ComboBox Grid.Column="0" Classes="input-group-prefix" Height="34" MinWidth="82" ItemsSource="{Binding SearchFieldOptions}"
-                                  SelectedItem="{Binding TrashSearchField}" AutomationProperties.Name="回收站搜索类型" />
-                        <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
-                        <TextBox Grid.Column="2" Classes="search-bare search-field" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                                 Text="{Binding TrashSearchQuery}" Watermark="输入关键词后点击搜索或按回车..." AutomationProperties.Name="搜索回收站">
-                          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchTrashCommand}" /></TextBox.KeyBindings>
-                        </TextBox>
-                      </Grid>
-                    </Border>
-                    <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36" MinHeight="0" Padding="14,0" Margin="0,0,10,0" CornerRadius="0,8,8,0"
-                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding SearchTrashCommand}" />
-                    <ComboBox Grid.Column="2" Classes="pill-combo" MinWidth="116" ItemsSource="{Binding TrashBrowserOptions}"
-                              SelectedItem="{Binding TrashSelectedBrowser}" AutomationProperties.Name="回收站浏览器筛选" />
-                  </Grid>
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <TextBlock Text="访问时间" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                     <controls:DatePickerControl SelectedDate="{Binding TrashVisitedStartDate}" Watermark="开始日期" AutomationProperties.Name="访问开始日期" />
@@ -1241,6 +1217,8 @@
                         <ComboBox ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding TrashVisitedEndMinute}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问结束分钟" />
                       </StackPanel>
                     </Border>
+                    <ComboBox Classes="pill-combo" Height="34" MinWidth="112" VerticalAlignment="Center" ItemsSource="{Binding TrashBrowserOptions}"
+                              SelectedItem="{Binding TrashSelectedBrowser}" AutomationProperties.Name="回收站浏览器筛选" />
                     <Button Classes="ghost" Content="清空访问时间" IsVisible="{Binding HasTrashVisitedFilter}" Command="{Binding ClearTrashVisitedFilterCommand}" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -1250,6 +1228,22 @@
                     <controls:DatePickerControl SelectedDate="{Binding DeletedEndDate}" Watermark="结束日期" AutomationProperties.Name="删除结束日期" />
                     <Button Classes="ghost" Content="清空删除时间" IsVisible="{Binding HasDeletedDateFilter}" Command="{Binding ClearDeletedDateFilterCommand}" />
                   </StackPanel>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Border Grid.Column="0" Height="36" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}"
+                            BorderThickness="1,1,0,1" CornerRadius="8,0,0,8" ClipToBounds="True">
+                      <Grid ColumnDefinitions="Auto,1,*">
+                        <ComboBox Grid.Column="0" Classes="input-group-prefix" Height="34" MinWidth="82" ItemsSource="{Binding SearchFieldOptions}"
+                                  SelectedItem="{Binding TrashSearchField}" AutomationProperties.Name="回收站搜索类型" />
+                        <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
+                        <TextBox Grid.Column="2" Classes="search-bare search-field" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                 Text="{Binding TrashSearchQuery}" Watermark="输入关键词后点击搜索或按回车..." AutomationProperties.Name="搜索回收站">
+                          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchTrashCommand}" /></TextBox.KeyBindings>
+                        </TextBox>
+                      </Grid>
+                    </Border>
+                    <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36" MinHeight="0" Padding="18,0" CornerRadius="0,8,8,0" FontSize="12"
+                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding SearchTrashCommand}" />
+                  </Grid>
                 </StackPanel>
               </Border>
               <Grid Grid.Row="1">
@@ -1392,8 +1386,82 @@
                   <!-- Collapsible Search & Filter Panel (收藏列表 only) -->
                   <StackPanel Spacing="10" IsVisible="{Binding IsFavoritesListSubTab}">
                     <StackPanel Spacing="10" IsVisible="{Binding IsFavFilterPanelExpanded}">
-                      <!-- Filter Row 1: Input Group + Group Dropdown + Browser Dropdown + Clear -->
-                      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                      <!-- Filter Rows 1 & 2: Aligned 2-row Grid (Visited Date + Group / Favorited Date + Browser + Clear) -->
+                      <Grid RowDefinitions="Auto,10,Auto" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                        <!-- Row 1: 访问日期 + 收藏分组 -->
+                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                   Text="访问日期"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,20,0">
+                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedStartDate}" Watermark="开始日期" />
+                          <TextBlock Text="至" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedEndDate}" Watermark="结束日期" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="0" Grid.Column="2"
+                                   Text="收藏分组"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <ComboBox Grid.Row="0" Grid.Column="3"
+                                  Classes="pill-combo"
+                                  Height="34"
+                                  MinWidth="140"
+                                  HorizontalAlignment="Stretch"
+                                  CornerRadius="8"
+                                  VerticalAlignment="Center"
+                                  ItemsSource="{Binding FavoriteGroupFilterOptions}"
+                                  SelectedItem="{Binding FavSelectedGroupFilter}"
+                                  AutomationProperties.Name="按收藏分组筛选" />
+
+                        <!-- Row 2: 收藏日期 + 浏览器 + 清空筛选 -->
+                        <TextBlock Grid.Row="2" Grid.Column="0"
+                                   Text="收藏日期"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,20,0">
+                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedStartDate}" Watermark="开始日期" />
+                          <TextBlock Text="至" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedEndDate}" Watermark="结束日期" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Grid.Column="2"
+                                   Text="浏览器"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <ComboBox Grid.Row="2" Grid.Column="3"
+                                  Classes="pill-combo"
+                                  Height="34"
+                                  MinWidth="140"
+                                  HorizontalAlignment="Stretch"
+                                  CornerRadius="8"
+                                  VerticalAlignment="Center"
+                                  ItemsSource="{Binding BrowserFilterOptions}"
+                                  SelectedItem="{Binding FavSelectedBrowserFilter}"
+                                  AutomationProperties.Name="按浏览器筛选收藏" />
+                        <Button Grid.Row="2" Grid.Column="4"
+                                Classes="secondary"
+                                Content="清空筛选"
+                                Height="34"
+                                Padding="14,0"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding HasFavFilters}"
+                                Command="{Binding ClearFavoriteFiltersCommand}" />
+                      </Grid>
+
+                      <!-- Filter Row 2: Full-Width Input Group (Search Field + Input + Search Button) -->
+                      <Grid ColumnDefinitions="*,Auto">
                         <Border Grid.Column="0"
                                 Height="36"
                                 Background="{DynamicResource SurfaceContainerLowestBrush}"
@@ -1425,59 +1493,11 @@
                           </Grid>
                         </Border>
                         <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
-                                MinHeight="0" Padding="14,0" Margin="0,0,10,0"
+                                MinHeight="0" Padding="18,0"
                                 CornerRadius="0,8,8,0" FontSize="12"
                                 Command="{Binding ExecuteFavoriteSearchCommand}"
                                 IsEnabled="{Binding !IsLoadingFavorites}" />
-
-                        <!-- Group Filter Dropdown -->
-                        <ComboBox Grid.Column="2"
-                                  Classes="pill-combo"
-                                  Height="36"
-                                  MinWidth="128"
-                                  Margin="0,0,8,0"
-                                  CornerRadius="8"
-                                  ItemsSource="{Binding FavoriteGroupFilterOptions}"
-                                  SelectedItem="{Binding FavSelectedGroupFilter}"
-                                  AutomationProperties.Name="按收藏分组筛选" />
-
-                        <!-- Browser Filter Dropdown -->
-                        <ComboBox Grid.Column="3"
-                                  Classes="pill-combo"
-                                  Height="36"
-                                  MinWidth="104"
-                                  Margin="0,0,8,0"
-                                  CornerRadius="8"
-                                  ItemsSource="{Binding BrowserFilterOptions}"
-                                  SelectedItem="{Binding FavSelectedBrowserFilter}"
-                                  AutomationProperties.Name="按浏览器筛选收藏" />
-
-                        <Button Grid.Column="4"
-                                Classes="secondary"
-                                Content="清空筛选"
-                                Height="36"
-                                Padding="14,0"
-                                VerticalAlignment="Center"
-                                IsVisible="{Binding HasFavFilters}"
-                                Command="{Binding ClearFavoriteFiltersCommand}" />
                       </Grid>
-
-                      <!-- Filter Row 2: Visited Date Range + Favorited Date Range -->
-                      <WrapPanel Orientation="Horizontal">
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,18,4">
-                          <TextBlock Text="访问日期" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedStartDate}" Watermark="开始日期" />
-                          <TextBlock Text="至" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <controls:DatePickerControl SelectedDate="{Binding FavVisitedEndDate}" Watermark="结束日期" />
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,8,4">
-                          <TextBlock Text="收藏日期" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedStartDate}" Watermark="开始日期" />
-                          <TextBlock Text="至" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <controls:DatePickerControl SelectedDate="{Binding FavFavoritedEndDate}" Watermark="结束日期" />
-                        </StackPanel>
-                      </WrapPanel>
                     </StackPanel>
                   </StackPanel>
                 </StackPanel>
