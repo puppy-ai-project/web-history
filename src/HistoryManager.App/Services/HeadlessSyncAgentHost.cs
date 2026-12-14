@@ -83,22 +83,63 @@ public static class HeadlessSyncAgentHost
         catch (TimeoutException) { return false; }
     }
 
+    // Probe the owner before taking the mutex. Network connectivity is independent
+    // of process readiness and must not cause a package rollback.
+    private static async Task<bool> WaitForMatchingOwnerAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (!deadline.IsCancellationRequested)
+        {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
+            attempt.CancelAfter(TimeSpan.FromSeconds(1));
+            try
+            {
+                using var client = new NamedPipeClientStream(".", BuildAgentPipeName(), PipeDirection.InOut, PipeOptions.Asynchronous);
+                await client.ConnectAsync(attempt.Token);
+                await client.WriteAsync("VERSION\n"u8.ToArray(), attempt.Token);
+                using var reader = new StreamReader(client, Encoding.UTF8);
+                if (await reader.ReadLineAsync(attempt.Token) == CollectorBuildVersion.Current) return true;
+            }
+            catch (OperationCanceledException) { }
+            catch (IOException) { }
+            if (!deadline.IsCancellationRequested) await Task.Delay(250);
+        }
+        return false;
+    }
+
     public static int Run(string[] args)
     {
+        if (Array.IndexOf(args, "--wait-for-agent") >= 0)
+            return WaitForMatchingOwnerAsync().GetAwaiter().GetResult() ? 0 : 1;
         var stopOnly = Array.IndexOf(args, "--stop-agent") >= 0;
         var readyIndex = Array.IndexOf(args, "--handoff-ready");
         var handoff = readyIndex >= 0 && readyIndex + 1 < args.Length;
         var waitForOwner = handoff || Array.IndexOf(args, "--wait-for-owner") >= 0;
-        if (stopOnly) TryStopRunningAgent();
+
+        // Create the mutex handle before acknowledging readiness to the old owner.
+        using var mutex = new Mutex(false, BuildProductionAgentPipeName() + "_owner");
         if (handoff)
         {
             try { File.WriteAllText(args[readyIndex + 1], "ready"); }
             catch { return 1; }
         }
         // Hold the named mutex on this thread for the lifetime of the agent.
-        using var mutex = new Mutex(false, BuildProductionAgentPipeName() + "_owner");
         bool acquired;
-        try { acquired = mutex.WaitOne(stopOnly || waitForOwner ? TimeSpan.FromSeconds(60) : TimeSpan.Zero); }
+        try
+        {
+            if (stopOnly)
+            {
+                // The owner may still be initializing or serving another pipe request.
+                var deadline = Environment.TickCount64 + 60_000;
+                while (!(acquired = mutex.WaitOne(0)) && Environment.TickCount64 < deadline)
+                {
+                    TryStopRunningAgent();
+                    acquired = mutex.WaitOne(500);
+                    if (acquired) break;
+                }
+            }
+            else acquired = mutex.WaitOne(waitForOwner ? TimeSpan.FromSeconds(60) : TimeSpan.Zero);
+        }
         catch (AbandonedMutexException) { acquired = true; }
         if (!acquired) return stopOnly || waitForOwner ? 1 : 0;
         if (stopOnly) return IsAgentRunning() ? 1 : 0;
@@ -107,6 +148,12 @@ public static class HeadlessSyncAgentHost
             TrySendCommandTo(BuildProductionAgentPipeName(), "PING")) return 0;
 
         using var cts = new CancellationTokenSource();
+        var supervised = OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("HM_SUPERVISED") == "1";
+        using var termination = supervised ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, signal =>
+        {
+            signal.Cancel = true;
+            cts.Cancel();
+        }) : null;
         Console.CancelKeyPress += (_, e) =>
         {
             e.Cancel = true;
@@ -127,7 +174,9 @@ public static class HeadlessSyncAgentHost
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("SyncAgent");
 
 #if !DEBUG
-        if (OperatingSystem.IsMacOS() && parentIndex < 0)
+        // Packaged supervisors own replacement detection. Legacy standalone agents
+        // retain the original watcher but must not race a supervised handoff.
+        if (OperatingSystem.IsMacOS() && parentIndex < 0 && !supervised)
             _ = WatchInstalledAgentAsync(cts, logger);
 #endif
 
@@ -443,7 +492,12 @@ public static class HeadlessSyncAgentHost
 
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
-                var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+                // A disconnected or stalled client must not monopolize the only listener.
+                using var request = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                request.CancelAfter(TimeSpan.FromSeconds(5));
+                string? line;
+                try { line = await reader.ReadLineAsync(request.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { continue; }
                 if (string.Equals(line?.Trim(), "STOP", StringComparison.OrdinalIgnoreCase))
                 {
                     cts.Cancel();

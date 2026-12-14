@@ -300,7 +300,8 @@ public sealed class OsStartupService : IStartupService
     public async Task EnsureAgentRunningAsync(CancellationToken ct = default)
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows()) return;
-        if (IsSyncAgentRunning())
+        var replacingOwner = IsSyncAgentRunning();
+        if (replacingOwner)
         {
             var actual = await ReadAgentVersionAsync(ct);
             var version = typeof(OsStartupService).Assembly
@@ -325,6 +326,8 @@ public sealed class OsStartupService : IStartupService
         var psi = new ProcessStartInfo(useMacHelper ? "/usr/bin/open" : args[0]) { UseShellExecute = false, CreateNoWindow = true };
         if (useMacHelper)
         {
+            // LaunchServices may still see the retiring helper after its pipe closes.
+            if (replacingOwner) psi.ArgumentList.Add("-n");
             psi.ArgumentList.Add("-g");
             psi.ArgumentList.Add("-j");
             psi.ArgumentList.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(args[0])!, "..", "..")));

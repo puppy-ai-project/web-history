@@ -90,6 +90,7 @@ AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/${APP_NAME}.app"
 mkdir -p "${AGENT_BUNDLE}/Contents/MacOS" "${AGENT_BUNDLE}/Contents/Resources"
 cp -R "${AGENT_PUBLISH_DIR}/"* "${AGENT_BUNDLE}/Contents/MacOS/"
 chmod +x "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Agent"
+swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-collector-supervisor.swift" -o "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Supervisor"
 cat > "${AGENT_BUNDLE}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -97,7 +98,7 @@ cat > "${AGENT_BUNDLE}/Contents/Info.plist" <<EOF
   <key>CFBundleIdentifier</key><string>${BUNDLE_ID}.collector</string>
   <key>CFBundleName</key><string>${APP_NAME}</string>
   <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
-  <key>CFBundleExecutable</key><string>HistoryManager.Agent</string>
+  <key>CFBundleExecutable</key><string>HistoryManager.Supervisor</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
@@ -195,7 +196,7 @@ fi
 codesign "${CODESIGN_ARGS[@]}" "${APP_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 ]]; then
-  for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}" "${UI_BUNDLE}"; do
+  for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}" "${UI_BUNDLE}" "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Agent"; do
     signing_details="$(codesign -dv --verbose=4 "${signed_app}" 2>&1)"
     if ! grep -Fq "Authority=ipuppy Code Signing" <<< "${signing_details}" || grep -Fq 'Signature=adhoc' <<< "${signing_details}"; then
       echo "Signing identity verification failed for ${signed_app}" >&2

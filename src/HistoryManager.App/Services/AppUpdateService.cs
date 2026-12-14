@@ -577,39 +577,48 @@ public sealed partial class AppUpdateService : IAppUpdateService
             NEW_APP="$2"
             TARGET_APP="$3"
             CLEANUP_DIR="$4"
-            BACKUP_APP="${TARGET_APP}.hmbackup-$$"
-
             i=0
             while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 100 ]; do
                 sleep 0.1
                 i=$((i + 1))
             done
+            if kill -0 "$PID" 2>/dev/null; then exit 1; fi
 
-            xattr -dr com.apple.quarantine "$NEW_APP" 2>/dev/null || true
-
-            # Do not replace a bundle while its old collector is still running.
-            # The staged agent speaks the same control protocol as installed versions.
-            STAGED_AGENT="$NEW_APP/Contents/Helpers/HistoryManager.app/Contents/MacOS/HistoryManager.Agent"
-            [ -x "$STAGED_AGENT" ] || exit 1
-            "$STAGED_AGENT" --stop-agent || exit 1
-
-            if [ -d "$TARGET_APP" ]; then
-                mv "$TARGET_APP" "$BACKUP_APP" || exit 1
-            fi
-
-            if /usr/bin/ditto "$NEW_APP" "$TARGET_APP"; then
-                xattr -dr com.apple.quarantine "$TARGET_APP" 2>/dev/null || true
-                rm -rf "$BACKUP_APP" "$CLEANUP_DIR" 2>/dev/null || true
-                /usr/bin/open -n -g -j "$TARGET_APP/Contents/Helpers/HistoryManager.app" --args --sync-agent
+            # Stage on the destination volume while the current collector is still running.
+            WORK=$(mktemp -d "${TARGET_APP}.update.XXXXXXXX") || exit 1
+            NEXT="$WORK/HistoryManager.app"
+            BACKUP="$WORK/previous"
+            HELPER="Contents/Helpers/HistoryManager.app"
+            AGENT="$HELPER/Contents/MacOS/HistoryManager.Agent"
+            start_agent() {
+                /usr/bin/open -n -g -j "$TARGET_APP/$HELPER" --args --sync-agent --wait-for-owner
+            }
+            discard_stage() {
+                rm -rf "$WORK"
                 /usr/bin/open -n "$TARGET_APP"
-            else
-                if [ -d "$BACKUP_APP" ]; then
-                    rm -rf "$TARGET_APP" 2>/dev/null || true
-                    mv "$BACKUP_APP" "$TARGET_APP" 2>/dev/null || true
-                    /usr/bin/open -n -g -j "$TARGET_APP/Contents/Helpers/HistoryManager.app" --args --sync-agent || true
-                fi
                 exit 1
+            }
+            [ -d "$TARGET_APP" ] || discard_stage
+            /usr/bin/ditto "$NEW_APP" "$NEXT" || discard_stage
+            xattr -dr com.apple.quarantine "$NEXT" 2>/dev/null || true
+            /usr/bin/codesign --verify --deep --strict "$NEXT" || discard_stage
+            [ -x "$NEXT/$AGENT" ] || discard_stage
+            "$NEXT/$AGENT" --stop-agent || { start_agent; discard_stage; }
+            mv "$TARGET_APP" "$BACKUP" || { start_agent; discard_stage; }
+            if mv "$NEXT" "$TARGET_APP"; then
+                if start_agent && "$TARGET_APP/$AGENT" --wait-for-agent; then
+                    rm -rf "$WORK" "$CLEANUP_DIR"
+                    /usr/bin/open -n "$TARGET_APP"
+                    exit $?
+                fi
+                # Never restore files underneath a live owner. Keep the backup if
+                # shutdown cannot be confirmed and let the UI reconcile the agent.
+                "$TARGET_APP/$AGENT" --stop-agent || { /usr/bin/open -n "$TARGET_APP"; exit 1; }
+                mv "$TARGET_APP" "$NEXT" || { start_agent; exit 1; }
             fi
+            mv "$BACKUP" "$TARGET_APP" || exit 1
+            start_agent
+            discard_stage
             """;
 
         var psi = new ProcessStartInfo

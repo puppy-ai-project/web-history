@@ -36,21 +36,43 @@ final class EntryDelegate: NSObject, NSApplicationDelegate {
         let login = NSAppleEventManager.shared().currentAppleEvent?
             .paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         let background = login || CommandLine.arguments.contains("--background")
+        launch(background: background, attempt: 0)
+    }
+
+    private var currentAttempt = 0
+
+    private func finishAttempt(_ attempt: Int, background: Bool, succeeded: Bool) {
+        guard currentAttempt == attempt else { return }
+        currentAttempt += 1
+        guard background, !succeeded, attempt < 3 else {
+            NSApp.terminate(nil)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(1 << attempt)) {
+            self.launch(background: true, attempt: attempt + 1)
+        }
+    }
+
+    private func launch(background: Bool, attempt: Int) {
         let name = background ? "HistoryManager.app" : "HistoryManager.UI.app"
         let target = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/\(name)")
         guard FileManager.default.fileExists(atPath: target.path) else {
             NSLog("HistoryManager component is missing: %@", name)
-            NSApp.terminate(nil)
+            finishAttempt(attempt, background: background, succeeded: false)
             return
         }
         let config = NSWorkspace.OpenConfiguration()
         config.activates = !background
         config.createsNewApplicationInstance = false
-        config.arguments = background ? ["--sync-agent"] : []
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { NSApp.terminate(nil) }
-        NSWorkspace.shared.openApplication(at: target, configuration: config) { _, error in
+        config.arguments = background ? ["--sync-agent", "--wait-for-owner"] : []
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            self.finishAttempt(attempt, background: background, succeeded: false)
+        }
+        NSWorkspace.shared.openApplication(at: target, configuration: config) { app, error in
             if let error { NSLog("Unable to launch HistoryManager component: %@", error.localizedDescription) }
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (background ? 2 : 0)) {
+                self.finishAttempt(attempt, background: background, succeeded: app?.isTerminated == false)
+            }
         }
     }
 }

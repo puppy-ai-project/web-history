@@ -92,7 +92,19 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         if (period <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(interval));
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        _loopTask = Task.Run(() => RunLoopAsync(period, token), token);
+        _loopTask = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try { await RunLoopAsync(period, token); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning("Collection loop exited ({ErrorType}); restarting.", ex.GetType().Name);
+                }
+                if (!token.IsCancellationRequested) await Task.Delay(period, token);
+            }
+        }, token);
     }
 
     public void RequestScan(string browser, string profileId, bool fullRescan)
