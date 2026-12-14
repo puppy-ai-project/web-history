@@ -519,9 +519,14 @@ public partial class MainWindowViewModel
         {
             var domain = group.Key;
             var targets = group.ToList();
+            var sampleUrl = targets
+                .Select(x => x.Url)
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .OrderByDescending(u => Uri.TryCreate(u, UriKind.Absolute, out var parsed) && parsed.AbsolutePath.Length > 1)
+                .FirstOrDefault();
             _ = Task.Run(async () =>
             {
-                var bitmap = await _faviconService.GetFaviconAsync(domain);
+                var bitmap = await _faviconService.GetFaviconAsync(domain, sampleUrl);
                 if (bitmap is not null)
                 {
                     Dispatcher.UIThread.Post(() =>

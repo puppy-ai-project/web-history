@@ -72,6 +72,14 @@ public partial class App : Application
 #endif
                 try
                 {
+                    (Services?.GetService<IBrowserFaviconProvider>() as IDisposable)?.Dispose();
+                }
+                catch
+                {
+                    // Non-fatal on shutdown
+                }
+                try
+                {
                     var bg = Services?.GetService<IBackgroundCollectionService>();
                     if (bg is not null)
                     {
@@ -196,6 +204,7 @@ public partial class App : Application
         services.AddSingleton<IHistorySyncOrchestrator, HistorySyncOrchestrator>();
         services.AddSingleton<IHistoryExporter, HistoryExporter>();
         services.AddSingleton<IBackgroundCollectionService, BackgroundCollectionService>();
+        services.AddSingleton<IBrowserFaviconProvider, LocalBrowserFaviconProvider>();
         services.AddSingleton<IFaviconService, FaviconService>();
         services.AddSingleton<IAppUpdateService, AppUpdateService>();
         services.AddTransient<MainWindowViewModel>();

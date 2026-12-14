@@ -396,7 +396,7 @@ public partial class MainWindowViewModel : ObservableObject
 #endif
 
     [ObservableProperty]
-    private bool _isLaunchAtLoginEnabled;
+    private bool _isLaunchAtLoginEnabled = true;
 
     partial void OnIsLaunchAtLoginEnabledChanged(bool value)
     {
@@ -421,6 +421,34 @@ public partial class MainWindowViewModel : ObservableObject
             BackgroundStatus = "后台服务未运行，请检查系统后台运行权限";
         }
         finally { _ensureBackgroundLock.Release(); }
+    }
+
+    public async Task SyncLaunchAtLoginOnStartupAsync(bool desiredLaunchAtLogin, CancellationToken ct = default)
+    {
+        if (_startupService is null) return;
+        try
+        {
+            try
+            {
+                var currentlyEnabled = await _startupService.IsEnabledAsync(ct);
+                if (desiredLaunchAtLogin != currentlyEnabled)
+                {
+                    await _startupService.SetEnabledAsync(desiredLaunchAtLogin, ct);
+                }
+            }
+            finally
+            {
+                await _startupService.EnsureAgentRunningAsync(ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            ShowToast("无法更新开机启动设置，请检查系统登录项设置。");
+        }
     }
 
     private async Task ApplyLaunchAtLoginPreferenceAsync(bool enabled)
@@ -1742,9 +1770,14 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var domain = group.Key;
             var targets = group.ToList();
+            var sampleUrl = targets
+                .Select(x => x.Url)
+                .Where(u => !string.IsNullOrWhiteSpace(u))
+                .OrderByDescending(u => Uri.TryCreate(u, UriKind.Absolute, out var parsed) && parsed.AbsolutePath.Length > 1)
+                .FirstOrDefault();
             _ = Task.Run(async () =>
             {
-                var bitmap = await _faviconService.GetFaviconAsync(domain);
+                var bitmap = await _faviconService.GetFaviconAsync(domain, sampleUrl);
                 if (bitmap is not null)
                 {
                     Dispatcher.UIThread.Post(() =>
@@ -2238,26 +2271,14 @@ public partial class MainWindowViewModel : ObservableObject
             ApplySavedFilterPanelStates(settings.HistoryFilterExpanded, settings.FavoritesFilterExpanded);
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
 
-            // Explicit opt-in; an absent setting does not register a login item.
-            var desiredLaunchAtLogin = settings.LaunchAtLogin ?? false;
+            // 默认开启开机启动；生产版本启动时检测系统登录项状态并按需自动同步，开发版本不检测。
+            var desiredLaunchAtLogin = settings.LaunchAtLogin ?? true;
             _suppressLaunchAtLoginSync = true;
             IsLaunchAtLoginEnabled = desiredLaunchAtLogin;
             _suppressLaunchAtLoginSync = false;
             if (IsProductionBuild && _startupService is not null)
             {
-                try
-                {
-                    try { await _startupService.SetEnabledAsync(desiredLaunchAtLogin, ct); }
-                    finally { await _startupService.EnsureAgentRunningAsync(ct); }
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch
-                {
-                    ShowToast("无法更新开机启动设置，请检查系统登录项设置。");
-                }
+                await SyncLaunchAtLoginOnStartupAsync(desiredLaunchAtLogin, ct);
             }
             if (!string.IsNullOrWhiteSpace(settings.TursoUrl))
             {

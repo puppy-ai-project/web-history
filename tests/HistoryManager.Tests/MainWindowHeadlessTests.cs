@@ -579,6 +579,56 @@ public sealed class MainWindowHeadlessTests
         Assert.False(vm2.IsFavFilterPanelExpanded);
     }
 
+    [AvaloniaFact]
+    public async Task LaunchAtLoginDefaultsToEnabledAndRespectsBuildMode()
+    {
+        var startup = new FakeStartupService { SystemEnabled = false };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, startupOverride: startup);
+
+        Assert.True(vm.IsLaunchAtLoginEnabled);
+        await vm.LoadSavedConnectionAsync();
+        Assert.True(vm.IsLaunchAtLoginEnabled);
+
+        if (vm.IsProductionBuild)
+        {
+            Assert.Equal(1, startup.CheckCount);
+            Assert.True(Assert.Single(startup.SetEnabledCalls));
+            Assert.True(startup.SystemEnabled);
+        }
+        else
+        {
+            // 开发版本不检测也不注册系统开机启动项
+            Assert.Equal(0, startup.CheckCount);
+            Assert.Empty(startup.SetEnabledCalls);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SyncLaunchAtLoginOnStartupDetectsAndRegistersWhenMissing()
+    {
+        var startup = new FakeStartupService { SystemEnabled = false };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, startupOverride: startup);
+
+        // 开启且系统未注册 -> 自动加入系统开机启动项
+        await vm.SyncLaunchAtLoginOnStartupAsync(desiredLaunchAtLogin: true);
+        Assert.Equal(1, startup.CheckCount);
+        Assert.Equal([true], startup.SetEnabledCalls);
+        Assert.True(startup.SystemEnabled);
+        Assert.Equal(1, startup.EnsureAgentCalls);
+
+        // 再次检测且系统已注册 -> 不重复写入
+        await vm.SyncLaunchAtLoginOnStartupAsync(desiredLaunchAtLogin: true);
+        Assert.Equal(2, startup.CheckCount);
+        Assert.Single(startup.SetEnabledCalls);
+        Assert.Equal(2, startup.EnsureAgentCalls);
+
+        // 已关闭且系统仍注册 -> 同步移除
+        await vm.SyncLaunchAtLoginOnStartupAsync(desiredLaunchAtLogin: false);
+        Assert.Equal(3, startup.CheckCount);
+        Assert.Equal([true, false], startup.SetEnabledCalls);
+        Assert.False(startup.SystemEnabled);
+    }
+
     private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery
     {
         public bool Accessible;
@@ -588,7 +638,7 @@ public sealed class MainWindowHeadlessTests
 
     private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind, Core.Interfaces.IBrowserDiscovery? discoveryOverride = null,
         IDeviceRepository? deviceOverride = null, IHistoryRepository? historyOverride = null, IFavoriteRepository? favoriteOverride = null, ICloudStorageProvider? providerOverride = null,
-        IConnectionSettingsStore? settingsOverride = null)
+        IConnectionSettingsStore? settingsOverride = null, IStartupService? startupOverride = null)
     {
         var platform = new DefaultWindowPlatform(platformKind);
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
@@ -605,7 +655,18 @@ public sealed class MainWindowHeadlessTests
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
         var bg = new App.Services.BackgroundCollectionService(discovery, identity, deviceRepo, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<App.Services.BackgroundCollectionService>.Instance);
-        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg, favoriteRepository: favoriteOverride);
+        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg, startupService: startupOverride, favoriteRepository: favoriteOverride);
+    }
+
+    private sealed class FakeStartupService : IStartupService
+    {
+        public bool SystemEnabled;
+        public int CheckCount;
+        public int EnsureAgentCalls;
+        public List<bool> SetEnabledCalls { get; } = [];
+        public Task<bool> IsEnabledAsync(CancellationToken ct = default) { CheckCount++; return Task.FromResult(SystemEnabled); }
+        public Task SetEnabledAsync(bool enabled, CancellationToken ct = default) { SetEnabledCalls.Add(enabled); SystemEnabled = enabled; return Task.CompletedTask; }
+        public Task EnsureAgentRunningAsync(CancellationToken ct = default) { EnsureAgentCalls++; return Task.CompletedTask; }
     }
 
     private sealed class InMemorySettingsStore : Core.Interfaces.IConnectionSettingsStore

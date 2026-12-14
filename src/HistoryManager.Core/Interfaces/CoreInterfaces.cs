@@ -48,6 +48,11 @@ public interface IBrowserDiscovery
     Task<IReadOnlyList<BrowserProfileInfo>> DiscoverProfilesAsync(CancellationToken ct = default);
 }
 
+public interface IBrowserFaviconProvider
+{
+    Task<byte[]?> TryGetFaviconBytesAsync(string domain, string? pageUrl = null, CancellationToken ct = default);
+}
+
 public interface IHistoryCollector
 {
     string BrowserName { get; }
