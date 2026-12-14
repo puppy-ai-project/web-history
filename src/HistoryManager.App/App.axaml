@@ -135,6 +135,20 @@
       <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource OnErrorContainerBrush}" />
     </Style>
+    <Style Selector="Button.trash-delete">
+      <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnErrorBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.trash-delete:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnErrorContainerBrush}" />
+    </Style>
 
     <!-- Subtle Row Action Button -->
     <Style Selector="Button.ghost">
@@ -677,6 +691,66 @@
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="16,12" />
     </Style>
+
+    <!-- List Loading Skeleton & Spinner Animations -->
+    <Style Selector="Border.skeleton-block">
+      <Setter Property="Background" Value="{DynamicResource SkeletonBaseBrush}" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Border.skeleton-block.subtle">
+      <Setter Property="Background" Value="{DynamicResource SkeletonSubtleBrush}" />
+    </Style>
+    <Style Selector="Border.skeleton-pulse">
+      <Style.Animations>
+        <Animation Duration="0:0:1.6" IterationCount="Infinite" Easing="SineEaseInOut">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.95" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="Opacity" Value="0.38" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.95" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Border.skeleton-pulse-delay">
+      <Style.Animations>
+        <Animation Duration="0:0:1.6" Delay="0:0:0.25" IterationCount="Infinite" Easing="SineEaseInOut">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.95" />
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="Opacity" Value="0.38" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="0.95" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Arc.loading-spinner">
+      <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+      <Style.Animations>
+        <Animation Duration="0:0:0.85" IterationCount="Infinite">
+          <KeyFrame Cue="0%">
+            <Setter Property="RotateTransform.Angle" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="RotateTransform.Angle" Value="360" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="Border.loading-more-pill">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="BoxShadow" Value="0 2 10 0 #120F172A" />
+    </Style>
   </Application.Styles>
 
   <Application.Resources>
@@ -711,6 +785,7 @@
           <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#EFF6FF" />
           <SolidColorBrush x:Key="SecondaryBrush" Color="#0284C7" />
           <SolidColorBrush x:Key="ErrorBrush" Color="#DC2626" />
+          <SolidColorBrush x:Key="OnErrorBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ErrorContainerBrush" Color="#FEE2E2" />
           <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#991B1B" />
           <SolidColorBrush x:Key="SuccessBrush" Color="#16A34A" />
@@ -723,6 +798,8 @@
           <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#F1F5F9" />
           <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#E2E8F0" />
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#CBD5E1" />
+          <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#E2E8F0" />
+          <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#EFF3F8" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#DBEAFE" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#475569" />
@@ -753,6 +830,7 @@
           <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#EFF6FF" />
           <SolidColorBrush x:Key="SecondaryBrush" Color="#38BDF8" />
           <SolidColorBrush x:Key="ErrorBrush" Color="#F87171" />
+          <SolidColorBrush x:Key="OnErrorBrush" Color="#451A1E" />
           <SolidColorBrush x:Key="ErrorContainerBrush" Color="#451A1E" />
           <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#FCA5A5" />
           <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
@@ -765,6 +843,8 @@
           <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#1E293B" />
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#334155" />
+          <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#1E293B" />
+          <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#172033" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#1E3A5F" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#F1F5F9" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#94A3B8" />

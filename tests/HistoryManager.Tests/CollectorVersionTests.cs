@@ -11,6 +11,35 @@ namespace HistoryManager.Tests;
 public class CollectorVersionTests
 {
     [Fact]
+    public async Task EmptyInitialScanDoesNotEmitFullSyncProgress()
+    {
+        var orchestrator = new HistorySyncOrchestrator(new DeviceRepo(), new RecordingHistory(), new MemoryQueue(), NullLogger<HistorySyncOrchestrator>.Instance);
+        var events = new List<ProfileSyncProgress>();
+        orchestrator.ProgressChanged += events.Add;
+        await orchestrator.SyncProfileAsync("d", new BrowserProfileInfo("chrome", "p", "test", "synthetic", true), new EmptyCollector());
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public async Task ExplicitFullRescanEmitsFullSyncProgress()
+    {
+        var devices = new DeviceRepo { Collectors = "{\"chrome\":{\"p\":{\"generation\":\"g\",\"last_visit_id\":10}}}" };
+        var orchestrator = new HistorySyncOrchestrator(devices, new RecordingHistory(), new MemoryQueue(), NullLogger<HistorySyncOrchestrator>.Instance);
+        var events = new List<ProfileSyncProgress>();
+        orchestrator.ProgressChanged += events.Add;
+        await orchestrator.SyncProfileAsync("d", new BrowserProfileInfo("chrome", "p", "test", "synthetic", true), new OneVisitCollector(), resetCheckpoint: true);
+        Assert.NotEmpty(events);
+        Assert.All(events, progress => Assert.True(progress.IsInitial));
+    }
+
+    private sealed class EmptyCollector : IHistoryCollector
+    {
+        public string BrowserName => "chrome";
+        public Task<CollectionBatchResult> CollectIncrementalAsync(string deviceId, BrowserProfileInfo profile, string generation, long afterVisitId, int batchLimit, CancellationToken ct = default) =>
+            Task.FromResult(new CollectionBatchResult([], 0, 0, afterVisitId, null, true));
+    }
+
+    [Fact]
     public async Task MigrationAddsNullableFieldWithoutChangingOldRowsAndIsRepeatable()
     {
         await using var db = new SqliteConnection("Data Source=:memory:");
@@ -106,7 +135,8 @@ public class CollectorVersionTests
     }
     private sealed class DeviceRepo : IDeviceRepository
     {
-        public Task<Device?> GetAsync(string deviceId, CancellationToken ct = default) => Task.FromResult<Device?>(new Device(deviceId, "test", PlatformKind.MacOS, "{}", 1, 1, 1, null, null));
+        public string Collectors = "{}";
+        public Task<Device?> GetAsync(string deviceId, CancellationToken ct = default) => Task.FromResult<Device?>(new Device(deviceId, "test", PlatformKind.MacOS, Collectors, 1, 1, 1, null, null));
         public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task UpsertAsync(Device device, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RenameAsync(string id, string name, long time, CancellationToken ct = default) => throw new NotSupportedException();
@@ -127,6 +157,8 @@ public class CollectorVersionTests
         public Task InitializeSchemaAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 

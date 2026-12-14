@@ -34,8 +34,19 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
 
         var limit = Math.Clamp(query.Limit, 1, 500);
-        var whereSql = new StringBuilder("WHERE deleted_at IS NULL");
+        var whereSql = new StringBuilder(query.Trash ? "WHERE deleted_at IS NOT NULL AND is_recoverable = 1" : "WHERE deleted_at IS NULL");
         var filterArgs = new List<TursoArg>();
+
+        if (query.Trash && query.DeletedFromUtcUs.HasValue)
+        {
+            whereSql.Append(" AND deleted_at >= ?");
+            filterArgs.Add(TursoArg.Integer(query.DeletedFromUtcUs.Value));
+        }
+        if (query.Trash && query.DeletedBeforeUtcUs.HasValue)
+        {
+            whereSql.Append(" AND deleted_at < ?");
+            filterArgs.Add(TursoArg.Integer(query.DeletedBeforeUtcUs.Value));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.DeviceId))
         {
@@ -248,8 +259,7 @@ public sealed class TursoHistoryRepository : IHistoryRepository
     }
 
     /// <summary>
-    /// Soft-deletes visits in a single transaction, scrubbing url/title/domain/duration_us
-    /// while preserving minimal identity + deleted_at to prevent re-collection resurrection.
+    /// Moves visits to the recoverable trash while keeping their content.
     /// </summary>
     public async Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default)
     {
@@ -262,12 +272,27 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         var statements = visitIds.Select(id => new TursoStatement(
             """
             UPDATE visits
-            SET url = NULL, title = NULL, domain = NULL, duration_us = NULL, deleted_at = ?
+            SET deleted_at = ?, is_recoverable = 1
             WHERE id = ? AND deleted_at IS NULL
             """,
             [TursoArg.Integer(deletedAtUtcUs), TursoArg.Text(id)])).ToList();
 
         await _client.ExecuteTransactionAsync(uri, token, statements, ct);
+        return visitIds.Count;
+    }
+
+    public Task<int> RestoreAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default) =>
+        UpdateTrashAsync(visitIds, "UPDATE visits SET deleted_at = NULL, is_recoverable = 0 WHERE id = ? AND deleted_at IS NOT NULL AND is_recoverable = 1", ct);
+
+    public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default) =>
+        UpdateTrashAsync(visitIds, "UPDATE visits SET url = NULL, title = NULL, domain = NULL, duration_us = NULL, is_recoverable = 0 WHERE id = ? AND deleted_at IS NOT NULL AND is_recoverable = 1", ct);
+
+    private async Task<int> UpdateTrashAsync(IReadOnlyList<string> visitIds, string sql, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(visitIds);
+        if (visitIds.Count == 0) return 0;
+        var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
+        await _client.ExecuteTransactionAsync(uri, token, visitIds.Select(id => new TursoStatement(sql, [TursoArg.Text(id)])).ToList(), ct);
         return visitIds.Count;
     }
 

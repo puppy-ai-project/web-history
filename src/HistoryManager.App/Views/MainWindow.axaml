@@ -62,6 +62,8 @@
     </Style>
   </Window.Styles>
 
+
+
   <Grid>
     <!-- Main Chrome Layout (Rounded Window Frame) -->
     <Border x:Name="WindowChromeClip"
@@ -397,6 +399,14 @@
                     </StackPanel>
                   </Border>
 
+                  <Button Classes="nav" Classes.active="{Binding IsTrashTabVisible}" IsEnabled="{Binding IsConnected}"
+                          Command="{Binding SelectTrashTabCommand}" AutomationProperties.Name="回收站">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <PathIcon Data="{StaticResource IconDelete}" Width="15" Height="15" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      <TextBlock Text="回收站" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
                   <!-- 2. 已收藏 -->
                   <Button Classes="nav"
                           Classes.active="{Binding IsFavoritesTabVisible}"
@@ -479,7 +489,7 @@
           <Grid Grid.Column="1" Background="{DynamicResource SurfaceBrush}">
 
             <!-- Tab 3: BrowseLog Chronological Timeline -->
-            <Grid IsVisible="{Binding IsHistoryTabVisible}" RowDefinitions="Auto,*">
+            <Grid x:Name="HistoryListPage" IsVisible="{Binding IsHistoryTabVisible}" RowDefinitions="Auto,*">
 
               <!-- Sticky Header -->
               <Border Grid.Row="0"
@@ -491,7 +501,7 @@
                   <!-- Row 1: Title + Page Actions -->
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                      <TextBlock Text="浏览历史记录"
+                      <TextBlock Text="{Binding HistoryListTitle}"
                                  FontSize="20"
                                  FontWeight="Bold"
                                  Foreground="{DynamicResource OnSurfaceBrush}" />
@@ -505,7 +515,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <Button Classes="secondary" Classes.active="{Binding IsSearchPanelExpanded}" Content="{Binding SearchPanelToggleLabel}" Command="{Binding ToggleSearchPanelCommand}" />
                       <Button Classes="secondary" Classes.active="{Binding IsBatchMode}" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanExecuteHistorySearch}" />
-                      <Button Classes="secondary" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
+                      <Button Classes="secondary" IsVisible="{Binding IsHistoryTabVisible}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                           <TextBlock Text="导出" VerticalAlignment="Center" />
                           <PathIcon Classes="dropdown-chevron" />
@@ -598,6 +608,7 @@
 
                     <!-- Row 3: Start & End Date + Compact HH:mm Dropdowns -->
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Text="访问时间" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <controls:DatePickerControl SelectedDate="{Binding FilterStartDate}"
                                                     Watermark="开始日期"
@@ -725,15 +736,18 @@
                       </Grid>
                     </Border>
 
-                    <!-- Empty State -->
-                    <Border IsVisible="{Binding IsHistoryEmpty}"
+                    <!-- Loading and empty states -->
+                    <controls:ListLoadingSkeleton x:Name="HistoryLoadingSkeleton"
+                                                  IsVisible="{Binding IsHistoryLoading}"
+                                                  LoadingText="正在加载历史记录…" />
+                    <Border IsVisible="{Binding ShowHistoryEmpty}"
                             Background="{DynamicResource SurfaceContainerLowBrush}"
                             BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                             BorderThickness="1"
                             CornerRadius="12"
                             Padding="40">
                       <StackPanel HorizontalAlignment="Center" Spacing="8">
-                        <TextBlock Text="没有找到匹配的浏览记录"
+                        <TextBlock Text="{Binding EmptyHistoryMessage}"
                                    FontSize="16"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"
@@ -746,7 +760,7 @@
                     </Border>
 
                     <!-- Day Groups -->
-                    <ItemsControl x:Name="DayGroupsControl" ItemsSource="{Binding HistoryDayGroups}">
+                    <ItemsControl x:Name="DayGroupsControl" ItemsSource="{Binding HistoryDayGroups}" IsVisible="{Binding !IsHistoryLoading}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:HistoryDayGroupViewModel">
                           <StackPanel Spacing="10" Margin="0,0,0,16">
@@ -858,6 +872,7 @@
                                           </StackPanel>
                                           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                             <Button Classes="row-icon fav"
+                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                                     Classes.favorited="{Binding IsFavorited}"
                                                     ToolTip.Tip="{Binding FavoriteActionLabel}"
                                                     AutomationProperties.Name="{Binding FavoriteActionLabel}"
@@ -869,6 +884,7 @@
                                               </Panel>
                                             </Button>
                                             <Button Classes="row-icon copy"
+                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                                     ToolTip.Tip="复制网址"
                                                     AutomationProperties.Name="复制网址"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
@@ -876,6 +892,7 @@
                                               <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
                                             </Button>
                                             <Button Classes="row-icon open"
+                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                                     ToolTip.Tip="打开链接"
                                                     AutomationProperties.Name="打开链接"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenVisitUrlCommand}"
@@ -883,6 +900,7 @@
                                               <PathIcon Data="{StaticResource IconOpenExternal}" Width="12" Height="12" />
                                             </Button>
                                             <Button Classes="row-icon delete"
+                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                                     ToolTip.Tip="删除"
                                                     AutomationProperties.Name="删除"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteVisitCommand}"
@@ -1001,6 +1019,12 @@
                                                          VerticalAlignment="Center"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
+                                            <Grid ColumnDefinitions="32,70,*" IsVisible="{Binding HasDeletedTime}">
+                                              <TextBlock Grid.Column="1" Text="删除时间" FontSize="11" FontWeight="SemiBold"
+                                                         Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              <TextBlock Grid.Column="2" Text="{Binding DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
+                                                         FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
+                                            </Grid>
                                           </StackPanel>
                                         </Border>
                                       </StackPanel>
@@ -1023,17 +1047,9 @@
                     <StackPanel HorizontalAlignment="Center"
                                 Margin="0,6,0,12"
                                 Spacing="4">
-                      <Border IsVisible="{Binding IsLoadingMore}"
-                              Background="{DynamicResource SurfaceContainerLowBrush}"
-                              BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                              BorderThickness="1"
-                              CornerRadius="999"
-                              Padding="16,6">
-                        <TextBlock Text="正在加载更多历史记录..."
-                                   FontSize="12"
-                                   FontWeight="Medium"
-                                   Foreground="{DynamicResource PrimaryBrush}" />
-                      </Border>
+                      <controls:LoadingMorePill x:Name="HistoryLoadingMorePill"
+                                                IsVisible="{Binding IsLoadingMore}"
+                                                Text="正在加载更多历史记录…" />
                       <TextBlock IsVisible="{Binding ShowEndOfHistory}"
                                  Text="— 已加载全部历史记录 —"
                                  FontSize="11.5"
@@ -1098,11 +1114,157 @@
                     <Button Classes="primary"
                             Content="删除所选"
                             Padding="14,5"
+                            IsVisible="{Binding IsHistoryTabVisible}"
                             Command="{Binding BatchDeleteSelectedCommand}" />
                     <Button Classes="ghost"
                             Content="取消选择"
                             Foreground="{DynamicResource InverseOnSurfaceBrush}"
                             Command="{Binding ClearVisitSelectionCommand}" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </Grid>
+
+
+            <!-- Independent trash page -->
+            <Grid x:Name="TrashListPage" IsVisible="{Binding IsTrashTabVisible}" RowDefinitions="Auto,*">
+              <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,1" Padding="24,14">
+                <StackPanel Spacing="12">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                      <TextBlock Text="回收站" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                      <TextBlock Text="{Binding TrashCountLabel}" FontSize="12" VerticalAlignment="Bottom" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="secondary" Content="{Binding TrashBatchModeLabel}" Classes.active="{Binding IsTrashBatchMode}"
+                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding ToggleTrashBatchModeCommand}" />
+                  </Grid>
+                  <TextBlock IsVisible="{Binding HasTrashError}" Text="{Binding TrashError}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <Border Grid.Column="0" Height="36" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}"
+                            BorderThickness="1,1,0,1" CornerRadius="8,0,0,8" ClipToBounds="True">
+                      <Grid ColumnDefinitions="Auto,1,*">
+                        <ComboBox Grid.Column="0" Classes="input-group-prefix" Height="34" MinWidth="82" ItemsSource="{Binding SearchFieldOptions}"
+                                  SelectedItem="{Binding TrashSearchField}" AutomationProperties.Name="回收站搜索类型" />
+                        <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
+                        <TextBox Grid.Column="2" Classes="search-bare search-field" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                 Text="{Binding TrashSearchQuery}" Watermark="输入关键词后点击搜索或按回车..." AutomationProperties.Name="搜索回收站">
+                          <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SearchTrashCommand}" /></TextBox.KeyBindings>
+                        </TextBox>
+                      </Grid>
+                    </Border>
+                    <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36" MinHeight="0" Padding="14,0" Margin="0,0,10,0" CornerRadius="0,8,8,0"
+                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding SearchTrashCommand}" />
+                    <ComboBox Grid.Column="2" Classes="pill-combo" MinWidth="116" ItemsSource="{Binding TrashBrowserOptions}"
+                              SelectedItem="{Binding TrashSelectedBrowser}" AutomationProperties.Name="回收站浏览器筛选" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="访问时间" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <controls:DatePickerControl SelectedDate="{Binding TrashVisitedStartDate}" Watermark="开始日期" AutomationProperties.Name="访问开始日期" />
+                    <Border Height="34" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="1" CornerRadius="8" Padding="2,0">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ComboBox ItemsSource="{Binding HourOptions}" SelectedItem="{Binding TrashVisitedStartHour}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问开始小时" />
+                        <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <ComboBox ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding TrashVisitedStartMinute}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问开始分钟" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="至" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <controls:DatePickerControl SelectedDate="{Binding TrashVisitedEndDate}" Watermark="结束日期" AutomationProperties.Name="访问结束日期" />
+                    <Border Height="34" Background="{DynamicResource SurfaceContainerLowestBrush}" BorderBrush="{DynamicResource OutlineVariantBrush}" BorderThickness="1" CornerRadius="8" Padding="2,0">
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ComboBox ItemsSource="{Binding HourOptions}" SelectedItem="{Binding TrashVisitedEndHour}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问结束小时" />
+                        <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <ComboBox ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding TrashVisitedEndMinute}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问结束分钟" />
+                      </StackPanel>
+                    </Border>
+                    <Button Classes="ghost" Content="清空访问时间" IsVisible="{Binding HasTrashVisitedFilter}" Command="{Binding ClearTrashVisitedFilterCommand}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="删除时间" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <controls:DatePickerControl SelectedDate="{Binding DeletedStartDate}" Watermark="开始日期" AutomationProperties.Name="删除开始日期" />
+                    <TextBlock Text="至" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                    <controls:DatePickerControl SelectedDate="{Binding DeletedEndDate}" Watermark="结束日期" AutomationProperties.Name="删除结束日期" />
+                    <Button Classes="ghost" Content="清空删除时间" IsVisible="{Binding HasDeletedDateFilter}" Command="{Binding ClearDeletedDateFilterCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Grid Grid.Row="1">
+                <ScrollViewer x:Name="TrashScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" ScrollChanged="OnTrashScrollChanged">
+                  <StackPanel Spacing="12" Margin="24,18,24,24">
+                    <controls:ListLoadingSkeleton x:Name="TrashLoadingSkeleton"
+                                                  IsVisible="{Binding IsTrashLoading}"
+                                                  LoadingText="正在加载回收站记录…" />
+                    <Border IsVisible="{Binding ShowTrashEmpty}" Background="{DynamicResource SurfaceContainerLowBrush}" CornerRadius="12" Padding="40">
+                      <TextBlock Text="回收站中没有匹配的记录" HorizontalAlignment="Center" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding TrashDayGroups}" IsVisible="{Binding !IsTrashLoading}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HistoryDayGroupViewModel">
+                          <StackPanel Spacing="10" Margin="0,0,0,16">
+                            <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+                              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <CheckBox IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsTrashBatchMode}" IsChecked="{Binding IsDaySelected}" ToolTip.Tip="全选该日已加载记录" />
+                                <TextBlock Text="{Binding DateHeader}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="1" Text="{Binding CountLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            </Grid>
+                            <Border Background="{DynamicResource SurfaceContainerLowestBrush}" CornerRadius="12" ClipToBounds="True">
+                              <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:VisitItemViewModel">
+                                    <Border Classes="timeline-row" BorderThickness="{Binding RowBorderThickness}" DoubleTapped="OnTimelineRowDoubleTapped">
+                                      <StackPanel Spacing="0">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                                          <CheckBox Grid.Column="0" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsTrashBatchMode}" IsChecked="{Binding IsSelected}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                          <TextBlock Grid.Column="1" Text="{Binding TimeOnlyLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Width="46" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                          <Panel Grid.Column="2" Width="34" Height="34" Margin="0,0,12,0">
+                                            <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
+                                              <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            </Border>
+                                            <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SurfaceVariantTintBrush}" IsVisible="{Binding !HasFavicon}">
+                                              <TextBlock Text="{Binding DomainInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
+                                            </Border>
+                                          </Panel>
+                                          <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="4" Padding="5,1"><TextBlock Text="{Binding Browser}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}" /></Border><TextBlock Text="{Binding SubtitleLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel>
+                                          </StackPanel>
+                                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Classes="secondary" Content="恢复" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RestoreTrashItemCommand}" CommandParameter="{Binding}" />
+                                            <Button Classes="trash-delete" Content="永久删除" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteTrashItemCommand}" CommandParameter="{Binding}" />
+                                          </StackPanel>
+                                        </Grid>
+                                        <Border IsVisible="{Binding IsExpanded}" Margin="0,10,0,2" Padding="12,10" CornerRadius="8" Background="{DynamicResource SurfaceContainerLowBrush}">
+                                          <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding Url}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
+                                            <TextBlock Text="{Binding ProfileId, StringFormat='Profile：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                            <TextBlock Text="{Binding CollectedTimeLabel, StringFormat='收集时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                            <TextBlock Text="{Binding DeletedTimeLabel, StringFormat='删除时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                          </StackPanel>
+                                        </Border>
+                                      </StackPanel>
+                                    </Border>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </Border>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel HorizontalAlignment="Center" Margin="0,6,0,12" Spacing="4">
+                      <controls:LoadingMorePill x:Name="TrashLoadingMorePill"
+                                                IsVisible="{Binding IsTrashLoadingMore}"
+                                                Text="正在加载更多回收站记录…" />
+                      <Button Classes="secondary" Content="加载更多" HorizontalAlignment="Center" IsVisible="{Binding ShowLoadMoreTrashButton}" Command="{Binding LoadMoreTrashCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+                <Border IsVisible="{Binding HasTrashSelection}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20" Background="{DynamicResource InverseSurfaceBrush}" CornerRadius="999" Padding="20,10" BoxShadow="0 8 24 0 #40000000">
+                  <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TrashSelectedLabel}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource InverseOnSurfaceBrush}" />
+                    <Button Classes="primary" Content="恢复所选" Padding="14,5" Command="{Binding RestoreSelectedTrashCommand}" />
+                    <Button Classes="trash-delete" Content="永久删除" Padding="14,5" Command="{Binding DeleteSelectedTrashCommand}" />
+                    <Button Classes="ghost" Content="取消选择" Foreground="{DynamicResource InverseOnSurfaceBrush}" Command="{Binding ClearTrashSelectionCommand}" />
                   </StackPanel>
                 </Border>
               </Grid>
@@ -1248,6 +1410,12 @@
                             HorizontalScrollBarVisibility="Disabled"
                             VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="12" Margin="24,18,24,24">
+                  <!-- Loading State -->
+                  <controls:ListLoadingSkeleton x:Name="FavoritesLoadingSkeleton"
+                                                IsVisible="{Binding IsFavoritesInitialLoading}"
+                                                LoadingText="正在加载收藏列表…"
+                                                ShowTimeColumn="False" />
+
                   <!-- Empty State -->
                   <Border IsVisible="{Binding IsFavoritesEmpty}"
                           Background="{DynamicResource SurfaceContainerLowBrush}"
@@ -1269,7 +1437,7 @@
                   </Border>
 
                   <!-- Favorites Count Summary -->
-                  <Grid IsVisible="{Binding !IsFavoritesEmpty}" ColumnDefinitions="*,Auto" Margin="4,0,4,-2">
+                  <Grid IsVisible="{Binding ShowFavoritesContent}" ColumnDefinitions="*,Auto" Margin="4,0,4,-2">
                     <TextBlock Grid.Column="0"
                                Text="按收藏时间倒序"
                                FontSize="12"
@@ -1282,7 +1450,7 @@
                   </Grid>
 
                   <!-- Favorites Card List -->
-                  <Grid IsVisible="{Binding !IsFavoritesEmpty}">
+                  <Grid IsVisible="{Binding ShowFavoritesContent}">
                     <Border Background="{DynamicResource SurfaceContainerLowestBrush}"
                             CornerRadius="12"
                             ClipToBounds="True">
@@ -1425,12 +1593,17 @@
                   </Grid>
 
                   <!-- Load More Favorites -->
-                  <Button IsVisible="{Binding HasMoreFavorites}"
-                          Classes="secondary"
-                          Content="加载更多收藏"
-                          HorizontalAlignment="Center"
-                          Padding="20,7"
-                          Command="{Binding LoadMoreFavoritesCommand}" />
+                  <StackPanel HorizontalAlignment="Center" Margin="0,6,0,12" Spacing="4">
+                    <controls:LoadingMorePill x:Name="FavoritesLoadingMorePill"
+                                              IsVisible="{Binding IsFavoritesLoadingMore}"
+                                              Text="正在加载更多收藏…" />
+                    <Button IsVisible="{Binding ShowLoadMoreFavoritesButton}"
+                            Classes="secondary"
+                            Content="加载更多收藏"
+                            HorizontalAlignment="Center"
+                            Padding="20,7"
+                            Command="{Binding LoadMoreFavoritesCommand}" />
+                  </StackPanel>
                 </StackPanel>
               </ScrollViewer>
 

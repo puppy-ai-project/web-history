@@ -143,6 +143,7 @@ public static class TursoSchema
          source_type TEXT NOT NULL DEFAULT 'local',
          created_at INTEGER NOT NULL,
          deleted_at INTEGER,
+         is_recoverable INTEGER NOT NULL DEFAULT 0,
          collector_version TEXT,
          UNIQUE(device_id,browser,profile_id,database_generation,visit_id)
         )

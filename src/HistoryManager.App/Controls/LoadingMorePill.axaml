@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.Controls.LoadingMorePill"
+             x:Name="Root">
+  <Border Classes="loading-more-pill" HorizontalAlignment="Center">
+    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <Panel Width="14" Height="14" VerticalAlignment="Center">
+        <Ellipse Width="14" Height="14"
+                 Stroke="{DynamicResource OutlineVariantSoftBrush}"
+                 StrokeThickness="1.8" />
+        <Arc Classes="loading-spinner"
+             Width="14" Height="14"
+             StartAngle="0"
+             SweepAngle="105"
+             Stroke="{DynamicResource PrimaryBrush}"
+             StrokeThickness="1.8"
+             StrokeLineCap="Round">
+          <Arc.RenderTransform>
+            <RotateTransform />
+          </Arc.RenderTransform>
+        </Arc>
+      </Panel>
+      <TextBlock Text="{Binding #Root.Text}"
+                 FontSize="12"
+                 FontWeight="Medium"
+                 VerticalAlignment="Center"
+                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+    </StackPanel>
+  </Border>
+</UserControl>

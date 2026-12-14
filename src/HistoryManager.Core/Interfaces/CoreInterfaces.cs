@@ -14,6 +14,8 @@ public interface IHistoryRepository
         IReadOnlyList<Visit> visits,
         CancellationToken ct = default);
     Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default);
+    Task<int> RestoreAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default);
+    Task<int> DeletePermanentlyAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default);
     Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default);
 }
 

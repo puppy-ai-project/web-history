@@ -82,7 +82,10 @@ public sealed record HistoryQuery(
     long? ToUtcUs = null,
     HistoryCursor? Cursor = null,
     int Limit = 100,
-    int? TimezoneOffsetMinutes = null);
+    int? TimezoneOffsetMinutes = null,
+    bool Trash = false,
+    long? DeletedFromUtcUs = null,
+    long? DeletedBeforeUtcUs = null);
 
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Items,

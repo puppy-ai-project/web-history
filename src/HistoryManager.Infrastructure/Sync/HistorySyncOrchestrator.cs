@@ -100,7 +100,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         {
             lastVisitId = 0;
         }
-        var isInitial = lastVisitId == 0 && !resetCheckpoint;
+        var isInitial = lastVisitId == 0;
         var totalUploaded = 0;
         var totalSkippedSynced = 0;
         var totalSkippedUnknown = 0;
@@ -108,8 +108,9 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         var reachedTip = false;
         long scanned = 0;
         long? total = null;
-        void Report(bool finished = false) => ProgressChanged?.Invoke(new(profile.Browser, profile.ProfileId, isInitial, totalUploaded, finished, reachedTip, lastWarning, scanned, total));
-        Report();
+        var reported = false;
+        void Report(bool finished = false) { reported = true; ProgressChanged?.Invoke(new(profile.Browser, profile.ProfileId, isInitial, totalUploaded, finished, reachedTip, lastWarning, scanned, total)); }
+        if (!isInitial) Report();
 
         // 1. Drain any previously queued FIFO batches first
         while (true)
@@ -118,6 +119,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             if (pending is null)
                 break;
 
+            if (!reported) Report();
             await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, ct);
             await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
             totalUploaded += pending.Visits.Count;
@@ -162,6 +164,8 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 break;
             }
 
+            if (!reported) Report();
+
             if (round == 0 && collector is IHistoryCollectionEstimator estimator && ProgressChanged is not null)
             {
                 try { total = await estimator.CountRemainingAsync(profile, lastVisitId, ct); Report(); }
@@ -198,7 +202,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             }
         }
 
-        Report(finished: true);
+        if (reported) Report(finished: true);
 
         return new ProfileSyncSummary(
             profile.Browser,

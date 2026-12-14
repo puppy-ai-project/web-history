@@ -51,10 +51,13 @@ public partial class VisitItemViewModel : ObservableObject
     public string TimeOnlyLabel { get; }
     public string FullTimeLabel { get; }
     public string CollectedTimeLabel { get; }
+    public string DeletedTimeLabel { get; }
+    public bool HasDeletedTime { get; }
     public DateOnly LocalDate { get; }
     public string DateGroupKey { get; }
     public string SubtitleLabel { get; }
-    public Avalonia.Thickness RowBorderThickness { get; set; } = new(0, 0, 0, 1);
+    [ObservableProperty]
+    private Avalonia.Thickness _rowBorderThickness = new(0, 0, 0, 1);
 
     [ObservableProperty]
     private bool _isSelected;
@@ -96,6 +99,8 @@ public partial class VisitItemViewModel : ObservableObject
         TimeOnlyLabel = local.ToString("HH:mm");
         FullTimeLabel = local.ToString("yyyy-MM-dd HH:mm:ss");
         CollectedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(visit.CreatedAtUtcUs).ToString("yyyy-MM-dd HH:mm:ss");
+        HasDeletedTime = visit.DeletedAtUtcUs.HasValue;
+        DeletedTimeLabel = visit.DeletedAtUtcUs.HasValue ? TimestampConverter.ToLocalDateTimeOffset(visit.DeletedAtUtcUs.Value).ToString("yyyy-MM-dd HH:mm:ss") : string.Empty;
         LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
         SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
@@ -127,7 +132,8 @@ public partial class HistoryDayGroupViewModel : ObservableObject
 
     public DateOnly LocalDate { get; }
     public string DateHeader { get; }
-    public long TotalCount { get; }
+    private long _totalCount;
+    public long TotalCount { get => _totalCount; private set => SetProperty(ref _totalCount, value); }
     public string CountLabel => $"{TotalCount:N0} 条记录";
     public ObservableCollection<VisitItemViewModel> Items { get; }
 
@@ -177,6 +183,20 @@ public partial class HistoryDayGroupViewModel : ObservableObject
         {
             _suppressSelectionCallback = false;
         }
+    }
+
+    public void AppendItems(IEnumerable<VisitItemViewModel> items, long? totalCount = null)
+    {
+        var list = items.ToList();
+        if (list.Count == 0) return;
+        if (Items.Count > 0) Items[^1].RowBorderThickness = new Avalonia.Thickness(0, 0, 0, 1);
+        for (var i = 0; i < list.Count; i++)
+        {
+            list[i].RowBorderThickness = i == list.Count - 1 ? new Avalonia.Thickness(0) : new Avalonia.Thickness(0, 0, 0, 1);
+            Items.Add(list[i]);
+        }
+        TotalCount = Math.Max(totalCount ?? TotalCount, Items.Count);
+        OnPropertyChanged(nameof(CountLabel));
     }
 }
 
@@ -245,6 +265,25 @@ public partial class DeviceItemViewModel : ObservableObject
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    private sealed class HistoryListState
+    {
+        public ObservableCollection<VisitItemViewModel> Items { get; } = [];
+        public ObservableCollection<HistoryDayGroupViewModel> Groups { get; } = [];
+        public HashSet<DateOnly> SelectedDays { get; } = [];
+        public Dictionary<DateOnly, long> DailyCounts { get; set; } = new();
+        public HistoryCursor? Cursor;
+        public long Total;
+        public bool HasMore;
+        public bool Searching;
+        public bool Loaded;
+        public bool Dirty;
+        public long Generation;
+        public int LoadMoreGate;
+        public CancellationTokenSource? SearchDebounce;
+    }
+    private readonly HistoryListState _historyState = new();
+    private readonly HistoryListState _trashState = new();
+    private HistoryListState _activeHistoryState => _historyState;
     private readonly IWindowPlatform _windowPlatform;
     private readonly ICloudProviderRegistry _cloudProviders;
     private readonly IConnectionSettingsStore _settingsStore;
@@ -264,13 +303,12 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IStartupService? _startupService;
     private bool _suppressLaunchAtLoginSync;
     private bool _hasLoadedInitialConnection;
+    private bool _initialConnectionLoading = true;
 
-    private CancellationTokenSource? _searchDebounceCts;
-    private HistoryCursor? _nextHistoryCursor;
-    private int _loadMoreGate;
-    private long _queryGeneration;
+    private CancellationTokenSource? _searchDebounceCts { get => _activeHistoryState.SearchDebounce; set => _activeHistoryState.SearchDebounce = value; }
     private bool _suppressBrowserFilterSync;
-    private Dictionary<DateOnly, long> _dailyTotalCounts = new();
+    private HistoryCursor? _nextHistoryCursor { get => _activeHistoryState.Cursor; set => _activeHistoryState.Cursor = value; }
+    private Dictionary<DateOnly, long> _dailyTotalCounts { get => _activeHistoryState.DailyCounts; set => _activeHistoryState.DailyCounts = value; }
 
     [ObservableProperty]
 #if DEBUG
@@ -344,7 +382,7 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoadingMore;
 
-    public bool ShowEndOfHistory => !HasMoreHistory && !IsHistoryEmpty && !IsLoadingMore;
+    public bool ShowEndOfHistory => !HasMoreHistory && !IsHistoryEmpty && !IsLoadingMore && !IsHistoryLoading;
 
     [ObservableProperty]
     private bool _isBackgroundPaused;
@@ -570,10 +608,10 @@ public partial class MainWindowViewModel : ObservableObject
         ? $"共 {TotalHistoryCount:N0} 条记录（已加载 {HistoryItems.Count:N0}）"
         : $"共 {TotalHistoryCount:N0} 条记录";
 
-    public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups { get; } = [];
+    public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups => _activeHistoryState.Groups;
     public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
-    public ObservableCollection<VisitItemViewModel> HistoryItems { get; } = [];
-    private readonly HashSet<DateOnly> _selectedDayGroups = [];
+    public ObservableCollection<VisitItemViewModel> HistoryItems => _activeHistoryState.Items;
+    private HashSet<DateOnly> _selectedDayGroups => _activeHistoryState.SelectedDays;
     private bool _suppressItemSelectionCountUpdate;
 
     [ObservableProperty]
@@ -693,19 +731,19 @@ public partial class MainWindowViewModel : ObservableObject
     {
         try
         {
-            IReadOnlyList<CollectionProgressStore.Entry> entries = _collectionProgress.Read();
+            IReadOnlyList<CollectionProgressStore.Entry> entries = _collectionProgress.ReadFullSync();
             var current = entries.Where(x => x.State == "syncing").OrderByDescending(x => x.UpdatedAt).FirstOrDefault()
                           ?? entries.Where(x => x.State is "waiting" or "interrupted").OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             var currentPercent = current is null ? null : CollectionPercent(current);
             HistorySyncPercent = currentPercent ?? 0;
             HistorySyncIndeterminate = !currentPercent.HasValue;
             HistorySyncProgress = current is null ? string.Empty :
-                $"{(current.State == "syncing" ? "正在同步" : current.State == "interrupted" ? "同步中断，等待重试" : "等待同步")}：{current.Browser} / {current.ProfileId} · {(current.IsInitial ? "首次同步" : "增量同步")} · {(currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "正在计算进度")} · 已上传 {current.Uploaded:N0} 条";
+                $"{(current.State == "syncing" ? "正在同步" : current.State == "interrupted" ? "同步中断，等待重试" : "等待同步")}：{current.Browser} / {current.ProfileId} · 全量同步 · {(currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "正在计算进度")} · 已上传 {current.Uploaded:N0} 条";
             foreach (var item in DiscoveredProfiles)
             {
                 var entry = entries.FirstOrDefault(x => x.Browser.Equals(item.Browser, StringComparison.OrdinalIgnoreCase) && x.ProfileId.Equals(item.ProfileId, StringComparison.OrdinalIgnoreCase));
                 item.IsSyncing = entry?.State is "syncing" or "waiting" && !IsBackgroundPaused && DateTimeOffset.UtcNow - entry.UpdatedAt <= TimeSpan.FromMinutes(2);
-                var label = entry?.IsInitial == true ? "首次同步" : "增量同步";
+                const string label = "全量同步";
                 var percent = entry is null ? null : CollectionPercent(entry);
                 item.ProgressPercent = percent ?? 0;
                 item.IsProgressIndeterminate = !percent.HasValue;
@@ -733,6 +771,29 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsDevicesTabVisible => SelectedNavIndex == 1;
     public bool IsCollectionTabVisible => SelectedNavIndex == 2;
     public bool IsHistoryTabVisible => SelectedNavIndex == 3;
+    public bool IsTrashTabVisible => SelectedNavIndex == 5;
+    public bool IsHistoryListVisible => IsHistoryTabVisible || IsTrashTabVisible;
+    public string HistoryListTitle => IsTrashTabVisible ? "回收站" : "浏览历史记录";
+    public string EmptyHistoryMessage => IsTrashTabVisible ? "回收站中没有匹配的记录" : "没有找到匹配的浏览记录";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTrashError))]
+    private string _trashError = string.Empty;
+    public bool HasTrashError => IsTrashTabVisible && !string.IsNullOrWhiteSpace(TrashError);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeletedDateFilter))]
+    private DateTime? _deletedStartDate;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDeletedDateFilter))]
+    private DateTime? _deletedEndDate;
+    public bool HasDeletedDateFilter => DeletedStartDate.HasValue || DeletedEndDate.HasValue;
+
+    [RelayCommand]
+    private void ClearDeletedDateFilter()
+    {
+        DeletedStartDate = null;
+        DeletedEndDate = null;
+        _ = LoadTrashAsync(reset: true, CancellationToken.None);
+    }
     public bool IsManagementTabVisible => SelectedNavIndex is 0 or 1 or 2;
 
     [ObservableProperty]
@@ -744,6 +805,8 @@ public partial class MainWindowViewModel : ObservableObject
         ? $"已连接 · {SelectedCloudProvider?.DisplayName ?? "云端"}"
         : "未连接";
     public bool IsHistoryEmpty => HistoryItems.Count == 0;
+    public bool IsHistoryLoading => IsSearching || _initialConnectionLoading;
+    public bool ShowHistoryEmpty => IsHistoryEmpty && !IsHistoryLoading;
 
     public event Action? MinimizeRequested;
     public event Action? MaximizeRestoreRequested;
@@ -1089,7 +1152,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         RequestConfirm(
             title: "批量删除历史记录",
-            message: $"确定要删除选中的 {selected.Count} 条历史记录吗？此操作会清空记录内容并保留防复活标记。",
+            message: $"确定要将选中的 {selected.Count} 条记录移入回收站吗？",
             confirmLabel: "确认删除",
             onConfirm: async _ =>
             {
@@ -1099,15 +1162,17 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
                     await _historyRepository.SoftDeleteAsync(selected.Select(x => x.Id).ToList(), nowUs);
+                    InvalidateHistoryState(_historyState);
+                    InvalidateHistoryState(_trashState);
                     foreach (var item in selected)
                     {
-                        HistoryItems.Remove(item);
-                        if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
-                            _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
+                        _historyState.Items.Remove(item);
+                        if (_historyState.DailyCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                            _historyState.DailyCounts[item.LocalDate] = dayCnt - 1;
                     }
-                    TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - selected.Count);
-                    RebuildHistoryGroups();
-                    SelectedVisitCount = 0;
+                    _historyState.Total = Math.Max(_historyState.Items.Count, _historyState.Total - selected.Count);
+                    if (ReferenceEquals(_historyState, _activeHistoryState)) { TotalHistoryCount = _historyState.Total; SelectedVisitCount = 0; }
+                    RebuildHistoryGroups(_historyState);
                     StatusMessage = $"已批量软删除 {selected.Count} 条记录。";
                 }
                 catch (Exception ex)
@@ -1121,16 +1186,18 @@ public partial class MainWindowViewModel : ObservableObject
             });
     }
 
-    private void RebuildHistoryGroups()
+    private void RebuildHistoryGroups(HistoryListState? listState = null)
     {
-        var previousStickyDate = StickyDayGroup?.LocalDate;
-        HistoryDayGroups.Clear();
-        foreach (var g in HistoryItems.GroupBy(x => x.LocalDate))
+        var state = listState ?? _activeHistoryState;
+        var active = ReferenceEquals(state, _activeHistoryState);
+        var previousStickyDate = active ? StickyDayGroup?.LocalDate : null;
+        state.Groups.Clear();
+        foreach (var g in state.Items.GroupBy(x => x.LocalDate))
         {
             var first = g.First();
-            long? dayTotal = _dailyTotalCounts.TryGetValue(g.Key, out var cnt) ? cnt : null;
-            var isDaySelected = _selectedDayGroups.Contains(g.Key);
-            HistoryDayGroups.Add(new HistoryDayGroupViewModel(
+            long? dayTotal = state.DailyCounts.TryGetValue(g.Key, out var cnt) ? cnt : null;
+            var isDaySelected = state.SelectedDays.Contains(g.Key);
+            state.Groups.Add(new HistoryDayGroupViewModel(
                 g.Key,
                 first.DateGroupKey,
                 g,
@@ -1138,13 +1205,41 @@ public partial class MainWindowViewModel : ObservableObject
                 isDaySelected,
                 OnDayGroupSelectionChanged));
         }
+        if (!active) return;
         if (previousStickyDate.HasValue)
         {
             StickyDayGroup = HistoryDayGroups.FirstOrDefault(g => g.LocalDate == previousStickyDate.Value);
         }
         OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(ShowHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
         OnPropertyChanged(nameof(ShowEndOfHistory));
+    }
+
+    private void AppendHistoryGroups(HistoryListState state, IReadOnlyList<VisitItemViewModel> added)
+    {
+        foreach (var group in added.GroupBy(x => x.LocalDate))
+        {
+            var existing = state.Groups.FirstOrDefault(x => x.LocalDate == group.Key);
+            long? total = state.DailyCounts.TryGetValue(group.Key, out var count) ? count : null;
+            if (existing is not null) existing.AppendItems(group, total);
+            else state.Groups.Add(new HistoryDayGroupViewModel(group.Key, group.First().DateGroupKey, group, total,
+                state.SelectedDays.Contains(group.Key), OnDayGroupSelectionChanged));
+        }
+        if (!ReferenceEquals(state, _activeHistoryState)) return;
+        OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(ShowHistoryEmpty));
+        OnPropertyChanged(nameof(VisibleHistoryCountLabel));
+        OnPropertyChanged(nameof(ShowEndOfHistory));
+    }
+
+    private void InvalidateHistoryState(HistoryListState state)
+    {
+        state.Dirty = true;
+        Interlocked.Increment(ref state.Generation);
+        state.Searching = false;
+        if (ReferenceEquals(state, _activeHistoryState)) IsSearching = false;
+        if (ReferenceEquals(state, _trashState)) { IsTrashLoading = false; IsTrashLoadingMore = false; }
     }
 
     partial void OnSelectedBrowserFilterChanged(string value)
@@ -1169,6 +1264,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void TriggerDebouncedHistorySearch()
     {
+        var state = _activeHistoryState;
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _searchDebounceCts = new CancellationTokenSource();
@@ -1179,17 +1275,22 @@ public partial class MainWindowViewModel : ObservableObject
             try
             {
                 await Task.Delay(350, ct);
-                await Dispatcher.UIThread.InvokeAsync(() => LoadHistoryAsync(reset: true, ct));
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (ReferenceEquals(state, _activeHistoryState)) return LoadHistoryAsync(reset: true, ct);
+                    state.Dirty = true;
+                    return Task.CompletedTask;
+                });
             }
             catch (OperationCanceledException) { }
         }, ct);
     }
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task SelectHistoryTabAsync(CancellationToken ct)
     {
         SelectedNavIndex = 3;
-        if (HistoryItems.Count == 0 && !string.IsNullOrWhiteSpace(TursoUrl))
+        if ((!_historyState.Loaded || _historyState.Dirty) && !_historyState.Searching && !string.IsNullOrWhiteSpace(TursoUrl))
         {
             await LoadHistoryAsync(reset: true, ct);
         }
@@ -1206,7 +1307,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (!IsConnected || !HasMoreHistory || IsSearching || IsLoadingMore || _nextHistoryCursor is null)
             return;
 
-        if (Interlocked.CompareExchange(ref _loadMoreGate, 1, 0) != 0)
+        var state = _activeHistoryState;
+        if (Interlocked.CompareExchange(ref state.LoadMoreGate, 1, 0) != 0)
             return;
 
         IsLoadingMore = true;
@@ -1216,8 +1318,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            IsLoadingMore = false;
-            Interlocked.Exchange(ref _loadMoreGate, 0);
+            Interlocked.Exchange(ref state.LoadMoreGate, 0);
+            if (ReferenceEquals(state, _activeHistoryState)) IsLoadingMore = false;
         }
     }
 
@@ -1272,7 +1374,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         RequestConfirm(
             title: "删除历史记录",
-            message: $"确定要删除「{item.Title}」吗？此操作会清空记录内容并保留防复活标记。",
+            message: $"确定要将「{item.Title}」移入回收站吗？",
             confirmLabel: "确认删除",
             onConfirm: async _ =>
             {
@@ -1282,13 +1384,15 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     var nowUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
                     await _historyRepository.SoftDeleteAsync([item.Id], nowUs);
-                    HistoryItems.Remove(item);
-                    if (_dailyTotalCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
-                        _dailyTotalCounts[item.LocalDate] = dayCnt - 1;
-                    TotalHistoryCount = Math.Max(HistoryItems.Count, TotalHistoryCount - 1);
-                    RebuildHistoryGroups();
-                    SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
-                    StatusMessage = "已软删除记录（内容已清空并保留防复活标记）。";
+                    InvalidateHistoryState(_historyState);
+                    InvalidateHistoryState(_trashState);
+                    _historyState.Items.Remove(item);
+                    if (_historyState.DailyCounts.TryGetValue(item.LocalDate, out var dayCnt) && dayCnt > 0)
+                        _historyState.DailyCounts[item.LocalDate] = dayCnt - 1;
+                    _historyState.Total = Math.Max(_historyState.Items.Count, _historyState.Total - 1);
+                    if (ReferenceEquals(_historyState, _activeHistoryState)) { TotalHistoryCount = _historyState.Total; SelectedVisitCount = _historyState.Items.Count(x => x.IsSelected); }
+                    RebuildHistoryGroups(_historyState);
+                    StatusMessage = "已移入回收站。";
                 }
                 catch (Exception ex)
                 {
@@ -1379,12 +1483,17 @@ public partial class MainWindowViewModel : ObservableObject
         return new HistoryQuery(
             SearchText: string.IsNullOrWhiteSpace(SearchQuery) ? null : SearchQuery.Trim(),
             SearchField: searchField,
-            DeviceId: SelectedDeviceFilterId == "all" ? null : SelectedDeviceFilterId,
+            DeviceId: ReferenceEquals(_activeHistoryState, _trashState) || SelectedDeviceFilterId == "all" ? null : SelectedDeviceFilterId,
             Browser: SelectedBrowserFilter == "全部" ? null : SelectedBrowserFilter,
             FromUtcUs: fromUtcUs,
             ToUtcUs: toUtcUs,
             Cursor: cursor,
-            Limit: 100);
+            Limit: 100,
+            Trash: ReferenceEquals(_activeHistoryState, _trashState),
+            DeletedFromUtcUs: ReferenceEquals(_activeHistoryState, _trashState) && DeletedStartDate.HasValue
+                ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedStartDate.Value.Date, DateTimeKind.Local))) : null,
+            DeletedBeforeUtcUs: ReferenceEquals(_activeHistoryState, _trashState) && DeletedEndDate.HasValue
+                ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedEndDate.Value.Date.AddDays(1), DateTimeKind.Local))) : null);
     }
 
     private async Task RefreshBrowserFilterOptionsAsync(CancellationToken ct)
@@ -1427,16 +1536,23 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        var state = _activeHistoryState;
+        var requestedTrash = ReferenceEquals(state, _trashState);
         long generation;
         if (reset)
         {
-            generation = Interlocked.Increment(ref _queryGeneration);
-            IsSearching = true;
+            generation = Interlocked.Increment(ref state.Generation);
+            state.Dirty = true;
+            state.Searching = true;
+            if (ReferenceEquals(state, _activeHistoryState)) IsSearching = true;
         }
         else
         {
-            generation = Interlocked.Read(ref _queryGeneration);
+            generation = Interlocked.Read(ref state.Generation);
         }
+
+        var cursor = reset ? null : state.Cursor;
+        var query = BuildCurrentHistoryQuery(cursor) with { Trash = requestedTrash };
 
         try
         {
@@ -1444,31 +1560,31 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 await RefreshBrowserFilterOptionsAsync(ct);
             }
-            var cursor = reset ? null : _nextHistoryCursor;
+            if (generation != Interlocked.Read(ref state.Generation)) return;
             if (!reset && cursor is null)
             {
                 return;
             }
 
-            var page = await _historyRepository.QueryAsync(BuildCurrentHistoryQuery(cursor), ct);
+            var page = await _historyRepository.QueryAsync(query, ct);
             ct.ThrowIfCancellationRequested();
 
             // Discard stale pagination result if a new search/reset started while in flight
-            if (generation != Interlocked.Read(ref _queryGeneration))
+            if (generation != Interlocked.Read(ref state.Generation))
             {
                 return;
             }
 
             if (reset)
             {
-                HistoryItems.Clear();
-                _selectedDayGroups.Clear();
-                SelectedVisitCount = 0;
+                state.Items.Clear();
+                state.SelectedDays.Clear();
+                if (ReferenceEquals(state, _activeHistoryState)) SelectedVisitCount = 0;
             }
 
             var existingIds = reset
                 ? new HashSet<string>(StringComparer.Ordinal)
-                : new HashSet<string>(HistoryItems.Select(x => x.Id), StringComparer.Ordinal);
+                : new HashSet<string>(state.Items.Select(x => x.Id), StringComparer.Ordinal);
 
             var deviceMap = Devices.ToDictionary(d => d.Id, d => d.Name, StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(CurrentDeviceId) && !string.IsNullOrWhiteSpace(CurrentDeviceName))
@@ -1483,23 +1599,23 @@ public partial class MainWindowViewModel : ObservableObject
 
                 var devName = deviceMap.TryGetValue(v.DeviceId, out var name) ? name : v.DeviceId;
                 var vm = new VisitItemViewModel(v, devName);
-                if (!reset && IsBatchMode && _selectedDayGroups.Contains(vm.LocalDate))
+                if (!reset && ReferenceEquals(state, _activeHistoryState) && IsBatchMode && state.SelectedDays.Contains(vm.LocalDate))
                 {
                     vm.IsSelected = true;
                     anyAutoSelected = true;
                 }
                 vm.PropertyChanged += (_, args) =>
                 {
-                    if (!_suppressItemSelectionCountUpdate && args.PropertyName == nameof(VisitItemViewModel.IsSelected))
-                        SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
+                    if (ReferenceEquals(state, _activeHistoryState) && !_suppressItemSelectionCountUpdate && args.PropertyName == nameof(VisitItemViewModel.IsSelected))
+                        SelectedVisitCount = state.Items.Count(x => x.IsSelected);
                 };
-                HistoryItems.Add(vm);
+                state.Items.Add(vm);
                 addedItems.Add(vm);
             }
 
             if (anyAutoSelected)
             {
-                SelectedVisitCount = HistoryItems.Count(x => x.IsSelected);
+                SelectedVisitCount = state.Items.Count(x => x.IsSelected);
             }
 
             if (addedItems.Count > 0 && _faviconService is not null)
@@ -1514,29 +1630,41 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (page.DailyCounts is not null)
             {
-                _dailyTotalCounts = new Dictionary<DateOnly, long>(page.DailyCounts);
+                state.DailyCounts = new Dictionary<DateOnly, long>(page.DailyCounts);
             }
             else if (reset)
             {
-                _dailyTotalCounts.Clear();
+                state.DailyCounts.Clear();
             }
 
             if (page.TotalCount.HasValue)
             {
-                TotalHistoryCount = page.TotalCount.Value;
+                state.Total = page.TotalCount.Value;
             }
             else if (reset)
             {
-                TotalHistoryCount = HistoryItems.Count;
+                state.Total = state.Items.Count;
             }
-            else if (HistoryItems.Count > TotalHistoryCount)
+            else if (state.Items.Count > state.Total)
             {
-                TotalHistoryCount = HistoryItems.Count;
+                state.Total = state.Items.Count;
             }
 
-            _nextHistoryCursor = page.NextCursor;
-            HasMoreHistory = page.HasMore;
-            RebuildHistoryGroups();
+            state.Cursor = page.NextCursor;
+            state.HasMore = page.HasMore;
+            state.Loaded = true;
+            state.Dirty = false;
+            if (ReferenceEquals(state, _activeHistoryState)) { TotalHistoryCount = state.Total; HasMoreHistory = state.HasMore; }
+            if (reset) RebuildHistoryGroups(state);
+            else
+            {
+                foreach (var chunk in addedItems.Chunk(20))
+                {
+                    if (generation != Interlocked.Read(ref state.Generation)) return;
+                    AppendHistoryGroups(state, chunk);
+                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1544,13 +1672,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusMessage = $"查询历史失败：{ex.Message}";
+            if (generation == Interlocked.Read(ref state.Generation) && ReferenceEquals(state, _activeHistoryState))
+            {
+                StatusMessage = $"查询历史失败：{ex.Message}";
+                if (IsTrashTabVisible) TrashError = $"加载回收站失败：{ex.Message}";
+            }
         }
         finally
         {
-            if (reset)
+            if (reset && generation == Interlocked.Read(ref state.Generation))
             {
-                IsSearching = false;
+                state.Searching = false;
+                if (ReferenceEquals(state, _activeHistoryState)) IsSearching = false;
             }
         }
     }
@@ -1628,6 +1761,9 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnIsSearchingChanged(bool value)
     {
         OnPropertyChanged(nameof(CanExecuteHistorySearch));
+        OnPropertyChanged(nameof(IsHistoryLoading));
+        OnPropertyChanged(nameof(ShowHistoryEmpty));
+        OnPropertyChanged(nameof(ShowEndOfHistory));
     }
 
     partial void OnHasInaccessibleProfilesChanged(bool value)
@@ -1681,6 +1817,11 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDevicesTabVisible));
         OnPropertyChanged(nameof(IsCollectionTabVisible));
         OnPropertyChanged(nameof(IsHistoryTabVisible));
+        OnPropertyChanged(nameof(IsTrashTabVisible));
+        OnPropertyChanged(nameof(IsHistoryListVisible));
+        OnPropertyChanged(nameof(HistoryListTitle));
+        OnPropertyChanged(nameof(EmptyHistoryMessage));
+        OnPropertyChanged(nameof(HasTrashError));
         OnPropertyChanged(nameof(IsFavoritesTabVisible));
         OnPropertyChanged(nameof(IsManagementTabVisible));
     }
@@ -2135,6 +2276,13 @@ public partial class MainWindowViewModel : ObservableObject
             IsStorageSetupModalVisible = true;
             StatusMessage = $"加载本地配置失败：{ex.Message}";
         }
+        finally
+        {
+            _initialConnectionLoading = false;
+            OnPropertyChanged(nameof(IsHistoryLoading));
+            OnPropertyChanged(nameof(ShowHistoryEmpty));
+            OnPropertyChanged(nameof(ShowEndOfHistory));
+        }
     }
 
     [RelayCommand]
@@ -2250,6 +2398,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task RefreshConnectedDataAsync(CancellationToken ct)
     {
+        InvalidateHistoryState(_historyState);
+        InvalidateHistoryState(_trashState);
         await LoadDevicesAsync(silent: true, ct);
         await LoadHistoryAsync(reset: true, ct);
         await RefreshFavoriteGroupsAsync(ct);

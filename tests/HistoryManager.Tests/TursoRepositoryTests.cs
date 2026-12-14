@@ -71,7 +71,7 @@ public sealed class TursoRepositoryTests
     }
 
     [Fact]
-    public async Task HistoryRepository_SoftDelete_ScrubsContentAndSetsDeletedAtInTransaction()
+    public async Task HistoryRepository_SoftDeleteRetainsContentAndPermanentDeleteScrubsIt()
     {
         var fakeClient = new RecordingTursoClient();
         var connProvider = new StaticConnectionProvider();
@@ -85,9 +85,16 @@ public sealed class TursoRepositoryTests
         Assert.Equal(2, fakeClient.LastTransactionStatements.Count);
         Assert.All(fakeClient.LastTransactionStatements, s =>
         {
-            Assert.Contains("url = NULL, title = NULL, domain = NULL, duration_us = NULL, deleted_at = ?", s.Sql);
+            Assert.Contains("SET deleted_at = ?, is_recoverable = 1", s.Sql);
             Assert.Contains("deleted_at IS NULL", s.Sql);
         });
+        await historyRepo.RestoreAsync(["v1"]);
+        Assert.Contains("deleted_at = NULL, is_recoverable = 0", Assert.Single(fakeClient.LastTransactionStatements!).Sql);
+        await historyRepo.DeletePermanentlyAsync(["v2"]);
+        var permanent = Assert.Single(fakeClient.LastTransactionStatements!).Sql;
+        Assert.Contains("url = NULL, title = NULL, domain = NULL, duration_us = NULL", permanent);
+        Assert.Contains("is_recoverable = 0", permanent);
+        Assert.Contains("deleted_at IS NOT NULL", permanent);
     }
 
     [Fact]

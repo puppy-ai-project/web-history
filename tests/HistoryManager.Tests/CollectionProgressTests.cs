@@ -7,6 +7,21 @@ namespace HistoryManager.Tests;
 public class CollectionProgressTests
 {
     [Fact]
+    public void DisplayedProgressIncludesFullSyncOnly()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm-progress-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new CollectionProgressStore(path);
+            store.Update(new("chrome", "Default", true, 2, false, false));
+            store.Update(new("safari", "Default", false, 3, false, false));
+            Assert.Equal(2, store.Read().Count);
+            Assert.Equal("chrome", Assert.Single(store.ReadFullSync()).Browser);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Fact]
     public void InitialSyncProgressSurvivesBatchesAndRetryWithoutDoubleCounting()
     {
         var path = Path.Combine(Path.GetTempPath(), $"hm-progress-{Guid.NewGuid():N}.json");

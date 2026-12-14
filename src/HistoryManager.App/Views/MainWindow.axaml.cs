@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private double _lastNormalHeight = 760;
     private bool _hasOpened;
     private CancellationTokenSource? _boundsSaveCts;
+    private ItemsControl? _historyDayGroupsControl;
 
     public bool AllowClose { get; set; }
 
@@ -368,8 +369,9 @@ public partial class MainWindow : Window
 
     private void OnHistoryScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        var scrollViewer = this.FindControl<ScrollViewer>("HistoryScrollViewer");
-        var dayGroupsControl = this.FindControl<ItemsControl>("DayGroupsControl");
+        var scrollViewer = sender as ScrollViewer;
+        if (scrollViewer is null || !scrollViewer.IsEffectivelyVisible) return;
+        var dayGroupsControl = _historyDayGroupsControl ??= this.FindControl<ItemsControl>("DayGroupsControl");
         if (scrollViewer is null || dayGroupsControl is null || _viewModel.HistoryDayGroups.Count == 0)
         {
             _viewModel.IsStickyHeaderVisible = false;
@@ -419,5 +421,14 @@ public partial class MainWindow : Window
                 _ = _viewModel.TryLoadMoreHistoryAsync();
             }
         }
+    }
+
+    private void OnTrashScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible || e.OffsetDelta.Y <= 0 ||
+            scroll.Extent.Height <= scroll.Viewport.Height + 10 || !_viewModel.TrashHasMore ||
+            _viewModel.IsTrashLoading || _viewModel.IsTrashLoadingMore) return;
+        if (scroll.Extent.Height - (scroll.Offset.Y + scroll.Viewport.Height) <= 180)
+            _ = _viewModel.LoadMoreTrashCommand.ExecuteAsync(null);
     }
 }

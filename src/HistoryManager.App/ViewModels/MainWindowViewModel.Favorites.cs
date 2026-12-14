@@ -160,7 +160,13 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private bool _isLoadingFavorites;
 
+    private bool _isResettingFavorites;
+
     public bool IsFavoritesEmpty => FavoriteItems.Count == 0 && !IsLoadingFavorites;
+    public bool IsFavoritesInitialLoading => IsLoadingFavorites && (_isResettingFavorites || FavoriteItems.Count == 0);
+    public bool IsFavoritesLoadingMore => IsLoadingFavorites && !_isResettingFavorites && FavoriteItems.Count > 0;
+    public bool ShowFavoritesContent => !IsFavoritesEmpty && !IsFavoritesInitialLoading;
+    public bool ShowLoadMoreFavoritesButton => HasMoreFavorites && !IsLoadingFavorites;
     public string VisibleFavoritesCountLabel => TotalFavoritesCount > FavoriteItems.Count
         ? $"共 {TotalFavoritesCount:N0} 条收藏（已加载 {FavoriteItems.Count:N0}）"
         : $"共 {TotalFavoritesCount:N0} 条收藏";
@@ -249,7 +255,15 @@ public partial class MainWindowViewModel
 
     partial void OnIsFavFilterPanelExpandedChanged(bool value) => OnPropertyChanged(nameof(FavFilterToggleLabel));
     partial void OnTotalFavoritesCountChanged(long value) => OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
-    partial void OnIsLoadingFavoritesChanged(bool value) => OnPropertyChanged(nameof(IsFavoritesEmpty));
+    partial void OnHasMoreFavoritesChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreFavoritesButton));
+    partial void OnIsLoadingFavoritesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsFavoritesEmpty));
+        OnPropertyChanged(nameof(IsFavoritesInitialLoading));
+        OnPropertyChanged(nameof(IsFavoritesLoadingMore));
+        OnPropertyChanged(nameof(ShowFavoritesContent));
+        OnPropertyChanged(nameof(ShowLoadMoreFavoritesButton));
+    }
     partial void OnFavSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasFavFilters));
     partial void OnFavSelectedGroupFilterChanged(GroupFilterOption? value) => OnPropertyChanged(nameof(HasFavFilters));
     partial void OnFavSelectedBrowserFilterChanged(string value) => OnPropertyChanged(nameof(HasFavFilters));
@@ -383,6 +397,7 @@ public partial class MainWindowViewModel
         if (_favoriteRepository is null || !IsConnected) return;
         if (IsLoadingFavorites) return;
 
+        _isResettingFavorites = reset;
         IsLoadingFavorites = true;
         try
         {
@@ -433,6 +448,7 @@ public partial class MainWindowViewModel
             _nextFavoritesCursor = page.NextCursor;
             HasMoreFavorites = page.HasMore;
             OnPropertyChanged(nameof(IsFavoritesEmpty));
+            OnPropertyChanged(nameof(ShowFavoritesContent));
             OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
         }
         catch (Exception ex)
@@ -441,6 +457,7 @@ public partial class MainWindowViewModel
         }
         finally
         {
+            _isResettingFavorites = false;
             IsLoadingFavorites = false;
         }
     }
@@ -703,6 +720,7 @@ public partial class MainWindowViewModel
                         UpdateFavoriteRowBorders();
                         TotalFavoritesCount = Math.Max(FavoriteItems.Count, TotalFavoritesCount - 1);
                         OnPropertyChanged(nameof(IsFavoritesEmpty));
+                        OnPropertyChanged(nameof(ShowFavoritesContent));
                         OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
                     }
 
@@ -777,6 +795,7 @@ public partial class MainWindowViewModel
                     UpdateFavoriteRowBorders();
                     TotalFavoritesCount = Math.Max(FavoriteItems.Count, TotalFavoritesCount - 1);
                     OnPropertyChanged(nameof(IsFavoritesEmpty));
+                    OnPropertyChanged(nameof(ShowFavoritesContent));
                     OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
 
                     if (!string.IsNullOrWhiteSpace(item.VisitId))

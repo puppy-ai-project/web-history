@@ -3,7 +3,9 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using HistoryManager.App;
+using HistoryManager.App.Controls;
 using HistoryManager.App.ViewModels;
 using HistoryManager.App.Views;
 using HistoryManager.Core.Models;
@@ -24,6 +26,297 @@ public static class TestAppBuilder
 
 public sealed class MainWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task LoadingMoreAppendsToExistingGroupsInHistoryAndTrash()
+    {
+        var history = new TestHistory();
+        history.QueryOverride = query => Task.FromResult(query.Cursor is null
+            ? new PagedResult<Visit>([MakeVisit(query.Trash ? "t1" : "h1", query.Trash)], new HistoryCursor(1, "1"), true)
+            : new PagedResult<Visit>([MakeVisit(query.Trash ? "t2" : "h2", query.Trash)], null, false));
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        var originalGroup = Assert.Single(vm.HistoryDayGroups);
+        var firstItem = Assert.Single(originalGroup.Items);
+        await vm.TryLoadMoreHistoryAsync();
+        Assert.Same(originalGroup, Assert.Single(vm.HistoryDayGroups));
+        Assert.Equal(2, originalGroup.Items.Count);
+        Assert.Equal(new Thickness(0, 0, 0, 1), firstItem.RowBorderThickness);
+        Assert.Equal(new Thickness(0), originalGroup.Items[^1].RowBorderThickness);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        var trashGroup = Assert.Single(vm.TrashDayGroups);
+        await vm.LoadMoreTrashCommand.ExecuteAsync(null);
+        Assert.Same(trashGroup, Assert.Single(vm.TrashDayGroups));
+        Assert.Equal(2, trashGroup.Items.Count);
+    }
+
+    [AvaloniaFact]
+    public void HistoryAndTrashHaveIndependentPageControls()
+    {
+        var vm = CreateTestViewModel(PlatformKind.MacOS);
+        var window = new MainWindow(vm);
+        window.Show();
+        window.UpdateLayout();
+        var history = window.FindControl<Grid>("HistoryListPage")!;
+        var trash = window.FindControl<Grid>("TrashListPage")!;
+        var historyScroll = history.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Name == "HistoryScrollViewer");
+        vm.SelectedNavIndex = 5;
+        window.UpdateLayout();
+        var trashScroll = trash.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Name == "TrashScrollViewer");
+        Assert.NotSame(historyScroll, trashScroll);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ListLoadingSkeletonsAndLoadMorePillsBindToLoadingStates()
+    {
+        var vm = CreateTestViewModel(PlatformKind.MacOS);
+        var window = new MainWindow(vm);
+        window.Show();
+        window.UpdateLayout();
+
+        var historySkeleton = window.FindControl<ListLoadingSkeleton>("HistoryLoadingSkeleton");
+        var historyMore = window.FindControl<LoadingMorePill>("HistoryLoadingMorePill");
+        var trashSkeleton = window.FindControl<ListLoadingSkeleton>("TrashLoadingSkeleton");
+        var trashMore = window.FindControl<LoadingMorePill>("TrashLoadingMorePill");
+        var favoritesSkeleton = window.FindControl<ListLoadingSkeleton>("FavoritesLoadingSkeleton");
+        var favoritesMore = window.FindControl<LoadingMorePill>("FavoritesLoadingMorePill");
+
+        Assert.NotNull(historySkeleton);
+        Assert.NotNull(historyMore);
+        Assert.NotNull(trashSkeleton);
+        Assert.NotNull(trashMore);
+        Assert.NotNull(favoritesSkeleton);
+        Assert.NotNull(favoritesMore);
+
+        // 历史记录加载态与加载更多状态切换
+        vm.IsSearching = true;
+        window.UpdateLayout();
+        Assert.True(historySkeleton!.IsVisible);
+        Assert.False(historyMore!.IsVisible);
+
+        vm.IsSearching = false;
+        vm.IsLoadingMore = true;
+        window.UpdateLayout();
+        Assert.True(historyMore.IsVisible);
+
+        vm.IsLoadingMore = false;
+        window.UpdateLayout();
+        Assert.False(historyMore.IsVisible);
+
+        // 回收站加载与加载更多状态切换
+        vm.IsTrashLoading = true;
+        vm.TrashHasMore = true;
+        window.UpdateLayout();
+        Assert.True(trashSkeleton!.IsVisible);
+        Assert.False(vm.ShowLoadMoreTrashButton);
+
+        vm.IsTrashLoading = false;
+        vm.IsTrashLoadingMore = true;
+        window.UpdateLayout();
+        Assert.False(trashSkeleton.IsVisible);
+        Assert.True(trashMore!.IsVisible);
+        Assert.False(vm.ShowLoadMoreTrashButton);
+
+        vm.IsTrashLoadingMore = false;
+        window.UpdateLayout();
+        Assert.False(trashMore.IsVisible);
+        Assert.True(vm.ShowLoadMoreTrashButton);
+
+        // 收藏列表首次加载态显示骨架屏（不显示时间列）
+        Assert.False(favoritesSkeleton!.ShowTimeColumn);
+        vm.IsLoadingFavorites = true;
+        window.UpdateLayout();
+        Assert.True(vm.IsFavoritesInitialLoading);
+        Assert.True(favoritesSkeleton.IsVisible);
+        Assert.False(vm.ShowFavoritesContent);
+
+        vm.IsLoadingFavorites = false;
+        window.UpdateLayout();
+        Assert.False(favoritesSkeleton.IsVisible);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ReturningToHistoryAfterVisitingAnotherPageNeverShowsTrashItems()
+    {
+        var history = new TestHistory();
+        history.QueryOverride = query => Task.FromResult(new PagedResult<Visit>([MakeVisit(query.Trash ? "trash" : "history", query.Trash)], null, false));
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        Assert.Equal("trash", Assert.Single(vm.TrashItems).Id);
+        var queries = history.Queries;
+        await vm.SelectFavoritesTabCommand.ExecuteAsync(null);
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.Equal("history", Assert.Single(vm.HistoryItems).Id);
+        Assert.Equal(queries, history.Queries);
+    }
+
+    [AvaloniaFact]
+    public async Task HistoryAndTrashKeepIndependentResultsAndFiltersWithoutReloading()
+    {
+        var history = new TestHistory();
+        history.QueryOverride = query => Task.FromResult(new PagedResult<Visit>([MakeVisit(query.Trash ? "trash" : "history", query.Trash)], null, false));
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        vm.SearchQuery = "history filter";
+        vm.ExecuteSearchCommand.Execute(null);
+        var historyItems = vm.HistoryItems;
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        Assert.NotSame(historyItems, vm.TrashItems);
+        Assert.Equal("", vm.TrashSearchQuery);
+        vm.TrashSearchQuery = "trash filter";
+        await vm.SearchTrashCommand.ExecuteAsync(null);
+        var trashItems = vm.TrashItems;
+        var count = history.Queries;
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.Same(historyItems, vm.HistoryItems);
+        Assert.Equal("history filter", vm.SearchQuery);
+        Assert.Equal("history", Assert.Single(vm.HistoryItems).Id);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        Assert.Same(trashItems, vm.TrashItems);
+        Assert.Equal("trash filter", vm.TrashSearchQuery);
+        Assert.Equal("trash", Assert.Single(vm.TrashItems).Id);
+        Assert.Equal(count, history.Queries);
+    }
+
+    [AvaloniaFact]
+    public async Task LateTrashQueryCannotReplaceHistoryAfterSwitchingPages()
+    {
+        var history = new TestHistory();
+        var trashStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var trashResult = new TaskCompletionSource<PagedResult<Visit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        history.QueryOverride = query =>
+        {
+            if (!query.Trash) return Task.FromResult(new PagedResult<Visit>([MakeVisit("history", false)], null, false));
+            trashStarted.TrySetResult();
+            return trashResult.Task;
+        };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        var trashLoad = vm.SelectTrashTabCommand.ExecuteAsync(null);
+        await trashStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        trashResult.TrySetResult(new PagedResult<Visit>([MakeVisit("trash", true)], null, false));
+        await trashLoad;
+        Assert.True(vm.IsHistoryTabVisible);
+        Assert.Equal("history", Assert.Single(vm.HistoryItems).Id);
+        var queries = history.Queries;
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        Assert.Equal("trash", Assert.Single(vm.TrashItems).Id);
+        Assert.Equal(queries, history.Queries);
+    }
+
+    [AvaloniaFact]
+    public async Task RestoringFromTrashInvalidatesHistoryButOrdinaryNavigationDoesNot()
+    {
+        var history = new TestHistory();
+        history.QueryOverride = query => Task.FromResult(new PagedResult<Visit>([MakeVisit(query.Trash ? "trash" : "history", query.Trash)], null, false));
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        vm.RestoreTrashItemCommand.Execute(Assert.Single(vm.TrashItems));
+        await vm.ConfirmModalOkCommand.ExecuteAsync(null);
+        var before = history.Queries;
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.Equal(before + 1, history.Queries);
+        Assert.False(history.LastQuery!.Trash);
+        before = history.Queries;
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.Equal(before, history.Queries);
+    }
+
+    private static Visit MakeVisit(string id, bool deleted) => new(id, "d", "chrome", "p", "g", 1, "1", 1, "https://example.com", id, "example.com", null, VisitSourceType.Local, 1, deleted ? 2 : null);
+
+    [AvaloniaFact]
+    public async Task EmptyListShowsLoadingOnFirstQueryAndUsesCacheWhenReturningFromTrash()
+    {
+        var history = new TestHistory();
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        Assert.True(vm.IsHistoryLoading);
+        Assert.False(vm.ShowHistoryEmpty);
+        await vm.LoadSavedConnectionAsync();
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        history.QueryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        history.QueryRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connecting = vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await history.QueryStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(vm.IsHistoryLoading);
+        Assert.False(vm.ShowHistoryEmpty);
+        history.QueryRelease.TrySetResult();
+        await connecting;
+        Assert.True(vm.ShowHistoryEmpty);
+        history.QueryRelease = null;
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        var queries = history.Queries;
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.Equal(queries, history.Queries);
+        Assert.False(vm.IsHistoryLoading);
+        Assert.True(vm.ShowHistoryEmpty);
+    }
+
+    [AvaloniaFact]
+    public async Task TrashRestoreRequiresConfirmationAndDisplaysDeletionTime()
+    {
+        var history = new TestHistory();
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        var visit = new Visit("v", "d", "chrome", "p", "g", 1, "1", 1, "https://example.com", "Example", "example.com", null, VisitSourceType.Local, 1, 2_000_000);
+        var item = new VisitItemViewModel(visit, "test");
+        Assert.True(item.HasDeletedTime);
+        Assert.Equal(HistoryManager.Core.Rules.TimestampConverter.ToLocalDateTimeOffset(visit.DeletedAtUtcUs!.Value).ToString("yyyy-MM-dd HH:mm:ss"), item.DeletedTimeLabel);
+        vm.RestoreTrashItemCommand.Execute(item);
+        Assert.True(vm.IsConfirmModalVisible);
+        Assert.Equal(0, history.Restores);
+        await vm.ConfirmModalOkCommand.ExecuteAsync(null);
+        Assert.Equal(1, history.Restores);
+        item.IsSelected = true;
+        vm.TrashItems.Add(item);
+        vm.RestoreSelectedTrashCommand.Execute(null);
+        Assert.True(vm.IsConfirmModalVisible);
+        Assert.Equal(1, history.Restores);
+        vm.CancelConfirmModalCommand.Execute(null);
+        Assert.Equal(1, history.Restores);
+    }
+
+    [AvaloniaFact]
+    public async Task TrashNavigationLoadsDeletedRecordsAndHistoryNavigationRestoresNormalQuery()
+    {
+        var history = new TestHistory();
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+        Assert.True(vm.IsTrashTabVisible);
+        Assert.True(history.LastQuery!.Trash);
+        vm.DeletedStartDate = new DateTime(2026, 12, 1);
+        vm.DeletedEndDate = new DateTime(2026, 12, 3);
+        await vm.SearchTrashCommand.ExecuteAsync(null);
+        Assert.NotNull(history.LastQuery!.DeletedFromUtcUs);
+        Assert.NotNull(history.LastQuery!.DeletedBeforeUtcUs);
+        var queries = history.Queries;
+        await vm.SelectHistoryTabCommand.ExecuteAsync(null);
+        Assert.True(vm.IsHistoryTabVisible);
+        Assert.Equal(queries, history.Queries);
+    }
+
     [AvaloniaFact]
     public async Task SuccessfulConnectionReloadsDevicesHistoryAndFavoritesWhileBusy()
     {
@@ -70,11 +363,18 @@ public sealed class MainWindowHeadlessTests
     private sealed class TestHistory : IHistoryRepository
     {
         public int Queries;
+        public int Restores;
+        public HistoryQuery? LastQuery;
+        public TaskCompletionSource? QueryStarted;
+        public TaskCompletionSource? QueryRelease;
+        public Func<HistoryQuery, Task<PagedResult<Visit>>>? QueryOverride;
         public Task InitializeSchemaAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) { Queries++; return Task.FromResult(new PagedResult<Visit>([], null, false)); }
+        public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) { Queries++; LastQuery = query; QueryStarted?.TrySetResult(); if (QueryRelease is not null) await QueryRelease.Task.WaitAsync(ct); return QueryOverride is null ? new PagedResult<Visit>([], null, false) : await QueryOverride(query); }
         public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task CommitCollectorBatchAsync(string id, string browser, string profile, CollectorProfileState state, IReadOnlyList<Visit> visits, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) { Restores++; return Task.FromResult(ids.Count); }
+        public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
     }
     private sealed class TestFavorites : IFavoriteRepository
     {

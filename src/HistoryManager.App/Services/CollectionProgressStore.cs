@@ -26,6 +26,8 @@ public sealed class CollectionProgressStore
         catch (DirectoryNotFoundException) { return []; }
     }
 
+    public IReadOnlyList<Entry> ReadFullSync() => Read().Where(entry => entry.IsInitial).ToList();
+
     public void Update(ProfileSyncProgress progress)
     {
         var entries = Read().ToList();
