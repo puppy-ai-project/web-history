@@ -287,6 +287,20 @@ public sealed class TursoHistoryRepository : IHistoryRepository
     public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default) =>
         UpdateTrashAsync(visitIds, "UPDATE visits SET url = NULL, title = NULL, domain = NULL, duration_us = NULL, is_recoverable = 0 WHERE id = ? AND deleted_at IS NOT NULL AND is_recoverable = 1", ct);
 
+    public async Task<int> EmptyTrashAsync(CancellationToken ct = default)
+    {
+        var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
+        var results = await _client.ExecutePipelineAsync(
+            uri,
+            token,
+            [
+                new TursoStatement(
+                    "UPDATE visits SET url = NULL, title = NULL, domain = NULL, duration_us = NULL, is_recoverable = 0 WHERE deleted_at IS NOT NULL AND is_recoverable = 1")
+            ],
+            ct);
+        return (int)(results.FirstOrDefault()?.AffectedRowCount ?? 0);
+    }
+
     private async Task<int> UpdateTrashAsync(IReadOnlyList<string> visitIds, string sql, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(visitIds);

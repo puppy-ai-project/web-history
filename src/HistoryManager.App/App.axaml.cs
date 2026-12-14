@@ -123,6 +123,8 @@ public partial class App : Application
                 mainWindow.Height = saved.WindowHeight.Value;
             if (saved.IsWindowMaximized)
                 mainWindow.WindowState = WindowState.Maximized;
+            if (mainWindow.DataContext is MainWindowViewModel vm)
+                vm.ApplySavedFilterPanelStates(saved.HistoryFilterExpanded, saved.FavoritesFilterExpanded);
         }
         catch
         {

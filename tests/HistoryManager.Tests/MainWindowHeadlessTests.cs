@@ -140,6 +140,89 @@ public sealed class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public void ScrollToTopButtonsAttachToListsAndToggleShownClass()
+    {
+        var vm = CreateTestViewModel(PlatformKind.MacOS);
+        var window = new MainWindow(vm);
+        window.Show();
+        window.UpdateLayout();
+
+        var historyTop = window.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
+        var trashTop = window.FindControl<ScrollToTopButton>("TrashScrollToTopButton");
+        var favTop = window.FindControl<ScrollToTopButton>("FavoritesScrollToTopButton");
+
+        Assert.NotNull(historyTop);
+        Assert.NotNull(trashTop);
+        Assert.NotNull(favTop);
+
+        Assert.NotNull(historyTop!.TargetScrollViewer);
+        Assert.NotNull(trashTop!.TargetScrollViewer);
+        Assert.NotNull(favTop!.TargetScrollViewer);
+        Assert.NotSame(historyTop.TargetScrollViewer, trashTop.TargetScrollViewer);
+        Assert.NotSame(historyTop.TargetScrollViewer, favTop.TargetScrollViewer);
+
+        var shell = historyTop.FindControl<Border>("ShellBorder");
+        Assert.NotNull(shell);
+        Assert.False(historyTop.IsShown);
+        Assert.DoesNotContain("shown", shell!.Classes);
+        Assert.False(shell.IsHitTestVisible);
+
+        historyTop.IsShown = true;
+        window.UpdateLayout();
+        Assert.Contains("shown", shell.Classes);
+        Assert.True(shell.IsHitTestVisible);
+
+        historyTop.IsShown = false;
+        window.UpdateLayout();
+        Assert.DoesNotContain("shown", shell.Classes);
+        Assert.False(shell.IsHitTestVisible);
+
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task EmptyTrashRequiresTypingOneToConfirm()
+    {
+        var history = new TestHistory();
+        var trashRecords = new List<Visit> { MakeVisit("t1", deleted: true) };
+        history.QueryOverride = query => Task.FromResult(new PagedResult<Visit>(
+            query.Trash ? trashRecords.ToList() : [],
+            null,
+            false,
+            TotalCount: query.Trash ? trashRecords.Count : 0));
+        history.OnEmptyTrash = () => trashRecords.Clear();
+
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(), historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        await vm.SelectTrashTabCommand.ExecuteAsync(null);
+
+        Assert.True(vm.CanEmptyTrash);
+        vm.EmptyTrashCommand.Execute(null);
+        Assert.True(vm.IsConfirmModalVisible);
+        Assert.True(vm.ShowConfirmTextInput);
+        Assert.False(vm.CanConfirmModalOk);
+        Assert.False(vm.ConfirmModalOkCommand.CanExecute(null));
+
+        // 输入非 1 不可确认
+        vm.ConfirmModalInputText = "2";
+        Assert.False(vm.CanConfirmModalOk);
+        Assert.False(vm.ConfirmModalOkCommand.CanExecute(null));
+
+        // 输入 1 允许确认并清空回收站
+        vm.ConfirmModalInputText = "1";
+        Assert.True(vm.CanConfirmModalOk);
+        Assert.True(vm.ConfirmModalOkCommand.CanExecute(null));
+
+        await vm.ConfirmModalOkCommand.ExecuteAsync(null);
+        Assert.Equal(1, history.EmptyTrashCalls);
+        Assert.False(vm.IsConfirmModalVisible);
+        Assert.Empty(vm.TrashItems);
+        Assert.False(vm.CanEmptyTrash);
+    }
+
+    [AvaloniaFact]
     public async Task ReturningToHistoryAfterVisitingAnotherPageNeverShowsTrashItems()
     {
         var history = new TestHistory();
@@ -364,6 +447,8 @@ public sealed class MainWindowHeadlessTests
     {
         public int Queries;
         public int Restores;
+        public int EmptyTrashCalls;
+        public Action? OnEmptyTrash;
         public HistoryQuery? LastQuery;
         public TaskCompletionSource? QueryStarted;
         public TaskCompletionSource? QueryRelease;
@@ -375,6 +460,7 @@ public sealed class MainWindowHeadlessTests
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) { Restores++; return Task.FromResult(ids.Count); }
         public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> EmptyTrashAsync(CancellationToken ct = default) { EmptyTrashCalls++; OnEmptyTrash?.Invoke(); return Task.FromResult(1); }
     }
     private sealed class TestFavorites : IFavoriteRepository
     {
@@ -469,6 +555,30 @@ public sealed class MainWindowHeadlessTests
         Assert.False(vm.ShowPermissionBanner);
     }
 
+    [AvaloniaFact]
+    public async Task FilterPanelExpandedStatesPersistAndRestoreOnStartup()
+    {
+        var settingsStore = new InMemorySettingsStore();
+        var vm1 = CreateTestViewModel(PlatformKind.MacOS, settingsOverride: settingsStore);
+
+        Assert.True(vm1.IsSearchPanelExpanded);
+        Assert.True(vm1.IsFavFilterPanelExpanded);
+
+        vm1.ToggleSearchPanelCommand.Execute(null);
+        vm1.ToggleFavFilterPanelCommand.Execute(null);
+        await vm1.PersistFilterPanelStatesAsync();
+
+        var saved = await settingsStore.LoadAsync();
+        Assert.False(saved.HistoryFilterExpanded);
+        Assert.False(saved.FavoritesFilterExpanded);
+
+        var vm2 = CreateTestViewModel(PlatformKind.MacOS, settingsOverride: settingsStore);
+        await vm2.LoadSavedConnectionAsync();
+
+        Assert.False(vm2.IsSearchPanelExpanded);
+        Assert.False(vm2.IsFavFilterPanelExpanded);
+    }
+
     private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery
     {
         public bool Accessible;
@@ -477,12 +587,13 @@ public sealed class MainWindowHeadlessTests
     }
 
     private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind, Core.Interfaces.IBrowserDiscovery? discoveryOverride = null,
-        IDeviceRepository? deviceOverride = null, IHistoryRepository? historyOverride = null, IFavoriteRepository? favoriteOverride = null, ICloudStorageProvider? providerOverride = null)
+        IDeviceRepository? deviceOverride = null, IHistoryRepository? historyOverride = null, IFavoriteRepository? favoriteOverride = null, ICloudStorageProvider? providerOverride = null,
+        IConnectionSettingsStore? settingsOverride = null)
     {
         var platform = new DefaultWindowPlatform(platformKind);
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
         var registry = new Infrastructure.Turso.CloudProviderRegistry([providerOverride ?? new Infrastructure.Turso.TursoCloudStorageProvider(turso)]);
-        var settings = new InMemorySettingsStore();
+        var settings = settingsOverride ?? new InMemorySettingsStore();
         var creds = new InMemoryCredentialStore();
         var connProvider = new Infrastructure.Turso.SavedTursoConnectionProvider(settings, creds);
         var deviceRepo = deviceOverride ?? new Infrastructure.Turso.TursoDeviceRepository(turso, connProvider);

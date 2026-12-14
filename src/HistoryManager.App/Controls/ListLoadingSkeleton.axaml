@@ -9,10 +9,15 @@
       <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
         <Panel Width="16" Height="16" VerticalAlignment="Center">
           <Ellipse Width="16" Height="16"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
                    Stroke="{DynamicResource OutlineVariantSoftBrush}"
                    StrokeThickness="2" />
           <Arc Classes="loading-spinner"
                Width="16" Height="16"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center"
+               Stretch="None"
                StartAngle="0"
                SweepAngle="105"
                Stroke="{DynamicResource PrimaryBrush}"

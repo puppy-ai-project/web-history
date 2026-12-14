@@ -1071,8 +1071,53 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private bool _suppressFilterExpandPersist;
+
     partial void OnIsSearchPanelExpandedChanged(bool value)
-        => OnPropertyChanged(nameof(SearchPanelToggleLabel));
+    {
+        OnPropertyChanged(nameof(SearchPanelToggleLabel));
+        if (!_suppressFilterExpandPersist)
+        {
+            _ = PersistFilterPanelStatesAsync();
+        }
+    }
+
+    internal void ApplySavedFilterPanelStates(bool historyExpanded, bool favoritesExpanded)
+    {
+        _suppressFilterExpandPersist = true;
+        try
+        {
+            IsSearchPanelExpanded = historyExpanded;
+            IsFavFilterPanelExpanded = favoritesExpanded;
+        }
+        finally
+        {
+            _suppressFilterExpandPersist = false;
+        }
+    }
+
+    public async Task PersistFilterPanelStatesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var current = await _settingsStore.LoadAsync(ct);
+            if (current.HistoryFilterExpanded == IsSearchPanelExpanded &&
+                current.FavoritesFilterExpanded == IsFavFilterPanelExpanded)
+            {
+                return;
+            }
+
+            await _settingsStore.SaveAsync(current with
+            {
+                HistoryFilterExpanded = IsSearchPanelExpanded,
+                FavoritesFilterExpanded = IsFavFilterPanelExpanded
+            }, ct);
+        }
+        catch
+        {
+            // Non-fatal local UI state persistence
+        }
+    }
 
     [RelayCommand]
     private void ToggleSearchPanel() => IsSearchPanelExpanded = !IsSearchPanelExpanded;
@@ -2190,6 +2235,7 @@ public partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(BackgroundToggleLabel));
             OnPropertyChanged(nameof(IsBackgroundActive));
             ThemeMode = settings.ThemeMode is "light" or "dark" ? settings.ThemeMode : "system";
+            ApplySavedFilterPanelStates(settings.HistoryFilterExpanded, settings.FavoritesFilterExpanded);
             SelectedCloudProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
 
             // Explicit opt-in; an absent setting does not register a login item.

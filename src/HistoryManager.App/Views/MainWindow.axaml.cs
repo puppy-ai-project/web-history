@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using HistoryManager.App.Controls;
 using HistoryManager.App.ViewModels;
 
 namespace HistoryManager.App.Views;
@@ -20,7 +21,11 @@ public partial class MainWindow : Window
     private double _lastNormalHeight = 760;
     private bool _hasOpened;
     private CancellationTokenSource? _boundsSaveCts;
+    private const double ScrollToTopThreshold = 240;
     private ItemsControl? _historyDayGroupsControl;
+    private ScrollToTopButton? _historyScrollToTopButton;
+    private ScrollToTopButton? _trashScrollToTopButton;
+    private ScrollToTopButton? _favoritesScrollToTopButton;
 
     public bool AllowClose { get; set; }
 
@@ -371,6 +376,13 @@ public partial class MainWindow : Window
     {
         var scrollViewer = sender as ScrollViewer;
         if (scrollViewer is null || !scrollViewer.IsEffectivelyVisible) return;
+
+        var backToTop = _historyScrollToTopButton ??= this.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
+        if (backToTop is not null)
+        {
+            backToTop.IsShown = scrollViewer.Offset.Y > ScrollToTopThreshold;
+        }
+
         var dayGroupsControl = _historyDayGroupsControl ??= this.FindControl<ItemsControl>("DayGroupsControl");
         if (scrollViewer is null || dayGroupsControl is null || _viewModel.HistoryDayGroups.Count == 0)
         {
@@ -425,10 +437,29 @@ public partial class MainWindow : Window
 
     private void OnTrashScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible || e.OffsetDelta.Y <= 0 ||
+        if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible) return;
+
+        var backToTop = _trashScrollToTopButton ??= this.FindControl<ScrollToTopButton>("TrashScrollToTopButton");
+        if (backToTop is not null)
+        {
+            backToTop.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+        }
+
+        if (e.OffsetDelta.Y <= 0 ||
             scroll.Extent.Height <= scroll.Viewport.Height + 10 || !_viewModel.TrashHasMore ||
             _viewModel.IsTrashLoading || _viewModel.IsTrashLoadingMore) return;
         if (scroll.Extent.Height - (scroll.Offset.Y + scroll.Viewport.Height) <= 180)
             _ = _viewModel.LoadMoreTrashCommand.ExecuteAsync(null);
+    }
+
+    private void OnFavoritesScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible) return;
+
+        var backToTop = _favoritesScrollToTopButton ??= this.FindControl<ScrollToTopButton>("FavoritesScrollToTopButton");
+        if (backToTop is not null)
+        {
+            backToTop.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+        }
     }
 }

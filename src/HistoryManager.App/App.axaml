@@ -98,6 +98,121 @@
       <Setter Property="Foreground" Value="{DynamicResource PrimaryContainerBrush}" />
     </Style>
 
+    <!-- Modern Toolbar Action Buttons (List Page Top-Right) -->
+    <Style Selector="Button.toolbar-btn">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="11,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.toolbar-btn PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn:pointerover PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.toolbar-btn:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+
+    <!-- Toolbar Button: Active State (Expanded Filter / Batch Mode On) -->
+    <Style Selector="Button.toolbar-btn.active">
+      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.active PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.active:pointerover PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+
+    <!-- Toolbar Button: Danger State (Empty Trash) -->
+    <Style Selector="Button.toolbar-btn.danger">
+      <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger:pointerover PathIcon">
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-btn.danger:disabled PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
+
+    <!-- Toolbar Primary Button (Refresh / Scan) -->
+    <Style Selector="Button.toolbar-primary">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.toolbar-primary PathIcon">
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.toolbar-primary:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Button.toolbar-primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+    </Style>
+
     <!-- Filter Chip -->
     <Style Selector="Button.chip">
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
@@ -361,6 +476,13 @@
     </Style>
     <Style Selector="Button.danger-solid:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource OnErrorContainerBrush}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.danger-solid:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.danger-solid:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
 
@@ -731,7 +853,7 @@
       </Style.Animations>
     </Style>
     <Style Selector="Arc.loading-spinner">
-      <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
       <Style.Animations>
         <Animation Duration="0:0:0.85" IterationCount="Infinite">
           <KeyFrame Cue="0%">
@@ -750,6 +872,61 @@
       <Setter Property="CornerRadius" Value="999" />
       <Setter Property="Padding" Value="14,7" />
       <Setter Property="BoxShadow" Value="0 2 10 0 #120F172A" />
+    </Style>
+
+    <!-- Floating Scroll-To-Top Container & Button (Clean Translucent Glass) -->
+    <Style Selector="Border.scroll-top-shell">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource GlassSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BoxShadow" Value="0 4 14 -2 #1F0F172A" />
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Setter Property="RenderTransform" Value="translateY(10px) scale(0.9)" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.scroll-top-shell.shown">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+      <Setter Property="RenderTransform" Value="translateY(0px) scale(1)" />
+    </Style>
+    <Style Selector="Border.scroll-top-shell.shown:pointerover">
+      <Setter Property="Background" Value="{DynamicResource GlassSurfaceHoverBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderHoverBrush}" />
+      <Setter Property="BoxShadow" Value="0 6 18 -2 #282563EB" />
+      <Setter Property="RenderTransform" Value="translateY(-1px) scale(1)" />
+    </Style>
+    <Style Selector="Button.scroll-top-fab">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.scroll-top-fab:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.scroll-top-fab:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryContainerBrush}" />
     </Style>
   </Application.Styles>
 
@@ -774,6 +951,12 @@
       <StreamGeometry x:Key="IconFolder">M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z</StreamGeometry>
       <StreamGeometry x:Key="IconRefresh">M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z</StreamGeometry>
       <StreamGeometry x:Key="IconChevronDown">M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z</StreamGeometry>
+      <StreamGeometry x:Key="IconFilter">M4.25,5.61C6.27,8.2 10,13 10,13V19C10,19.55 10.45,20 11,20H13C13.55,20 14,19.55 14,19V13C14,13 17.72,8.2 19.74,5.61C20.25,4.95 19.78,4 18.95,4H5.04C4.21,4 3.74,4.95 4.25,5.61Z</StreamGeometry>
+      <StreamGeometry x:Key="IconChecklist">M3,5H9V11H3V5M5,7V9H7V7H5M11,7H21V9H11V7M11,15H21V17H11V15M5,20L1.5,16.5L2.91,15.09L5,17.17L9.59,12.59L11,14L5,20Z</StreamGeometry>
+      <StreamGeometry x:Key="IconExport">M12,1L8,5H11V14H13V5H16M18,23H6C4.89,23 4,22.1 4,21V9A2,2 0 0,1 6,7H9V9H6V21H18V9H15V7H18A2,2 0 0,1 20,9V21A2,2 0 0,1 18,23Z</StreamGeometry>
+      <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z</StreamGeometry>
+      <StreamGeometry x:Key="IconSearch">M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z</StreamGeometry>
+      <StreamGeometry x:Key="IconBackToTop">M5,4H19V6H5V4M12,8L5.5,14.5L6.92,15.92L11,11.84V20H13V11.84L17.08,15.92L18.5,14.5L12,8Z</StreamGeometry>
       <StreamGeometry x:Key="IconDatabase">M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z</StreamGeometry>
 
       <ResourceDictionary.ThemeDictionaries>
@@ -800,6 +983,16 @@
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#CBD5E1" />
           <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#E2E8F0" />
           <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#EFF3F8" />
+          <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#EBFFFFFF" Offset="0" />
+            <GradientStop Color="#CCF8FAFC" Offset="1" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#FAFFFFFF" Offset="0" />
+            <GradientStop Color="#E8EFF6FF" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="GlassBorderBrush" Color="#99CBD5E1" />
+          <SolidColorBrush x:Key="GlassBorderHoverBrush" Color="#993B82F6" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#DBEAFE" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#475569" />
@@ -845,6 +1038,16 @@
           <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#334155" />
           <SolidColorBrush x:Key="SkeletonBaseBrush" Color="#1E293B" />
           <SolidColorBrush x:Key="SkeletonSubtleBrush" Color="#172033" />
+          <LinearGradientBrush x:Key="GlassSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#D91E293B" Offset="0" />
+            <GradientStop Color="#BA0F172A" Offset="1" />
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="GlassSurfaceHoverBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#EB1E3A5F" Offset="0" />
+            <GradientStop Color="#D9172554" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="GlassBorderBrush" Color="#66475569" />
+          <SolidColorBrush x:Key="GlassBorderHoverBrush" Color="#9960A5FA" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#1E3A5F" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#F1F5F9" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#94A3B8" />

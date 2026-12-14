@@ -16,6 +16,7 @@ public interface IHistoryRepository
     Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default);
     Task<int> RestoreAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default);
     Task<int> DeletePermanentlyAsync(IReadOnlyList<string> visitIds, CancellationToken ct = default);
+    Task<int> EmptyTrashAsync(CancellationToken ct = default);
     Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default);
 }
 
@@ -80,7 +81,9 @@ public sealed record ConnectionSettings(
     double? WindowWidth = null,
     double? WindowHeight = null,
     bool IsWindowMaximized = false,
-    bool? LaunchAtLogin = null);
+    bool? LaunchAtLogin = null,
+    bool HistoryFilterExpanded = true,
+    bool FavoritesFilterExpanded = true);
 
 public interface IConnectionSettingsStore
 {

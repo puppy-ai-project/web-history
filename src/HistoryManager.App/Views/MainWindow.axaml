@@ -364,7 +364,7 @@
                                    Margin="10,0,0,3"
                                    Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                         <Button Classes="nav"
-                                Classes.device-active="{Binding IsDeviceAll}"
+                                Classes.active="{Binding IsDeviceAll}"
                                 IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDeviceFilterCommand}"
                                 CommandParameter="all"
@@ -380,7 +380,7 @@
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:DeviceItemViewModel">
                               <Button Classes="nav"
-                                      Classes.device-active="{Binding IsFilterSelected}"
+                                      Classes.active="{Binding IsFilterSelected}"
                                       IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanExecuteHistorySearch}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectDeviceFilterCommand}"
                                       CommandParameter="{Binding Id}"
@@ -402,7 +402,7 @@
                   <Button Classes="nav" Classes.active="{Binding IsTrashTabVisible}" IsEnabled="{Binding IsConnected}"
                           Command="{Binding SelectTrashTabCommand}" AutomationProperties.Name="回收站">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <PathIcon Data="{StaticResource IconDelete}" Width="15" Height="15" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                      <PathIcon Data="{StaticResource IconDelete}" Width="15" Height="15" Foreground="{DynamicResource ErrorBrush}" />
                       <TextBlock Text="回收站" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
@@ -513,10 +513,38 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                      <Button Classes="secondary" Classes.active="{Binding IsSearchPanelExpanded}" Content="{Binding SearchPanelToggleLabel}" Command="{Binding ToggleSearchPanelCommand}" />
-                      <Button Classes="secondary" Classes.active="{Binding IsBatchMode}" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanExecuteHistorySearch}" />
-                      <Button Classes="secondary" IsVisible="{Binding IsHistoryTabVisible}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
-                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                      <Button Classes="toolbar-btn"
+                              Classes.active="{Binding IsSearchPanelExpanded}"
+                              Command="{Binding ToggleSearchPanelCommand}"
+                              AutomationProperties.Name="{Binding SearchPanelToggleLabel}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconFilter}" Width="12.5" Height="12.5" />
+                          <TextBlock Text="{Binding SearchPanelToggleLabel}" VerticalAlignment="Center" />
+                          <Ellipse Width="6" Height="6"
+                                   Fill="{DynamicResource PrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding HasDateRangeFilter}" />
+                        </StackPanel>
+                      </Button>
+
+                      <Button Classes="toolbar-btn"
+                              Classes.active="{Binding IsBatchMode}"
+                              Command="{Binding ToggleBatchModeCommand}"
+                              IsEnabled="{Binding CanExecuteHistorySearch}"
+                              AutomationProperties.Name="{Binding BatchModeLabel}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconChecklist}" Width="13" Height="13" IsVisible="{Binding !IsBatchMode}" />
+                          <PathIcon Data="{StaticResource IconClose}" Width="11.5" Height="11.5" IsVisible="{Binding IsBatchMode}" />
+                          <TextBlock Text="{Binding BatchModeLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+
+                      <Button Classes="toolbar-btn"
+                              IsVisible="{Binding IsHistoryTabVisible}"
+                              IsEnabled="{Binding !IsBusy}"
+                              AutomationProperties.Name="导出历史记录">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconExport}" Width="12.5" Height="12.5" />
                           <TextBlock Text="导出" VerticalAlignment="Center" />
                           <PathIcon Classes="dropdown-chevron" />
                         </StackPanel>
@@ -527,7 +555,8 @@
                           </MenuFlyout>
                         </Button.Flyout>
                       </Button>
-                      <Button Classes="primary"
+
+                      <Button Classes="toolbar-primary"
                               Width="32" Height="32"
                               Padding="0"
                               Command="{Binding RefreshHistoryCommand}"
@@ -1122,6 +1151,13 @@
                             Command="{Binding ClearVisitSelectionCommand}" />
                   </StackPanel>
                 </Border>
+
+                <!-- Floating Scroll-To-Top Button -->
+                <controls:ScrollToTopButton x:Name="HistoryScrollToTopButton"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Margin="0,0,2,8"
+                                            TargetScrollViewer="{Binding #HistoryScrollViewer}" />
               </Grid>
             </Grid>
 
@@ -1135,8 +1171,29 @@
                       <TextBlock Text="回收站" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
                       <TextBlock Text="{Binding TrashCountLabel}" FontSize="12" VerticalAlignment="Bottom" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="secondary" Content="{Binding TrashBatchModeLabel}" Classes.active="{Binding IsTrashBatchMode}"
-                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding ToggleTrashBatchModeCommand}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Button x:Name="EmptyTrashButton"
+                              Classes="toolbar-btn danger"
+                              IsEnabled="{Binding CanEmptyTrash}"
+                              Command="{Binding EmptyTrashCommand}"
+                              AutomationProperties.Name="清空回收站所有记录">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconDelete}" Width="12.5" Height="12.5" />
+                          <TextBlock Text="清空所有" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                      <Button Classes="toolbar-btn"
+                              Classes.active="{Binding IsTrashBatchMode}"
+                              IsEnabled="{Binding !IsTrashLoading}"
+                              Command="{Binding ToggleTrashBatchModeCommand}"
+                              AutomationProperties.Name="{Binding TrashBatchModeLabel}">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconChecklist}" Width="13" Height="13" IsVisible="{Binding !IsTrashBatchMode}" />
+                          <PathIcon Data="{StaticResource IconClose}" Width="11.5" Height="11.5" IsVisible="{Binding IsTrashBatchMode}" />
+                          <TextBlock Text="{Binding TrashBatchModeLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
                   </Grid>
                   <TextBlock IsVisible="{Binding HasTrashError}" Text="{Binding TrashError}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
                   <Grid ColumnDefinitions="*,Auto,Auto">
@@ -1267,6 +1324,11 @@
                     <Button Classes="ghost" Content="取消选择" Foreground="{DynamicResource InverseOnSurfaceBrush}" Command="{Binding ClearTrashSelectionCommand}" />
                   </StackPanel>
                 </Border>
+                <controls:ScrollToTopButton x:Name="TrashScrollToTopButton"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Margin="0,0,2,8"
+                                            TargetScrollViewer="{Binding #TrashScrollViewer}" />
               </Grid>
             </Grid>
 
@@ -1302,12 +1364,21 @@
                     </Border>
 
                     <Button Grid.Column="1"
-                            Classes="secondary"
+                            Classes="toolbar-btn"
                             Classes.active="{Binding IsFavFilterPanelExpanded}"
-                            Content="{Binding FavFilterToggleLabel}"
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsFavoritesListSubTab}"
-                            Command="{Binding ToggleFavFilterPanelCommand}" />
+                            Command="{Binding ToggleFavFilterPanelCommand}"
+                            AutomationProperties.Name="{Binding FavFilterToggleLabel}">
+                      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <PathIcon Data="{StaticResource IconFilter}" Width="12.5" Height="12.5" />
+                        <TextBlock Text="{Binding FavFilterToggleLabel}" VerticalAlignment="Center" />
+                        <Ellipse Width="6" Height="6"
+                                 Fill="{DynamicResource PrimaryBrush}"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding HasFavFilters}" />
+                      </StackPanel>
+                    </Button>
                   </Grid>
 
                   <!-- Collapsible Search & Filter Panel (收藏列表 only) -->
@@ -1405,10 +1476,11 @@
               </Border>
 
               <!-- Body: Sub-View 0 (收藏列表) -->
-              <ScrollViewer Grid.Row="1"
-                            IsVisible="{Binding IsFavoritesListSubTab}"
+              <Grid Grid.Row="1" IsVisible="{Binding IsFavoritesListSubTab}">
+              <ScrollViewer x:Name="FavoritesScrollViewer"
                             HorizontalScrollBarVisibility="Disabled"
-                            VerticalScrollBarVisibility="Auto">
+                            VerticalScrollBarVisibility="Auto"
+                            ScrollChanged="OnFavoritesScrollChanged">
                 <StackPanel Spacing="12" Margin="24,18,24,24">
                   <!-- Loading State -->
                   <controls:ListLoadingSkeleton x:Name="FavoritesLoadingSkeleton"
@@ -1606,6 +1678,12 @@
                   </StackPanel>
                 </StackPanel>
               </ScrollViewer>
+              <controls:ScrollToTopButton x:Name="FavoritesScrollToTopButton"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Margin="0,0,2,8"
+                                          TargetScrollViewer="{Binding #FavoritesScrollViewer}" />
+              </Grid>
 
               <!-- Body: Sub-View 1 (分组管理) -->
               <ScrollViewer Grid.Row="1"
@@ -1952,7 +2030,17 @@
                         <TextBlock Text="已注册设备管理" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
                         <TextBlock Text="删除设备前需先手动停用；停用不会删除其历史记录" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="primary" Content="刷新设备" VerticalAlignment="Center" Command="{Binding RefreshDevicesCommand}" IsEnabled="{Binding !IsBusy}" />
+                      <Button Grid.Column="1"
+                              Classes="toolbar-primary"
+                              VerticalAlignment="Center"
+                              Command="{Binding RefreshDevicesCommand}"
+                              IsEnabled="{Binding !IsBusy}"
+                              AutomationProperties.Name="刷新设备">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconRefresh}" Width="13" Height="13" />
+                          <TextBlock Text="刷新设备" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                     </Grid>
 
                     <ItemsControl ItemsSource="{Binding Devices}">
@@ -2082,7 +2170,17 @@
                           <Run Text="{Binding QueueSizeDisplay}" />
                         </TextBlock>
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="primary" Content="扫描本机浏览器" Command="{Binding DiscoverBrowsersCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1"
+                              Classes="toolbar-primary"
+                              Command="{Binding DiscoverBrowsersCommand}"
+                              IsEnabled="{Binding !IsBusy}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="扫描本机浏览器">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconSearch}" Width="13" Height="13" />
+                          <TextBlock Text="扫描本机浏览器" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
                     </Grid>
 
                     <Border IsVisible="{Binding ShowMacPermissionGuide}"
@@ -2265,9 +2363,40 @@
                         Foreground="{DynamicResource OnSurfaceBrush}" />
             </Border>
 
+            <StackPanel IsVisible="{Binding ShowConfirmTextInput}" Spacing="6">
+              <TextBlock Text="{Binding ConfirmModalInputPrompt}"
+                         FontSize="12.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource OnSurfaceBrush}" />
+              <Border Height="36"
+                      Background="{DynamicResource SurfaceBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Padding="12,0">
+                <TextBox x:Name="ConfirmModalInputBox"
+                         Classes="search-bare"
+                         FontSize="13"
+                         VerticalAlignment="Center"
+                         Text="{Binding ConfirmModalInputText}"
+                         Watermark="{Binding ConfirmModalInputWatermark}"
+                         AutomationProperties.Name="确认输入框">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding ConfirmModalOkCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+              </Border>
+            </StackPanel>
+
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,6,0,0">
               <Button Classes="secondary" Content="取消" Height="34" Padding="16,0" Command="{Binding CancelConfirmModalCommand}" />
-              <Button Classes="danger-solid" Content="{Binding ConfirmModalConfirmLabel}" Height="34" Padding="18,0" Command="{Binding ConfirmModalOkCommand}" />
+              <Button x:Name="ConfirmModalOkButton"
+                      Classes="danger-solid"
+                      Content="{Binding ConfirmModalConfirmLabel}"
+                      Height="34"
+                      Padding="18,0"
+                      IsEnabled="{Binding CanConfirmModalOk}"
+                      Command="{Binding ConfirmModalOkCommand}" />
             </StackPanel>
           </StackPanel>
         </Border>

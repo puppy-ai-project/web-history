@@ -253,7 +253,32 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private bool _confirmModalCheckboxChecked;
 
-    partial void OnIsFavFilterPanelExpandedChanged(bool value) => OnPropertyChanged(nameof(FavFilterToggleLabel));
+    [ObservableProperty]
+    private bool _showConfirmTextInput;
+
+    [ObservableProperty]
+    private string _confirmModalInputPrompt = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmModalInputText = string.Empty;
+
+    [ObservableProperty]
+    private string _confirmModalInputWatermark = string.Empty;
+
+    private string? _confirmExpectedInput;
+
+    public bool CanConfirmModalOk =>
+        !ShowConfirmTextInput ||
+        string.Equals(ConfirmModalInputText?.Trim(), _confirmExpectedInput, StringComparison.Ordinal);
+
+    partial void OnIsFavFilterPanelExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(FavFilterToggleLabel));
+        if (!_suppressFilterExpandPersist)
+        {
+            _ = PersistFilterPanelStatesAsync();
+        }
+    }
     partial void OnTotalFavoritesCountChanged(long value) => OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
     partial void OnHasMoreFavoritesChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreFavoritesButton));
     partial void OnIsLoadingFavoritesChanged(bool value)
@@ -272,13 +297,22 @@ public partial class MainWindowViewModel
     partial void OnFavFavoritedStartDateChanged(DateTime? value) => OnPropertyChanged(nameof(HasFavFilters));
     partial void OnFavFavoritedEndDateChanged(DateTime? value) => OnPropertyChanged(nameof(HasFavFilters));
 
+    partial void OnConfirmModalInputTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(CanConfirmModalOk));
+        ConfirmModalOkCommand.NotifyCanExecuteChanged();
+    }
+
     private void RequestConfirm(
         string title,
         string message,
         Func<bool, Task> onConfirm,
         string confirmLabel = "确认删除",
         string? checkboxLabel = null,
-        bool checkboxDefaultChecked = false)
+        bool checkboxDefaultChecked = false,
+        string? expectedInput = null,
+        string? inputPrompt = null,
+        string? inputWatermark = null)
     {
         ConfirmModalTitle = title;
         ConfirmModalMessage = message;
@@ -286,17 +320,28 @@ public partial class MainWindowViewModel
         ShowConfirmCheckbox = !string.IsNullOrWhiteSpace(checkboxLabel);
         ConfirmModalCheckboxLabel = checkboxLabel ?? string.Empty;
         ConfirmModalCheckboxChecked = checkboxDefaultChecked;
+        _confirmExpectedInput = expectedInput;
+        ShowConfirmTextInput = !string.IsNullOrEmpty(expectedInput);
+        ConfirmModalInputPrompt = inputPrompt ?? string.Empty;
+        ConfirmModalInputWatermark = inputWatermark ?? string.Empty;
+        ConfirmModalInputText = string.Empty;
+        OnPropertyChanged(nameof(CanConfirmModalOk));
+        ConfirmModalOkCommand.NotifyCanExecuteChanged();
         _pendingConfirmAction = onConfirm;
         IsConfirmModalVisible = true;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanConfirmModalOk))]
     private async Task ConfirmModalOkAsync()
     {
+        if (!CanConfirmModalOk) return;
         var action = _pendingConfirmAction;
         var checkedFlag = ConfirmModalCheckboxChecked;
         IsConfirmModalVisible = false;
         _pendingConfirmAction = null;
+        _confirmExpectedInput = null;
+        ShowConfirmTextInput = false;
+        ConfirmModalInputText = string.Empty;
 
         if (action is not null)
         {
@@ -309,6 +354,9 @@ public partial class MainWindowViewModel
     {
         IsConfirmModalVisible = false;
         _pendingConfirmAction = null;
+        _confirmExpectedInput = null;
+        ShowConfirmTextInput = false;
+        ConfirmModalInputText = string.Empty;
     }
 
     [RelayCommand]

@@ -159,6 +159,7 @@ public class CollectorVersionTests
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> EmptyTrashAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => throw new NotSupportedException();
     }
 

@@ -32,13 +32,14 @@ public partial class MainWindowViewModel
 
     public bool ShowTrashEmpty => _trashState.Loaded && !IsTrashLoading && TrashItems.Count == 0 && !HasTrashError;
     public bool ShowLoadMoreTrashButton => TrashHasMore && !IsTrashLoadingMore && !IsTrashLoading;
+    public bool CanEmptyTrash => IsConnected && !IsTrashLoading && (TrashTotalCount > 0 || TrashItems.Count > 0);
     public bool HasTrashVisitedFilter => TrashVisitedStartDate.HasValue || TrashVisitedEndDate.HasValue || TrashVisitedStartHour != "00" || TrashVisitedStartMinute != "00" || TrashVisitedEndHour != "23" || TrashVisitedEndMinute != "59";
     public bool HasTrashSelection => TrashSelectedCount > 0;
     public string TrashSelectedLabel => $"已选择 {TrashSelectedCount} 项";
     public string TrashBatchModeLabel => IsTrashBatchMode ? "退出批量" : "批量操作";
     public string TrashCountLabel => TrashTotalCount > TrashItems.Count ? $"共 {TrashTotalCount:N0} 条记录（已加载 {TrashItems.Count:N0}）" : $"共 {TrashTotalCount:N0} 条记录";
 
-    partial void OnIsTrashLoadingChanged(bool value) { OnPropertyChanged(nameof(ShowTrashEmpty)); OnPropertyChanged(nameof(ShowLoadMoreTrashButton)); }
+    partial void OnIsTrashLoadingChanged(bool value) { OnPropertyChanged(nameof(ShowTrashEmpty)); OnPropertyChanged(nameof(ShowLoadMoreTrashButton)); OnPropertyChanged(nameof(CanEmptyTrash)); }
     partial void OnIsTrashLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreTrashButton));
     partial void OnTrashHasMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreTrashButton));
     partial void OnTrashErrorChanged(string value) => OnPropertyChanged(nameof(ShowTrashEmpty));
@@ -48,7 +49,7 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(TrashBatchModeLabel));
         if (!value) ClearTrashSelection();
     }
-    partial void OnTrashTotalCountChanged(long value) => OnPropertyChanged(nameof(TrashCountLabel));
+    partial void OnTrashTotalCountChanged(long value) { OnPropertyChanged(nameof(TrashCountLabel)); OnPropertyChanged(nameof(CanEmptyTrash)); }
 
     [RelayCommand]
     private void ToggleTrashBatchMode() => IsTrashBatchMode = !IsTrashBatchMode;
@@ -227,6 +228,50 @@ public partial class MainWindowViewModel
 
     [RelayCommand]
     private void DeleteSelectedTrash() => ConfirmPermanentDeletion(TrashItems.Where(x => x.IsSelected).ToList());
+
+    [RelayCommand]
+    private void EmptyTrash()
+    {
+        if (!CanEmptyTrash || IsBusy) return;
+        RequestConfirm(
+            title: "清空回收站",
+            message: "确定要永久清空回收站中的全部记录吗？此操作不可撤销，清空后所有记录均无法恢复。",
+            onConfirm: async _ => await ExecuteEmptyTrashAsync(CancellationToken.None),
+            confirmLabel: "确认清空",
+            expectedInput: "1",
+            inputPrompt: "请输入 1 以确认清空回收站：",
+            inputWatermark: "输入 1 确认");
+    }
+
+    private async Task ExecuteEmptyTrashAsync(CancellationToken ct)
+    {
+        if (IsBusy || !IsConnected) return;
+        IsBusy = true;
+        TrashError = string.Empty;
+        try
+        {
+            await _historyRepository.EmptyTrashAsync(ct);
+            InvalidateHistoryState(_trashState);
+            TrashItems.Clear();
+            TrashDayGroups.Clear();
+            _trashState.SelectedDays.Clear();
+            TrashSelectedCount = 0;
+            TrashTotalCount = 0;
+            TrashHasMore = false;
+            IsTrashBatchMode = false;
+            if (IsTrashTabVisible) await LoadTrashAsync(reset: true, ct);
+            ShowToast("已清空回收站。");
+        }
+        catch (Exception ex)
+        {
+            TrashError = $"清空回收站失败：{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(CanEmptyTrash));
+        }
+    }
 
     private void ConfirmPermanentDeletion(IReadOnlyList<VisitItemViewModel> items)
     {

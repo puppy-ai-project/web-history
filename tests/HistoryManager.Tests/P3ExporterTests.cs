@@ -55,6 +55,7 @@ public sealed class P3ExporterTests
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default) => Task.FromResult(0);
         public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> DeletePermanentlyAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> EmptyTrashAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>(["chrome"]);
 
         public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default)
