@@ -14,11 +14,14 @@ namespace HistoryManager.Collectors.Chromium;
 /// - Probes schema with PRAGMA table_info before querying
 /// - Classifies visit source conservatively via ChromiumSourceClassifier
 /// </summary>
-public sealed class ChromiumHistoryCollector : IHistoryCollector
+public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollectionEstimator
 {
     private readonly ILogger<ChromiumHistoryCollector> _logger;
 
     public string BrowserName { get; }
+
+    public Task<long> CountRemainingAsync(BrowserProfileInfo profile, long afterVisitId, CancellationToken ct = default) =>
+        SnapshotHelper.CountRemainingAsync(profile.HistoryFilePath, "SELECT COUNT(*) FROM visits v INNER JOIN urls u ON v.url = u.id WHERE v.id > $afterId", afterVisitId, _logger, ct);
 
     public ChromiumHistoryCollector(string browserName, ILogger<ChromiumHistoryCollector> logger)
     {

@@ -11,6 +11,21 @@ namespace HistoryManager.Collectors;
 
 internal static class SnapshotHelper
 {
+    public static async Task<long> CountRemainingAsync(string sourcePath, string sql, long afterVisitId, ILogger logger, CancellationToken ct)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm_count_{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await CreateSnapshotAsync(sourcePath, path, ct);
+            await using var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            await conn.OpenAsync(ct);
+            await using var command = conn.CreateCommand();
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$afterId", afterVisitId);
+            return Convert.ToInt64(await command.ExecuteScalarAsync(ct));
+        }
+        finally { CleanupSnapshot(path, logger); }
+    }
     public static async Task CreateSnapshotAsync(string sourcePath, string destPath, CancellationToken ct)
     {
         try

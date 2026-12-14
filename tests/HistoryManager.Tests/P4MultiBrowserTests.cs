@@ -46,6 +46,8 @@ public sealed class P4MultiBrowserTests
             Assert.Equal("default-release", profiles[0].DisplayName);
 
             var collector = new FirefoxHistoryCollector(NullLogger<FirefoxHistoryCollector>.Instance);
+            Assert.Equal(1, await collector.CountRemainingAsync(profiles[0], 0));
+            Assert.Equal(0, await collector.CountRemainingAsync(profiles[0], 10));
             var batch = await collector.CollectIncrementalAsync("dev-1", profiles[0], "gen-1", 0, 100);
 
             Assert.True(batch.SchemaCompatible);
@@ -83,6 +85,8 @@ public sealed class P4MultiBrowserTests
 
             var profile = new BrowserProfileInfo("safari", "Default", "Safari", dbPath, true);
             var collector = new SafariHistoryCollector(NullLogger<SafariHistoryCollector>.Instance);
+            Assert.Equal(2, await collector.CountRemainingAsync(profile, 0));
+            Assert.Equal(1, await collector.CountRemainingAsync(profile, 1));
             var batch = await collector.CollectIncrementalAsync("dev-1", profile, "gen-1", 0, 100);
 
             Assert.True(batch.SchemaCompatible);

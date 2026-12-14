@@ -119,11 +119,14 @@ public sealed class FirefoxBrowserDiscovery : IBrowserDiscovery
 /// Note: Firefox moz_historyvisits does not always distinguish synced vs local visits reliably;
 /// source_type is recorded conservatively when sync metadata is absent.
 /// </summary>
-public sealed class FirefoxHistoryCollector : IHistoryCollector
+public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollectionEstimator
 {
     private readonly ILogger<FirefoxHistoryCollector> _logger;
 
     public string BrowserName => "firefox";
+
+    public Task<long> CountRemainingAsync(BrowserProfileInfo profile, long afterVisitId, CancellationToken ct = default) =>
+        SnapshotHelper.CountRemainingAsync(profile.HistoryFilePath, "SELECT COUNT(*) FROM moz_historyvisits v INNER JOIN moz_places p ON v.place_id = p.id WHERE v.id > $afterId", afterVisitId, _logger, ct);
 
     public FirefoxHistoryCollector(ILogger<FirefoxHistoryCollector> logger)
     {

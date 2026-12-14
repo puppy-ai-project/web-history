@@ -82,11 +82,14 @@ public sealed class SafariBrowserDiscovery : IBrowserDiscovery
 /// Read-only Safari History.db collector (macOS).
 /// Converts Core Data 2001-epoch seconds (+978307200) to Unix UTC microseconds while preserving raw float string.
 /// </summary>
-public sealed class SafariHistoryCollector : IHistoryCollector
+public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollectionEstimator
 {
     private readonly ILogger<SafariHistoryCollector> _logger;
 
     public string BrowserName => "safari";
+
+    public Task<long> CountRemainingAsync(BrowserProfileInfo profile, long afterVisitId, CancellationToken ct = default) =>
+        SnapshotHelper.CountRemainingAsync(profile.HistoryFilePath, "SELECT COUNT(*) FROM history_visits v INNER JOIN history_items i ON v.history_item = i.id WHERE v.id > $afterId", afterVisitId, _logger, ct);
 
     public SafariHistoryCollector(ILogger<SafariHistoryCollector> logger)
     {

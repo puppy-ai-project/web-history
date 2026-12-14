@@ -10,6 +10,38 @@ namespace HistoryManager.Tests;
 
 public class BackgroundRetryTests
 {
+    [Theory]
+    [InlineData("browser-permission", "Chrome：无法读取浏览器历史，请检查系统权限。", true)]
+    [InlineData(null, "Chrome：无法读取浏览器历史，请检查系统权限。", true)]
+    [InlineData(null, "云端连接失败", false)]
+    public async Task ResolvedPermissionFailureClearsBeforeLongSyncFinishes(string? category, string message, bool cleared)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm-failure-{Guid.NewGuid():N}.json");
+        var failures = new CollectionFailureStore(path);
+        await failures.WriteAsync(message, category: category);
+        var sync = new BlockingSync();
+        using var collector = new BackgroundCollectionService(new Discovery(), new Identity(), new Devices(), sync, NullLogger<BackgroundCollectionService>.Instance, failures);
+        collector.Start();
+        try
+        {
+            await sync.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(cleared, await failures.ReadAsync() is null);
+        }
+        finally { sync.Release.TrySetResult(); await collector.StopAsync(); if (File.Exists(path)) File.Delete(path); }
+    }
+
+    private sealed class BlockingSync : IHistorySyncOrchestrator
+    {
+        public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<ProfileSyncSummary> SyncProfileAsync(string id, BrowserProfileInfo profile, IHistoryCollector collector, int batchSize = 200, int maxBatchesPerRun = 20, bool resetCheckpoint = false, CancellationToken ct = default)
+        {
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            return new(profile.Browser, profile.ProfileId, profile.DisplayName, 0, 0, 0, 0);
+        }
+    }
+
     [Fact]
     public async Task FailedCollectionIsRetriedAndManualRequestRunsInSameLoop()
     {

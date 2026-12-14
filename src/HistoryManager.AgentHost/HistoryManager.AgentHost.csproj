@@ -12,5 +12,6 @@
     <Compile Include="..\HistoryManager.App\Services\BackgroundCollectionService.cs" Link="BackgroundCollectionService.cs" />
     <Compile Include="..\HistoryManager.App\Services\CollectionPreferenceStore.cs" Link="CollectionPreferenceStore.cs" />
     <Compile Include="..\HistoryManager.App\Services\CollectionFailureStore.cs" Link="CollectionFailureStore.cs" />
+    <Compile Include="..\HistoryManager.App\Services\CollectionProgressStore.cs" Link="CollectionProgressStore.cs" />
   </ItemGroup>
 </Project>

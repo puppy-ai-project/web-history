@@ -35,6 +35,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     private readonly IHistorySyncOrchestrator _orchestrator;
     private readonly ILogger<BackgroundCollectionService> _logger;
     private readonly CollectionFailureStore? _failures;
+    private readonly CollectionProgressStore? _progress;
 
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly System.Collections.Concurrent.ConcurrentQueue<(string Browser, string ProfileId, bool FullRescan)> _manualScans = new();
@@ -63,7 +64,8 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         IDeviceRepository deviceRepository,
         IHistorySyncOrchestrator orchestrator,
         ILogger<BackgroundCollectionService> logger,
-        CollectionFailureStore? failures = null)
+        CollectionFailureStore? failures = null,
+        CollectionProgressStore? progress = null)
     {
         _browserDiscovery = browserDiscovery;
         _identityService = identityService;
@@ -71,6 +73,20 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         _orchestrator = orchestrator;
         _logger = logger;
         _failures = failures;
+        _progress = progress;
+        if (_orchestrator is IProfileSyncProgressSource source) source.ProgressChanged += OnProgressChanged;
+    }
+
+    private void OnProgressChanged(ProfileSyncProgress progress)
+    {
+        try { _progress?.Update(progress); }
+        catch (Exception ex) { _logger.LogWarning("Could not persist collection progress ({ErrorType}).", ex.GetType().Name); }
+    }
+
+    private void InterruptProgress(string browser, string profileId)
+    {
+        try { _progress?.Interrupt(browser, profileId); }
+        catch (Exception ex) { _logger.LogWarning("Could not update collection progress ({ErrorType}).", ex.GetType().Name); }
     }
 
     public void Start(TimeSpan? interval = null)
@@ -239,6 +255,19 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         ProfilesDiscovered?.Invoke(profiles);
         var totalUploaded = 0;
         var inaccessible = profiles.Where(p => !p.IsAccessible).ToList();
+        if (inaccessible.Count == 0 && profiles.Count > 0 && _failures is not null)
+        {
+            try
+            {
+                var previous = await _failures.ReadAsync(ct);
+                // Older versions did not persist a category for this message.
+                if (previous?.Category == "browser-permission" ||
+                    (previous?.Category is null && previous?.Message.Contains("无法读取浏览器历史，请检查系统权限。") == true))
+                    _failures.Clear();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { _logger.LogWarning("Could not clear resolved permission status ({ErrorType}).", ex.GetType().Name); }
+        }
         var failedProfiles = inaccessible.Count;
         string? lastFailure = inaccessible.Count > 0
             ? string.Join("；", inaccessible.Select(p => p.Browser).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -259,10 +288,12 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
+                InterruptProgress(profile.Browser, profile.ProfileId);
                 throw;
             }
             catch (Exception ex)
             {
+                InterruptProgress(profile.Browser, profile.ProfileId);
                 failedProfiles++;
                 lastFailure = WithBrowser(profile.Browser, DescribeFailure(ex));
                 _logger.LogWarning("Browser collection failed ({ErrorType}); continuing with other profiles.", ex.GetType().Name);
@@ -311,7 +342,8 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             DeviceHeartbeatUpdated?.Invoke(deviceId, nowUtcUs);
         }
 
-        if (lastFailure is not null) await RecordFailureAsync(lastFailure, ct);
+        if (lastFailure is not null) await RecordFailureAsync(lastFailure, ct,
+            inaccessible.Count > 0 && failedProfiles == inaccessible.Count ? "browser-permission" : null);
         else if (profiles.Any(p => p.IsAccessible))
         {
             try { _failures?.Clear(); }
@@ -327,10 +359,10 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                 : $"{watchLabel}运行中 · {DateTime.Now:HH:mm:ss}");
     }
 
-    private async Task RecordFailureAsync(string message, CancellationToken ct)
+    private async Task RecordFailureAsync(string message, CancellationToken ct, string? category = null)
     {
         if (_failures is null) return;
-        try { await _failures.WriteAsync(message, ct); }
+        try { await _failures.WriteAsync(message, ct, category); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { _logger.LogWarning("Could not persist collection failure ({ErrorType}).", ex.GetType().Name); }
     }
@@ -373,6 +405,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
 
     public void Dispose()
     {
+        if (_orchestrator is IProfileSyncProgressSource source) source.ProgressChanged -= OnProgressChanged;
         DisposeWatchers();
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();

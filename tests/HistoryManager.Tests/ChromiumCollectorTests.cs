@@ -19,6 +19,8 @@ public sealed class ChromiumCollectorTests
 
             var collector = new ChromiumHistoryCollector("chrome", NullLogger<ChromiumHistoryCollector>.Instance);
             var profile = new BrowserProfileInfo("chrome", "profile-1", "Default", dbPath, true);
+            Assert.Equal(3, await collector.CountRemainingAsync(profile, 0));
+            Assert.Equal(1, await collector.CountRemainingAsync(profile, 2));
 
             var result = await collector.CollectIncrementalAsync("dev-1", profile, "gen-1", afterVisitId: 0, batchLimit: 100);
 

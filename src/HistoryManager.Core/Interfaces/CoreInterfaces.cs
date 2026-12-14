@@ -57,6 +57,11 @@ public interface IHistoryCollector
         CancellationToken ct = default);
 }
 
+public interface IHistoryCollectionEstimator
+{
+    Task<long> CountRemainingAsync(BrowserProfileInfo profile, long afterVisitId, CancellationToken ct = default);
+}
+
 public interface ICredentialStore
 {
     Task SaveSecretAsync(string key, string secret, CancellationToken ct = default);

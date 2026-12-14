@@ -8,7 +8,7 @@ public sealed class CollectionFailureStore
     private readonly string _path;
     public CollectionFailureStore(string? path = null) => _path = path ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HistoryManager", "collection-failure.json");
-    public sealed record Failure(string Message, DateTimeOffset Time);
+    public sealed record Failure(string Message, DateTimeOffset Time, string? Category = null);
 
     public async Task<Failure?> ReadAsync(CancellationToken ct = default)
     {
@@ -20,14 +20,14 @@ public sealed class CollectionFailureStore
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }
-    public async Task WriteAsync(string message, CancellationToken ct = default)
+    public async Task WriteAsync(string message, CancellationToken ct = default, string? category = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);
         var temp = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, true))
-                await JsonSerializer.SerializeAsync(stream, new Failure(message, DateTimeOffset.Now), cancellationToken: ct).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(stream, new Failure(message, DateTimeOffset.Now, category), cancellationToken: ct).ConfigureAwait(false);
             File.Move(temp, _path, overwrite: true);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }

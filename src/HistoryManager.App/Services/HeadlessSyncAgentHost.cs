@@ -516,6 +516,7 @@ public static class HeadlessSyncAgentHost
         services.AddSingleton<IHistorySyncOrchestrator, HistorySyncOrchestrator>();
         services.AddSingleton<CollectionPreferenceStore>();
         services.AddSingleton<CollectionFailureStore>();
+        services.AddSingleton<CollectionProgressStore>();
         services.AddSingleton<IBackgroundCollectionService, BackgroundCollectionService>();
     }
 }

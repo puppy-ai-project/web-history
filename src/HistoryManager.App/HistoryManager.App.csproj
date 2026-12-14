@@ -11,6 +11,7 @@
     <ProjectReference Include="..\HistoryManager.AgentHost\HistoryManager.AgentHost.csproj" />
     <AvaloniaResource Include="Assets\**" />
     <Compile Remove="Services\HeadlessSyncAgentHost.cs" />
+    <Compile Remove="Services\CollectionProgressStore.cs" />
     <Compile Remove="Services\BackgroundCollectionService.cs;Services\CollectionPreferenceStore.cs;Services\CollectionFailureStore.cs" />
   </ItemGroup>
   <Target Name="CopyAgentForLocalRun" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">

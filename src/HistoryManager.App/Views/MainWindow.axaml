@@ -537,6 +537,13 @@
                     </StackPanel>
                   </Grid>
 
+                  <Border IsVisible="{Binding HasHistorySyncProgress}" Background="{DynamicResource SurfaceContainerLowBrush}" CornerRadius="8" Padding="10,8">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{Binding HistorySyncProgress}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                      <ProgressBar Value="{Binding HistorySyncPercent}" IsIndeterminate="{Binding HistorySyncIndeterminate}" Height="4" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                  </Border>
+
                   <!-- Collapsible Search & Filter Panel -->
                   <StackPanel Spacing="10" IsVisible="{Binding IsSearchPanelExpanded}">
                     <!-- Row 2: Input Group (Search Type + Search Input + Search Button) + Browser -->
@@ -562,7 +569,7 @@
                                     AutomationProperties.Name="搜索类型" />
                           <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
                           <TextBox Grid.Column="2"
-                                   Classes="search-bare"
+                                   Classes="search-bare search-field"
                                    Padding="12,0"
                                    VerticalAlignment="Center"
                                    VerticalContentAlignment="Center"
@@ -1180,7 +1187,7 @@
                                       AutomationProperties.Name="收藏搜索字段" />
                             <Border Grid.Column="1" Background="{DynamicResource OutlineVariantBrush}" />
                             <TextBox Grid.Column="2"
-                                     Classes="search-bare"
+                                     Classes="search-bare search-field"
                                      FontSize="12.5"
                                      Margin="10,0"
                                      VerticalAlignment="Center"
@@ -1942,7 +1949,7 @@
 
                     <ItemsControl ItemsSource="{Binding DiscoveredProfiles}">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:BrowserProfileInfo">
+                        <DataTemplate x:DataType="vm:BrowserProfileItemViewModel">
                           <Border Classes="row-card" Margin="0,0,0,10">
                             <Grid ColumnDefinitions="*,Auto,Auto">
                               <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,12,0">
@@ -1954,11 +1961,15 @@
                                   <TextBlock Text="{Binding ProfileId}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding HistoryFilePath}" FontSize="11" FontFamily="Menlo, Consolas, monospace" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                <StackPanel IsVisible="{Binding HasProgress}" Spacing="4" Margin="0,4,0,0">
+                                  <TextBlock Text="{Binding ProgressText}" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
+                                  <ProgressBar IsVisible="{Binding IsSyncing}" Value="{Binding ProgressPercent}" IsIndeterminate="{Binding IsProgressIndeterminate}" Height="3" HorizontalAlignment="Stretch" />
+                                </StackPanel>
                               </StackPanel>
                               <Button Grid.Column="1" Classes="primary" Content="增量采集" Margin="0,0,8,0" VerticalAlignment="Center"
-                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CollectProfileCommand}" CommandParameter="{Binding}" />
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CollectProfileCommand}" CommandParameter="{Binding Profile}" />
                               <Button Grid.Column="2" Classes="secondary" Content="从头全量核对" VerticalAlignment="Center"
-                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FullRescanProfileCommand}" CommandParameter="{Binding}" />
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FullRescanProfileCommand}" CommandParameter="{Binding Profile}" />
                             </Grid>
                           </Border>
                         </DataTemplate>

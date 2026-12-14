@@ -7,6 +7,7 @@ using HistoryManager.App;
 using HistoryManager.App.ViewModels;
 using HistoryManager.App.Views;
 using HistoryManager.Core.Models;
+using HistoryManager.Core.Interfaces;
 using HistoryManager.Platform;
 using Xunit;
 
@@ -23,6 +24,71 @@ public static class TestAppBuilder
 
 public sealed class MainWindowHeadlessTests
 {
+    [AvaloniaFact]
+    public async Task SuccessfulConnectionReloadsDevicesHistoryAndFavoritesWhileBusy()
+    {
+        var devices = new TestDevices();
+        var history = new TestHistory();
+        var favorites = new TestFavorites();
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: devices, historyOverride: history, favoriteOverride: favorites, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        vm.IsStorageSetupModalVisible = true;
+
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsConnected);
+        Assert.Single(vm.Devices);
+        Assert.True(history.Queries > 0);
+        Assert.True(favorites.GroupQueries > 0);
+        Assert.True(favorites.FavoriteQueries > 0);
+        var priorQueries = history.Queries;
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        Assert.True(history.Queries > priorQueries);
+        Assert.True(favorites.FavoriteQueries > 1);
+    }
+
+    private sealed class TestProvider : ICloudStorageProvider
+    {
+        public string ProviderId => "test";
+        public string DisplayName => "test";
+        public string NormalizeEndpoint(string rawEndpoint) => rawEndpoint;
+        public Task TestConnectionAsync(CloudConnectionProfile profile, CancellationToken ct = default) => Task.CompletedTask;
+        public Task InitializeSchemaAsync(CloudConnectionProfile profile, CancellationToken ct = default) => Task.CompletedTask;
+    }
+    private sealed class TestDevices : IDeviceRepository
+    {
+        private Device? _device;
+        public Task<Device?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult(_device);
+        public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Device>>(_device is null ? [] : [_device]);
+        public Task UpsertAsync(Device device, CancellationToken ct = default) { _device = device; return Task.CompletedTask; }
+        public Task RenameAsync(string id, string name, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task SetDisabledAsync(string id, long? time, long updated, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task TouchLastSeenAsync(string id, long time, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> DeleteDisabledEmptyDeviceAsync(string id, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+    private sealed class TestHistory : IHistoryRepository
+    {
+        public int Queries;
+        public Task InitializeSchemaAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) { Queries++; return Task.FromResult(new PagedResult<Visit>([], null, false)); }
+        public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task CommitCollectorBatchAsync(string id, string browser, string profile, CollectorProfileState state, IReadOnlyList<Visit> visits, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+    private sealed class TestFavorites : IFavoriteRepository
+    {
+        public int GroupQueries;
+        public int FavoriteQueries;
+        public Task<IReadOnlyList<FavoriteGroup>> ListGroupsAsync(CancellationToken ct = default) { GroupQueries++; return Task.FromResult<IReadOnlyList<FavoriteGroup>>([]); }
+        public Task<PagedResult<FavoriteItem>> QueryFavoritesAsync(FavoriteQuery query, CancellationToken ct = default) { FavoriteQueries++; return Task.FromResult(new PagedResult<FavoriteItem>([], null, false)); }
+        public Task<FavoriteGroup> CreateGroupAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task RenameGroupAsync(string id, string name, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task DeleteGroupAsync(string id, bool deleteFavorites, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<FavoriteItem> UpsertFavoriteAsync(FavoriteItem item, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task DeleteFavoriteAsync(string id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<string, FavoriteItem>> GetByVisitIdsAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
+    }
     [AvaloniaFact]
     public void MainWindow_UsesSystemDecorationsNone_AndMacOsPlacesControlsOnLeft()
     {
@@ -110,16 +176,17 @@ public sealed class MainWindowHeadlessTests
             Task.FromResult<IReadOnlyList<BrowserProfileInfo>>([new("chrome", "test", "test", "test", Accessible)]);
     }
 
-    private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind, Core.Interfaces.IBrowserDiscovery? discoveryOverride = null)
+    private static MainWindowViewModel CreateTestViewModel(PlatformKind platformKind, Core.Interfaces.IBrowserDiscovery? discoveryOverride = null,
+        IDeviceRepository? deviceOverride = null, IHistoryRepository? historyOverride = null, IFavoriteRepository? favoriteOverride = null, ICloudStorageProvider? providerOverride = null)
     {
         var platform = new DefaultWindowPlatform(platformKind);
         var turso = new Infrastructure.Turso.TursoPipelineClient(new HttpClient(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Turso.TursoPipelineClient>.Instance);
-        var registry = new Infrastructure.Turso.CloudProviderRegistry([new Infrastructure.Turso.TursoCloudStorageProvider(turso)]);
+        var registry = new Infrastructure.Turso.CloudProviderRegistry([providerOverride ?? new Infrastructure.Turso.TursoCloudStorageProvider(turso)]);
         var settings = new InMemorySettingsStore();
         var creds = new InMemoryCredentialStore();
         var connProvider = new Infrastructure.Turso.SavedTursoConnectionProvider(settings, creds);
-        var deviceRepo = new Infrastructure.Turso.TursoDeviceRepository(turso, connProvider);
-        var historyRepo = new Infrastructure.Turso.TursoHistoryRepository(turso, connProvider, deviceRepo);
+        var deviceRepo = deviceOverride ?? new Infrastructure.Turso.TursoDeviceRepository(turso, connProvider);
+        var historyRepo = historyOverride ?? new Infrastructure.Turso.TursoHistoryRepository(turso, connProvider, deviceRepo);
         var identity = new Infrastructure.Settings.InstallationIdentityService(settings, deviceRepo, platform);
         var discovery = discoveryOverride ?? new Collectors.Chromium.ChromiumBrowserDiscovery([]);
         var queue = new Infrastructure.Queue.EncryptedSqlitePendingQueue(Path.Combine(Path.GetTempPath(), $"hm_ui_test_{Guid.NewGuid():N}.db"), creds);
@@ -127,7 +194,7 @@ public sealed class MainWindowHeadlessTests
         var exporter = new Infrastructure.Export.HistoryExporter(historyRepo);
         var launcher = new Platform.DefaultExternalLauncher();
         var bg = new App.Services.BackgroundCollectionService(discovery, identity, deviceRepo, orchestrator, Microsoft.Extensions.Logging.Abstractions.NullLogger<App.Services.BackgroundCollectionService>.Instance);
-        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg);
+        return new MainWindowViewModel(platform, registry, settings, creds, deviceRepo, historyRepo, identity, discovery, queue, orchestrator, exporter, launcher, bg, favoriteRepository: favoriteOverride);
     }
 
     private sealed class InMemorySettingsStore : Core.Interfaces.IConnectionSettingsStore

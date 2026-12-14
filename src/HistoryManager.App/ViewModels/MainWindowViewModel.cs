@@ -17,6 +17,25 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HistoryManager.App.ViewModels;
 
+public partial class BrowserProfileItemViewModel(BrowserProfileInfo profile) : ObservableObject
+{
+    public BrowserProfileInfo Profile { get; } = profile;
+    public string Browser => Profile.Browser;
+    public string ProfileId => Profile.ProfileId;
+    public string DisplayName => Profile.DisplayName;
+    public string HistoryFilePath => Profile.HistoryFilePath;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private string _progressText = string.Empty;
+    public bool HasProgress => !string.IsNullOrEmpty(ProgressText);
+    [ObservableProperty]
+    private bool _isSyncing;
+    [ObservableProperty]
+    private double _progressPercent;
+    [ObservableProperty]
+    private bool _isProgressIndeterminate;
+}
+
 public partial class VisitItemViewModel : ObservableObject
 {
     public string Id { get; }
@@ -665,7 +684,59 @@ public partial class MainWindowViewModel : ObservableObject
     public bool ShowMacPermissionGuide => HasInaccessibleProfiles && _windowPlatform.SupportsFullDiskAccessGuide;
 
     public ObservableCollection<DeviceItemViewModel> Devices { get; } = [];
-    public ObservableCollection<BrowserProfileInfo> DiscoveredProfiles { get; } = [];
+    public ObservableCollection<BrowserProfileItemViewModel> DiscoveredProfiles { get; } = [];
+    private readonly CollectionProgressStore _collectionProgress = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHistorySyncProgress))]
+    private string _historySyncProgress = string.Empty;
+    public bool HasHistorySyncProgress => !string.IsNullOrEmpty(HistorySyncProgress);
+    [ObservableProperty]
+    private double _historySyncPercent;
+    [ObservableProperty]
+    private bool _historySyncIndeterminate;
+
+    private static double? CollectionPercent(CollectionProgressStore.Entry entry)
+    {
+        if (entry.State == "completed") return 100;
+        if (!entry.Total.HasValue) return null;
+        if (entry.Total.Value <= 0) return 0;
+        return Math.Clamp(100.0 * entry.Scanned / entry.Total.Value, 0, 99);
+    }
+
+    private void RefreshCollectionProgress()
+    {
+        try
+        {
+            IReadOnlyList<CollectionProgressStore.Entry> entries = _collectionProgress.Read();
+            var current = entries.Where(x => x.State == "syncing").OrderByDescending(x => x.UpdatedAt).FirstOrDefault()
+                          ?? entries.Where(x => x.State is "waiting" or "interrupted").OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
+            var currentPercent = current is null ? null : CollectionPercent(current);
+            HistorySyncPercent = currentPercent ?? 0;
+            HistorySyncIndeterminate = !currentPercent.HasValue;
+            HistorySyncProgress = current is null ? string.Empty :
+                $"{(current.State == "syncing" ? "正在同步" : current.State == "interrupted" ? "同步中断，等待重试" : "等待同步")}：{current.Browser} / {current.ProfileId} · {(current.IsInitial ? "首次同步" : "增量同步")} · {(currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "正在计算进度")} · 已上传 {current.Uploaded:N0} 条";
+            foreach (var item in DiscoveredProfiles)
+            {
+                var entry = entries.FirstOrDefault(x => x.Browser.Equals(item.Browser, StringComparison.OrdinalIgnoreCase) && x.ProfileId.Equals(item.ProfileId, StringComparison.OrdinalIgnoreCase));
+                item.IsSyncing = entry?.State is "syncing" or "waiting" && !IsBackgroundPaused && DateTimeOffset.UtcNow - entry.UpdatedAt <= TimeSpan.FromMinutes(2);
+                var label = entry?.IsInitial == true ? "首次同步" : "增量同步";
+                var percent = entry is null ? null : CollectionPercent(entry);
+                item.ProgressPercent = percent ?? 0;
+                item.IsProgressIndeterminate = !percent.HasValue;
+                item.ProgressText = entry is null ? string.Empty : entry.State switch
+                {
+                    "completed" => $"{label}完成 · 已上传 {entry.Uploaded:N0} 条",
+                    "interrupted" => $"{label}中断，将重试 · 已上传 {entry.Uploaded:N0} 条",
+                    _ when IsBackgroundPaused => $"{label}已暂停 · 已上传 {entry.Uploaded:N0} 条",
+                    "waiting" => $"{label}等待下一批 · 已上传 {entry.Uploaded:N0} 条",
+                    _ when DateTimeOffset.UtcNow - entry.UpdatedAt > TimeSpan.FromMinutes(2) => $"{label}等待中 · 已上传 {entry.Uploaded:N0} 条",
+                    _ => $"{label}中 · 已上传 {entry.Uploaded:N0} 条"
+                };
+                if (entry is not null && entry.State != "completed") item.ProgressText += percent.HasValue ? $" · {percent.Value:0}%" : " · 正在计算进度";
+            }
+        }
+        catch { /* Keep the previous status if the shared file cannot be read. */ }
+    }
 
     public PlatformKind Platform => _windowPlatform.Platform;
     public bool WindowControlsOnLeft => _windowPlatform.WindowControlsOnLeft;
@@ -1718,8 +1789,10 @@ public partial class MainWindowViewModel : ObservableObject
             DiscoveredProfiles.Clear();
             foreach (var p in profiles)
             {
-                DiscoveredProfiles.Add(p);
+                DiscoveredProfiles.Add(new BrowserProfileItemViewModel(p));
             }
+
+            RefreshCollectionProgress();
 
             UpdateInaccessibleProfileState(profiles);
 
@@ -2023,7 +2096,7 @@ public partial class MainWindowViewModel : ObservableObject
         await EnsureBackgroundAgentAsync(ct);
         await RefreshCollectionFailureAsync();
         _failureRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _failureRefreshTimer.Tick += async (_, _) => await RefreshCollectionFailureAsync();
+        _failureRefreshTimer.Tick += async (_, _) => { await RefreshCollectionFailureAsync(); RefreshCollectionProgress(); };
         _failureRefreshTimer.Start();
 
         // Start automatic update checks: once on startup + every 30 minutes
@@ -2097,8 +2170,7 @@ public partial class MainWindowViewModel : ObservableObject
 #if DEBUG
                     if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
 #endif
-                    await RefreshDevicesCoreAsync(silent: true, ct);
-                    await LoadHistoryAsync(reset: true, ct);
+                    await RefreshConnectedDataAsync(ct);
                 }
                 catch (Exception connEx)
                 {
@@ -2207,10 +2279,9 @@ public partial class MainWindowViewModel : ObservableObject
             if (wasSetupModalOpen)
             {
                 SelectedNavIndex = 3;
-                await RefreshDevicesCoreAsync(silent: true, ct);
-                await LoadHistoryAsync(reset: true, ct);
-                ShowToast("存储连接成功！");
             }
+            await RefreshConnectedDataAsync(ct);
+            if (wasSetupModalOpen) ShowToast("存储连接成功！");
         }
         catch (Exception ex)
         {
@@ -2236,6 +2307,20 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
+        try { await LoadDevicesAsync(silent, ct); }
+        finally { IsBusy = false; }
+    }
+
+    private async Task RefreshConnectedDataAsync(CancellationToken ct)
+    {
+        await LoadDevicesAsync(silent: true, ct);
+        await LoadHistoryAsync(reset: true, ct);
+        await RefreshFavoriteGroupsAsync(ct);
+        await LoadFavoritesAsync(reset: true, ct);
+    }
+
+    private async Task LoadDevicesAsync(bool silent, CancellationToken ct)
+    {
         try
         {
             var list = await _deviceRepository.ListAsync(ct);
@@ -2253,10 +2338,6 @@ public partial class MainWindowViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusMessage = $"加载设备列表失败：{ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

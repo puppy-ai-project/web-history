@@ -17,6 +17,13 @@ public sealed record ProfileSyncSummary(
     long FinalLastVisitId,
     string? WarningOrError = null);
 
+public sealed record ProfileSyncProgress(string Browser, string ProfileId, bool IsInitial, int Uploaded, bool Finished, bool ReachedTip, string? Warning = null, long Scanned = 0, long? Total = null);
+
+public interface IProfileSyncProgressSource
+{
+    event Action<ProfileSyncProgress>? ProgressChanged;
+}
+
 public interface IHistorySyncOrchestrator
 {
     Task<ProfileSyncSummary> SyncProfileAsync(
@@ -36,8 +43,9 @@ public interface IHistorySyncOrchestrator
 /// - Stops immediately on 401/403 (AuthFailed) without retrying.
 /// - Advances remote checkpoint only inside the same transaction as the batch insert.
 /// </summary>
-public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
+public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfileSyncProgressSource
 {
+    public event Action<ProfileSyncProgress>? ProgressChanged;
     private readonly IDeviceRepository _deviceRepository;
     private readonly IHistoryRepository _historyRepository;
     private readonly IPendingQueue _pendingQueue;
@@ -92,10 +100,16 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
         {
             lastVisitId = 0;
         }
+        var isInitial = lastVisitId == 0 && !resetCheckpoint;
         var totalUploaded = 0;
         var totalSkippedSynced = 0;
         var totalSkippedUnknown = 0;
         string? lastWarning = null;
+        var reachedTip = false;
+        long scanned = 0;
+        long? total = null;
+        void Report(bool finished = false) => ProgressChanged?.Invoke(new(profile.Browser, profile.ProfileId, isInitial, totalUploaded, finished, reachedTip, lastWarning, scanned, total));
+        Report();
 
         // 1. Drain any previously queued FIFO batches first
         while (true)
@@ -107,6 +121,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
             await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, ct);
             await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
             totalUploaded += pending.Visits.Count;
+            Report();
             if (pending.NewLastVisitId > lastVisitId)
             {
                 lastVisitId = pending.NewLastVisitId;
@@ -142,7 +157,17 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
 
             // Nothing new scanned
             if (collected.ScannedMaxVisitId <= lastVisitId)
+            {
+                reachedTip = true;
                 break;
+            }
+
+            if (round == 0 && collector is IHistoryCollectionEstimator estimator && ProgressChanged is not null)
+            {
+                try { total = await estimator.CountRemainingAsync(profile, lastVisitId, ct); Report(); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) { _logger.LogDebug("Could not estimate collection progress ({ErrorType}).", ex.GetType().Name); }
+            }
 
             var batch = new PendingBatch(
                 BatchId: Guid.NewGuid().ToString("N"),
@@ -161,12 +186,19 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator
 
             totalUploaded += collected.LocalVisits.Count;
             lastVisitId = collected.ScannedMaxVisitId;
+            var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
+            scanned += scannedCount;
+            Report();
 
             // If fewer than batchSize total rows were scanned, we reached the tip
-            var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
             if (scannedCount < batchSize)
+            {
+                reachedTip = true;
                 break;
+            }
         }
+
+        Report(finished: true);
 
         return new ProfileSyncSummary(
             profile.Browser,
