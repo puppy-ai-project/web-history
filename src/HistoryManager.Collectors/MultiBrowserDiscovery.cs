@@ -11,21 +11,53 @@ namespace HistoryManager.Collectors;
 
 internal static class SnapshotHelper
 {
-    public static async Task<long> CountRemainingAsync(string sourcePath, string sql, long afterVisitId, ILogger logger, CancellationToken ct)
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"hm_count_{Guid.NewGuid():N}.sqlite");
-        try
+    public static Task<long> CountRemainingAsync(string sourcePath, string sql, long afterVisitId, ILogger logger, CancellationToken ct) =>
+        ReadAsync<long>(sourcePath, logger, ct, async conn =>
         {
-            await CreateSnapshotAsync(sourcePath, path, ct);
-            await using var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-            await conn.OpenAsync(ct);
             await using var command = conn.CreateCommand();
             command.CommandText = sql;
             command.Parameters.AddWithValue("$afterId", afterVisitId);
             return Convert.ToInt64(await command.ExecuteScalarAsync(ct));
+        });
+
+    public static async Task<T> ReadAsync<T>(string sourcePath, ILogger logger, CancellationToken ct, Func<SqliteConnection, Task<T>> query)
+    {
+        async Task<T> ReadFileAsync(string path)
+        {
+            ct.ThrowIfCancellationRequested();
+            await using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Mode = SqliteOpenMode.ReadOnly,
+                Cache = SqliteCacheMode.Private,
+                DefaultTimeout = 1,
+                Pooling = false
+            }.ToString());
+            await conn.OpenAsync(ct);
+            // Keep schema probes and rows on one committed view, including WAL.
+            // Closing this unpooled connection ends the read transaction on every exit.
+            await using var begin = conn.CreateCommand();
+            begin.CommandText = "BEGIN DEFERRED";
+            await begin.ExecuteNonQueryAsync(ct);
+            return await query(conn);
+        }
+
+        try { return await ReadFileAsync(sourcePath); }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 5 or 6 or 8 or 10 or 14)
+        {
+            ct.ThrowIfCancellationRequested();
+            logger.LogDebug("Direct history read unavailable (SQLite {Code}); using snapshot.", ex.SqliteErrorCode);
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"hm_snap_{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await CreateSnapshotAsync(sourcePath, path, ct);
+            return await ReadFileAsync(path);
         }
         finally { CleanupSnapshot(path, logger); }
     }
+
     public static async Task CreateSnapshotAsync(string sourcePath, string destPath, CancellationToken ct)
     {
         try

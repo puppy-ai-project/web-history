@@ -11,6 +11,34 @@ namespace HistoryManager.Tests;
 public class CollectorVersionTests
 {
     [Fact]
+    public async Task FailedCommitInvalidatesRoundSnapshot()
+    {
+        var devices = new DeviceRepo();
+        var sync = new HistorySyncOrchestrator(devices, new RecordingHistory { Fail = true }, new MemoryQueue(), NullLogger<HistorySyncOrchestrator>.Instance);
+        var round = sync.CreateRound();
+        var profile = new BrowserProfileInfo("chrome", "p", "test", "synthetic", true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => round.SyncProfileAsync("d", profile, new OneVisitCollector()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => round.SyncProfileAsync("d", profile, new EmptyCollector()));
+        Assert.Equal(2, devices.Reads);
+    }
+
+    [Fact]
+    public async Task EmptyProfilesShareDeviceReadOnlyWithinOneRound()
+    {
+        var devices = new DeviceRepo();
+        var sync = new HistorySyncOrchestrator(devices, new RecordingHistory(), new MemoryQueue(), NullLogger<HistorySyncOrchestrator>.Instance);
+        var round = sync.CreateRound();
+        var profile = new BrowserProfileInfo("chrome", "p", "test", "synthetic", true);
+        await round.SyncProfileAsync("d", profile, new EmptyCollector());
+        await round.SyncProfileAsync("d", profile with { ProfileId = "other" }, new EmptyCollector());
+        Assert.Equal(1, devices.Reads);
+        await sync.CreateRound().SyncProfileAsync("d", profile, new EmptyCollector());
+        Assert.Equal(2, devices.Reads);
+        await sync.SyncProfileAsync("d", profile, new EmptyCollector());
+        Assert.Equal(3, devices.Reads);
+    }
+
+    [Fact]
     public async Task EmptyInitialScanDoesNotEmitFullSyncProgress()
     {
         var orchestrator = new HistorySyncOrchestrator(new DeviceRepo(), new RecordingHistory(), new MemoryQueue(), NullLogger<HistorySyncOrchestrator>.Instance);
@@ -136,7 +164,12 @@ public class CollectorVersionTests
     private sealed class DeviceRepo : IDeviceRepository
     {
         public string Collectors = "{}";
-        public Task<Device?> GetAsync(string deviceId, CancellationToken ct = default) => Task.FromResult<Device?>(new Device(deviceId, "test", PlatformKind.MacOS, Collectors, 1, 1, 1, null, null));
+        public int Reads { get; private set; }
+        public Task<Device?> GetAsync(string deviceId, CancellationToken ct = default)
+        {
+            Reads++;
+            return Task.FromResult<Device?>(new Device(deviceId, "test", PlatformKind.MacOS, Collectors, 1, 1, 1, null, null));
+        }
         public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => throw new NotSupportedException();
         public Task UpsertAsync(Device device, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RenameAsync(string id, string name, long time, CancellationToken ct = default) => throw new NotSupportedException();

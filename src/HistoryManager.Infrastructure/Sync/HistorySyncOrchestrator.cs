@@ -26,6 +26,8 @@ public interface IProfileSyncProgressSource
 
 public interface IHistorySyncOrchestrator
 {
+    IHistorySyncOrchestrator CreateRound() => this;
+
     Task<ProfileSyncSummary> SyncProfileAsync(
         string deviceId,
         BrowserProfileInfo profile,
@@ -63,6 +65,18 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         _logger = logger;
     }
 
+    // Only the serial automatic scan shares reads. Manual scans always read fresh state.
+    private bool _isRound;
+    private Device? _snapshot;
+    private long _readAt;
+
+    public IHistorySyncOrchestrator CreateRound() =>
+        new HistorySyncOrchestrator(_deviceRepository, _historyRepository, _pendingQueue, _logger)
+        {
+            _isRound = true,
+            ProgressChanged = ProgressChanged
+        };
+
     public async Task<ProfileSyncSummary> SyncProfileAsync(
         string deviceId,
         BrowserProfileInfo profile,
@@ -82,8 +96,20 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 profile.InaccessibleReason ?? "Profile 不可访问");
         }
 
-        var device = await _deviceRepository.GetAsync(deviceId, ct)
-            ?? throw new InvalidOperationException("请先在「连接与设置」中注册本机设备。");
+        ct.ThrowIfCancellationRequested();
+        var device = _snapshot;
+        if (device is null || device.Id != deviceId || resetCheckpoint ||
+            Environment.TickCount64 - _readAt >= 3000)
+        {
+            _snapshot = null;
+            device = await _deviceRepository.GetAsync(deviceId, ct)
+                ?? throw new InvalidOperationException("请先在「连接与设置」中注册本机设备。");
+            if (_isRound && !resetCheckpoint)
+            {
+                _snapshot = device;
+                _readAt = Environment.TickCount64;
+            }
+        }
 
         if (device.DisabledAtUtcUs.HasValue)
         {
@@ -120,6 +146,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 break;
 
             if (!reported) Report();
+            _snapshot = null;
             await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, ct);
             await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
             totalUploaded += pending.Visits.Count;
@@ -166,9 +193,10 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
 
             if (!reported) Report();
 
+            var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
             if (round == 0 && collector is IHistoryCollectionEstimator estimator && ProgressChanged is not null)
             {
-                try { total = await estimator.CountRemainingAsync(profile, lastVisitId, ct); Report(); }
+                try { total = scannedCount < batchSize ? scannedCount : await estimator.CountRemainingAsync(profile, lastVisitId, ct); Report(); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex) { _logger.LogDebug("Could not estimate collection progress ({ErrorType}).", ex.GetType().Name); }
             }
@@ -185,12 +213,12 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
 
             await _pendingQueue.EnqueueAsync(batch, ct);
 
+            _snapshot = null;
             await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, batch, ct);
             await _pendingQueue.MarkCommittedAsync(batch.BatchId, ct);
 
             totalUploaded += collected.LocalVisits.Count;
             lastVisitId = collected.ScannedMaxVisitId;
-            var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
             scanned += scannedCount;
             Report();
 

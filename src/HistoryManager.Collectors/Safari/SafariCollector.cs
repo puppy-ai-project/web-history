@@ -105,20 +105,8 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
         CancellationToken ct = default)
     {
         if (batchLimit <= 0) batchLimit = 200;
-        var tempPath = Path.Combine(Path.GetTempPath(), $"hm_safari_{Guid.NewGuid():N}.sqlite");
-
-        try
+        return await SnapshotHelper.ReadAsync<CollectionBatchResult>(profile.HistoryFilePath, _logger, ct, async conn =>
         {
-            await SnapshotHelper.CreateSnapshotAsync(profile.HistoryFilePath, tempPath, ct);
-
-            await using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = tempPath,
-                Mode = SqliteOpenMode.ReadOnly,
-                Pooling = false
-            }.ToString());
-            await conn.OpenAsync(ct);
-
             var visitsCols = await SnapshotHelper.GetTableColumnsAsync(conn, "history_visits", ct);
             var itemsCols = await SnapshotHelper.GetTableColumnsAsync(conn, "history_items", ct);
 
@@ -193,10 +181,6 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
             }
 
             return new CollectionBatchResult(visits, skippedSynced, 0, maxId, anchor, true);
-        }
-        finally
-        {
-            SnapshotHelper.CleanupSnapshot(tempPath, _logger);
-        }
+        });
     }
 }

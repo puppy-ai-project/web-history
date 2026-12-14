@@ -22,8 +22,6 @@ public interface IBackgroundCollectionService : IDisposable
 
 /// <summary>
 /// Real-time + periodic background collector (per TECHNICAL_DESIGN.md Section 6.6):
-/// - FileSystemWatcher monitors browser history DB files and companion -wal files
-///   with a 2-second debounce to trigger immediate incremental collection.
 /// - Polling waits for the configured interval after each collection attempt.
 /// - All collection runs are strictly serialized (single task per device).
 /// </summary>
@@ -37,13 +35,11 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     private readonly CollectionFailureStore? _failures;
     private readonly CollectionProgressStore? _progress;
 
-    private readonly List<FileSystemWatcher> _watchers = [];
     private readonly System.Collections.Concurrent.ConcurrentQueue<(string Browser, string ProfileId, bool FullRescan)> _manualScans = new();
     private readonly Channel<bool> _triggerChannel = Channel.CreateBounded<bool>(
         new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
 
     private CancellationTokenSource? _cts;
-    private CancellationTokenSource? _debounceCts;
     private Task? _loopTask;
     private DateTimeOffset _lastHeartbeatAt = DateTimeOffset.MinValue;
 
@@ -107,7 +103,6 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
 
     public async Task StopAsync()
     {
-        DisposeWatchers();
         if (_cts is null) return;
         await _cts.CancelAsync();
         if (_loopTask is not null)
@@ -123,7 +118,6 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
     {
         // Start immediately, then wait for the configured interval after every
         // completed attempt. File changes and manual requests cannot bypass it.
-        await SetupWatchersAsync(ct);
         try
         {
             while (!ct.IsCancellationRequested)
@@ -154,98 +148,6 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        finally
-        {
-            DisposeWatchers();
-        }
-    }
-
-    private async Task SetupWatchersAsync(CancellationToken ct)
-    {
-        DisposeWatchers();
-        try
-        {
-            var profiles = await _browserDiscovery.DiscoverProfilesAsync(ct);
-            var watchedDirs = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var p in profiles.Where(x => x.IsAccessible))
-            {
-                var dir = Path.GetDirectoryName(p.HistoryFilePath);
-                var fileName = Path.GetFileName(p.HistoryFilePath);
-                if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(fileName) || !Directory.Exists(dir))
-                    continue;
-
-                if (!watchedDirs.TryGetValue(dir, out var fileSet))
-                {
-                    fileSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    watchedDirs[dir] = fileSet;
-                }
-                fileSet.Add(fileName);
-                fileSet.Add(fileName + "-wal");
-            }
-
-            foreach (var (dir, targetFiles) in watchedDirs)
-            {
-                try
-                {
-                    var watcher = new FileSystemWatcher(dir)
-                    {
-                        NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
-                        IncludeSubdirectories = false,
-                        EnableRaisingEvents = true
-                    };
-
-                    FileSystemEventHandler handler = (_, args) =>
-                    {
-                        if (args.Name is not null && targetFiles.Contains(args.Name))
-                        {
-                            ScheduleDebouncedTrigger();
-                        }
-                    };
-
-                    watcher.Changed += handler;
-                    watcher.Created += handler;
-                    watcher.Renamed += (s, args) =>
-                    {
-                        if (args.Name is not null && targetFiles.Contains(args.Name))
-                        {
-                            ScheduleDebouncedTrigger();
-                        }
-                    };
-
-                    _watchers.Add(watcher);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogDebug(ex, "Could not attach FileSystemWatcher to {Dir}; falling back to polling.", dir);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Watcher discovery failed; falling back to polling.");
-        }
-    }
-
-    private void ScheduleDebouncedTrigger()
-    {
-        if (IsPaused || _cts is null || _cts.IsCancellationRequested)
-            return;
-
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
-        _debounceCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-        var token = _debounceCts.Token;
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(TimeSpan.FromSeconds(2), token);
-                _triggerChannel.Writer.TryWrite(true);
-            }
-            catch (OperationCanceledException) { }
-        }, token);
     }
 
     private async Task RunOnceAsync(CancellationToken ct)
@@ -275,6 +177,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             : profiles.Count == 0 ? "未发现可采集的浏览器历史，请检查浏览器和读取权限。" : null;
         if (profiles.Count == 0) failedProfiles = 1;
 
+        var round = _orchestrator.CreateRound();
         foreach (var profile in profiles.Where(p => p.IsAccessible))
         {
             ct.ThrowIfCancellationRequested();
@@ -282,7 +185,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
             try
             {
                 var collector = BrowserCollectorFactory.Create(profile.Browser);
-                var summary = await _orchestrator.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
+                var summary = await round.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
                 totalUploaded += summary.UploadedLocalVisits;
                 if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = WithBrowser(profile.Browser, "采集未完成，请检查浏览器权限或采集配置。"); }
             }
@@ -394,21 +297,9 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         _ => $"后台采集失败（{ex.GetType().Name}），后台会继续重试。"
     };
 
-    private void DisposeWatchers()
-    {
-        foreach (var w in _watchers)
-        {
-            try { w.Dispose(); } catch { }
-        }
-        _watchers.Clear();
-    }
-
     public void Dispose()
     {
         if (_orchestrator is IProfileSyncProgressSource source) source.ProgressChanged -= OnProgressChanged;
-        DisposeWatchers();
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }

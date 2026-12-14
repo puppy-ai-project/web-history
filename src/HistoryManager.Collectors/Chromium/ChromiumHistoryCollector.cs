@@ -9,7 +9,7 @@ namespace HistoryManager.Collectors.Chromium;
 
 /// <summary>
 /// Read-only Chromium history collector (Chrome / Edge / Brave).
-/// - Uses SQLite BackupDatabase API to create a consistent WAL-safe temporary snapshot
+/// - Reads a short WAL-aware transaction with snapshot fallback
 /// - Never modifies the browser database or copies only the main file while ignoring WAL
 /// - Probes schema with PRAGMA table_info before querying
 /// - Classifies visit source conservatively via ChromiumSourceClassifier
@@ -43,25 +43,10 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
 
         if (batchLimit <= 0) batchLimit = 200;
 
-        var tempSnapshotPath = Path.Combine(
-            Path.GetTempPath(),
-            $"hm_snap_{Guid.NewGuid():N}.sqlite");
-
-        try
+        return await SnapshotHelper.ReadAsync<CollectionBatchResult>(profile.HistoryFilePath, _logger, ct, async conn =>
         {
-            await CreateConsistentSnapshotAsync(profile.HistoryFilePath, tempSnapshotPath, ct);
-
-            await using var conn = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = tempSnapshotPath,
-                Mode = SqliteOpenMode.ReadOnly,
-                Pooling = false
-            }.ToString());
-
-            await conn.OpenAsync(ct);
-
-            var visitsColumns = await GetTableColumnsAsync(conn, "visits", ct);
-            var urlsColumns = await GetTableColumnsAsync(conn, "urls", ct);
+            var visitsColumns = await SnapshotHelper.GetTableColumnsAsync(conn, "visits", ct);
+            var urlsColumns = await SnapshotHelper.GetTableColumnsAsync(conn, "urls", ct);
 
             if (!visitsColumns.Contains("id") ||
                 !visitsColumns.Contains("url") ||
@@ -82,7 +67,7 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
             var hasTitle = urlsColumns.Contains("title");
             var hasDuration = visitsColumns.Contains("visit_duration");
             var hasOriginatorGuid = visitsColumns.Contains("originator_cache_guid");
-            var visitSourceCols = await GetTableColumnsAsync(conn, "visit_source", ct);
+            var visitSourceCols = await SnapshotHelper.GetTableColumnsAsync(conn, "visit_source", ct);
             var hasVisitSourceTable = visitSourceCols.Contains("id") && visitSourceCols.Contains("source");
 
             var selectTitle = hasTitle ? "u.title" : "NULL AS title";
@@ -182,115 +167,6 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                 LatestAnchor: latestAnchor,
                 SchemaCompatible: true,
                 WarningMessage: warning);
-        }
-        finally
-        {
-            TryDeleteFile(tempSnapshotPath);
-            TryDeleteFile(tempSnapshotPath + "-wal");
-            TryDeleteFile(tempSnapshotPath + "-shm");
-        }
-    }
-
-    private static async Task CreateConsistentSnapshotAsync(string sourcePath, string destPath, CancellationToken ct)
-    {
-        try
-        {
-            var sourceCs = new SqliteConnectionStringBuilder
-            {
-                DataSource = sourcePath,
-                Mode = SqliteOpenMode.ReadOnly,
-                DefaultTimeout = 2,
-                Pooling = false
-            }.ToString();
-
-            var destCs = new SqliteConnectionStringBuilder
-            {
-                DataSource = destPath,
-                Mode = SqliteOpenMode.ReadWriteCreate,
-                Pooling = false
-            }.ToString();
-
-            await using var sourceConn = new SqliteConnection(sourceCs);
-            await using var destConn = new SqliteConnection(destCs);
-
-            await sourceConn.OpenAsync(ct);
-            await destConn.OpenAsync(ct);
-
-            // SQLite Online Backup API safely captures WAL-committed pages without mutating source.
-            sourceConn.BackupDatabase(destConn);
-        }
-        catch (SqliteException)
-        {
-            // Chrome on macOS/Windows often holds an exclusive lock (locking_mode=EXCLUSIVE).
-            // Fall back to copying the main DB together with its -wal and -shm companion files
-            // using FileShare.ReadWrite | FileShare.Delete (avoids .NET File.Copy's flock check).
-            await CopyFileSharedAsync(sourcePath, destPath, ct);
-            if (File.Exists(sourcePath + "-wal"))
-                await CopyFileSharedAsync(sourcePath + "-wal", destPath + "-wal", ct);
-            if (File.Exists(sourcePath + "-shm"))
-                await CopyFileSharedAsync(sourcePath + "-shm", destPath + "-shm", ct);
-        }
-    }
-
-    private static async Task CopyFileSharedAsync(string sourcePath, string destPath, CancellationToken ct)
-    {
-        if (OperatingSystem.IsMacOS())
-        {
-            // On macOS, .NET FileStream still acquires advisory flock() which conflicts with Chrome's LOCK_EX.
-            // /bin/cp uses POSIX open(O_RDONLY) without flock, safely reading the file while Chrome is running.
-            var psi = new System.Diagnostics.ProcessStartInfo("/bin/cp")
-            {
-                UseShellExecute = false,
-                RedirectStandardError = true
-            };
-            psi.ArgumentList.Add("-f");
-            psi.ArgumentList.Add(sourcePath);
-            psi.ArgumentList.Add(destPath);
-
-            using var proc = System.Diagnostics.Process.Start(psi)
-                ?? throw new IOException("Failed to start /bin/cp for snapshot.");
-            await proc.WaitForExitAsync(ct);
-            if (proc.ExitCode != 0)
-            {
-                var err = await proc.StandardError.ReadToEndAsync(ct);
-                throw new IOException($"Snapshot copy failed: {err.Trim()}");
-            }
-            return;
-        }
-
-        await using var src = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        await using var dst = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await src.CopyToAsync(dst, ct);
-    }
-
-    private static async Task<HashSet<string>> GetTableColumnsAsync(SqliteConnection conn, string tableName, CancellationToken ct)
-    {
-        var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info({tableName});";
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            if (!reader.IsDBNull(1))
-            {
-                cols.Add(reader.GetString(1));
-            }
-        }
-        return cols;
-    }
-
-    private void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Failed to clean up temporary snapshot file.");
-        }
+        });
     }
 }

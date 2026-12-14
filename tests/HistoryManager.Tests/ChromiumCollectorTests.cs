@@ -10,6 +10,47 @@ namespace HistoryManager.Tests;
 public sealed class ChromiumCollectorTests
 {
     [Fact]
+    public async Task IncrementalReadSeesNewWalCommitButNotUncommittedRows()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm_wal_{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await CreateChromiumFixtureAsync(path);
+            await using var writer = new SqliteConnection($"Data Source={path};Pooling=False");
+            await writer.OpenAsync();
+            var profile = new BrowserProfileInfo("chrome", "p", "test", path, true);
+            var collector = new ChromiumHistoryCollector("chrome", NullLogger<ChromiumHistoryCollector>.Instance);
+            await using var cmd = writer.CreateCommand();
+            cmd.CommandText = """
+                PRAGMA wal_autocheckpoint=0;
+                BEGIN IMMEDIATE;
+                INSERT INTO visits VALUES (4, 10, 13380163330000000, 0, '');
+                INSERT INTO visit_source VALUES (4, 1);
+                """;
+            await cmd.ExecuteNonQueryAsync();
+            Assert.Equal(0, await collector.CountRemainingAsync(profile, 3));
+            var before = await collector.CollectIncrementalAsync("d", profile, "g", 3, 200);
+            Assert.Empty(before.LocalVisits);
+            Assert.Equal(3, before.ScannedMaxVisitId);
+
+            cmd.CommandText = "COMMIT";
+            await cmd.ExecuteNonQueryAsync();
+            Assert.True(new FileInfo(path + "-wal").Length > 0);
+            Assert.Equal(1, await collector.CountRemainingAsync(profile, 3));
+            var after = await collector.CollectIncrementalAsync("d", profile, "g", 3, 200);
+            Assert.Equal(4, Assert.Single(after.LocalVisits).VisitId);
+            var next = await collector.CollectIncrementalAsync("d", profile, "g", after.ScannedMaxVisitId, 200);
+            Assert.Empty(next.LocalVisits);
+        }
+        finally
+        {
+            TryDelete(path);
+            TryDelete(path + "-wal");
+            TryDelete(path + "-shm");
+        }
+    }
+
+    [Fact]
     public async Task CollectIncremental_ReadsWalAndFiltersSyncedAndUnknownSources()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"hm_test_chrome_{Guid.NewGuid():N}.sqlite");
