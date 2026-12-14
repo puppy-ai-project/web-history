@@ -302,7 +302,7 @@
                                    Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                         <Button Classes="nav"
                                 Classes.active="{Binding IsDateAll}"
-                                IsEnabled="{Binding CanFilterHistory}"
+                                IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDateRangeCommand}"
                                 CommandParameter="all"
                                 Padding="10,5"
@@ -315,7 +315,7 @@
                         </Button>
                         <Button Classes="nav"
                                 Classes.active="{Binding IsDateToday}"
-                                IsEnabled="{Binding CanFilterHistory}"
+                                IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDateRangeCommand}"
                                 CommandParameter="today"
                                 Padding="10,5"
@@ -328,7 +328,7 @@
                         </Button>
                         <Button Classes="nav"
                                 Classes.active="{Binding IsDateYesterday}"
-                                IsEnabled="{Binding CanFilterHistory}"
+                                IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDateRangeCommand}"
                                 CommandParameter="yesterday"
                                 Padding="10,5"
@@ -341,7 +341,7 @@
                         </Button>
                         <Button Classes="nav"
                                 Classes.active="{Binding IsDateWeek}"
-                                IsEnabled="{Binding CanFilterHistory}"
+                                IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDateRangeCommand}"
                                 CommandParameter="week"
                                 Padding="10,5"
@@ -363,7 +363,7 @@
                                    Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                         <Button Classes="nav"
                                 Classes.device-active="{Binding IsDeviceAll}"
-                                IsEnabled="{Binding CanFilterHistory}"
+                                IsEnabled="{Binding CanExecuteHistorySearch}"
                                 Command="{Binding SelectDeviceFilterCommand}"
                                 CommandParameter="all"
                                 Padding="10,5"
@@ -379,7 +379,7 @@
                             <DataTemplate x:DataType="vm:DeviceItemViewModel">
                               <Button Classes="nav"
                                       Classes.device-active="{Binding IsFilterSelected}"
-                                      IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanFilterHistory}"
+                                      IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanExecuteHistorySearch}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectDeviceFilterCommand}"
                                       CommandParameter="{Binding Id}"
                                       Padding="10,5"
@@ -504,7 +504,7 @@
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <Button Classes="secondary" Classes.active="{Binding IsSearchPanelExpanded}" Content="{Binding SearchPanelToggleLabel}" Command="{Binding ToggleSearchPanelCommand}" />
-                      <Button Classes="secondary" Classes.active="{Binding IsBatchMode}" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanFilterHistory}" />
+                      <Button Classes="secondary" Classes.active="{Binding IsBatchMode}" Content="{Binding BatchModeLabel}" Command="{Binding ToggleBatchModeCommand}" IsEnabled="{Binding CanExecuteHistorySearch}" />
                       <Button Classes="secondary" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="导出历史记录">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                           <TextBlock Text="导出" VerticalAlignment="Center" />
@@ -547,23 +547,21 @@
                   <!-- Collapsible Search & Filter Panel -->
                   <StackPanel Spacing="10" IsVisible="{Binding IsSearchPanelExpanded}">
                     <!-- Row 2: Input Group (Search Type + Search Input + Search Button) + Browser -->
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
                       <!-- Unified Input Group -->
                       <Border Grid.Column="0"
                               Height="36"
                               VerticalAlignment="Center"
                               Background="{DynamicResource SurfaceContainerLowestBrush}"
                               BorderBrush="{DynamicResource OutlineVariantBrush}"
-                              BorderThickness="1"
-                              CornerRadius="8"
-                              Margin="0,0,10,0"
+                              BorderThickness="1,1,0,1"
+                              CornerRadius="8,0,0,8"
                               ClipToBounds="True">
-                        <Grid ColumnDefinitions="Auto,1,*,Auto">
+                        <Grid ColumnDefinitions="Auto,1,*">
                           <ComboBox Grid.Column="0"
                                     Classes="input-group-prefix"
                                     Height="34"
                                     MinWidth="82"
-                                    IsEnabled="{Binding CanFilterHistory}"
                                     ItemsSource="{Binding SearchFieldOptions}"
                                     SelectedItem="{Binding SelectedSearchField}"
                                     AutomationProperties.Name="搜索类型" />
@@ -573,7 +571,6 @@
                                    Padding="12,0"
                                    VerticalAlignment="Center"
                                    VerticalContentAlignment="Center"
-                                   IsEnabled="{Binding IsConnected}"
                                    Text="{Binding SearchQuery}"
                                    Watermark="输入关键词后点击搜索或按回车..."
                                    AutomationProperties.Name="搜索历史记录">
@@ -581,25 +578,19 @@
                               <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}" />
                             </TextBox.KeyBindings>
                           </TextBox>
-                          <Button Grid.Column="3"
-                                  Classes="primary"
-                                  Content="搜索"
-                                  Height="28"
-                                  Padding="14,0"
-                                  Margin="0,0,4,0"
-                                  FontSize="12"
-                                  VerticalAlignment="Center"
-                                  Command="{Binding ExecuteSearchCommand}"
-                                  IsEnabled="{Binding CanFilterHistory}"
-                                  AutomationProperties.Name="执行搜索" />
                         </Grid>
                       </Border>
+                      <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
+                              MinHeight="0" Padding="14,0" Margin="0,0,10,0"
+                              CornerRadius="0,8,8,0" FontSize="12"
+                              Command="{Binding ExecuteSearchCommand}"
+                              IsEnabled="{Binding CanExecuteHistorySearch}"
+                              AutomationProperties.Name="执行搜索" />
 
-                      <ComboBox Grid.Column="1"
+                      <ComboBox Grid.Column="2"
                                 Classes="pill-combo"
                                 MinWidth="116"
                                 VerticalAlignment="Center"
-                                IsEnabled="{Binding CanFilterHistory}"
                                 ItemsSource="{Binding BrowserFilterOptions}"
                                 SelectedItem="{Binding SelectedBrowserFilter}"
                                 AutomationProperties.Name="浏览器筛选" />
@@ -610,7 +601,6 @@
                       <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <controls:DatePickerControl SelectedDate="{Binding FilterStartDate}"
                                                     Watermark="开始日期"
-                                                    IsEnabled="{Binding CanFilterHistory}"
                                                     AutomationProperties.Name="开始日期" />
                         <Border Height="34"
                                 Background="{DynamicResource SurfaceContainerLowestBrush}"
@@ -627,7 +617,6 @@
                                       MinWidth="52"
                                       Padding="6,0,2,0"
                                       FontSize="12"
-                                      IsEnabled="{Binding CanFilterHistory}"
                                       AutomationProperties.Name="开始小时" />
                             <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                             <ComboBox ItemsSource="{Binding MinuteOptions}"
@@ -638,7 +627,6 @@
                                       MinWidth="52"
                                       Padding="6,0,2,0"
                                       FontSize="12"
-                                      IsEnabled="{Binding CanFilterHistory}"
                                       AutomationProperties.Name="开始分钟" />
                           </StackPanel>
                         </Border>
@@ -652,7 +640,6 @@
                       <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <controls:DatePickerControl SelectedDate="{Binding FilterEndDate}"
                                                     Watermark="结束日期"
-                                                    IsEnabled="{Binding CanFilterHistory}"
                                                     AutomationProperties.Name="结束日期" />
                         <Border Height="34"
                                 Background="{DynamicResource SurfaceContainerLowestBrush}"
@@ -669,7 +656,6 @@
                                       MinWidth="52"
                                       Padding="6,0,2,0"
                                       FontSize="12"
-                                      IsEnabled="{Binding CanFilterHistory}"
                                       AutomationProperties.Name="结束小时" />
                             <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                             <ComboBox ItemsSource="{Binding MinuteOptions}"
@@ -680,7 +666,6 @@
                                       MinWidth="52"
                                       Padding="6,0,2,0"
                                       FontSize="12"
-                                      IsEnabled="{Binding CanFilterHistory}"
                                       AutomationProperties.Name="结束分钟" />
                           </StackPanel>
                         </Border>
@@ -689,7 +674,6 @@
                       <Button Classes="ghost"
                               Content="清空全部"
                               IsVisible="{Binding HasDateRangeFilter}"
-                              IsEnabled="{Binding CanFilterHistory}"
                               Command="{Binding ClearDateRangeCommand}"
                               AutomationProperties.Name="清空全部时间" />
                     </StackPanel>
@@ -889,21 +873,21 @@
                                                     AutomationProperties.Name="复制网址"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
                                                     CommandParameter="{Binding}">
-                                              <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
+                                              <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
                                             </Button>
                                             <Button Classes="row-icon open"
                                                     ToolTip.Tip="打开链接"
                                                     AutomationProperties.Name="打开链接"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenVisitUrlCommand}"
                                                     CommandParameter="{Binding}">
-                                              <PathIcon Data="{StaticResource IconOpenExternal}" Width="14" Height="14" />
+                                              <PathIcon Data="{StaticResource IconOpenExternal}" Width="12" Height="12" />
                                             </Button>
                                             <Button Classes="row-icon delete"
                                                     ToolTip.Tip="删除"
                                                     AutomationProperties.Name="删除"
                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteVisitCommand}"
                                                     CommandParameter="{Binding}">
-                                              <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14" />
+                                              <PathIcon Data="{StaticResource IconDelete}" Width="12" Height="12" />
                                             </Button>
                                           </StackPanel>
                                         </Grid>
@@ -1168,16 +1152,15 @@
                   <StackPanel Spacing="10" IsVisible="{Binding IsFavoritesListSubTab}">
                     <StackPanel Spacing="10" IsVisible="{Binding IsFavFilterPanelExpanded}">
                       <!-- Filter Row 1: Input Group + Group Dropdown + Browser Dropdown + Clear -->
-                      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
                         <Border Grid.Column="0"
                                 Height="36"
                                 Background="{DynamicResource SurfaceContainerLowestBrush}"
                                 BorderBrush="{DynamicResource OutlineVariantBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                ClipToBounds="True"
-                                Margin="0,0,10,0">
-                          <Grid ColumnDefinitions="Auto,1,*,Auto">
+                                BorderThickness="1,1,0,1"
+                                CornerRadius="8,0,0,8"
+                                ClipToBounds="True">
+                          <Grid ColumnDefinitions="Auto,1,*">
                             <ComboBox Grid.Column="0"
                                       Classes="input-group-prefix"
                                       Height="34"
@@ -1198,20 +1181,16 @@
                                 <KeyBinding Gesture="Enter" Command="{Binding ExecuteFavoriteSearchCommand}" />
                               </TextBox.KeyBindings>
                             </TextBox>
-                            <Button Grid.Column="3"
-                                    Classes="primary"
-                                    Content="搜索"
-                                    Height="28"
-                                    Padding="14,0"
-                                    Margin="0,0,4,0"
-                                    FontSize="12"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding ExecuteFavoriteSearchCommand}" />
                           </Grid>
                         </Border>
+                        <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
+                                MinHeight="0" Padding="14,0" Margin="0,0,10,0"
+                                CornerRadius="0,8,8,0" FontSize="12"
+                                Command="{Binding ExecuteFavoriteSearchCommand}"
+                                IsEnabled="{Binding !IsLoadingFavorites}" />
 
                         <!-- Group Filter Dropdown -->
-                        <ComboBox Grid.Column="1"
+                        <ComboBox Grid.Column="2"
                                   Classes="pill-combo"
                                   Height="36"
                                   MinWidth="128"
@@ -1222,7 +1201,7 @@
                                   AutomationProperties.Name="按收藏分组筛选" />
 
                         <!-- Browser Filter Dropdown -->
-                        <ComboBox Grid.Column="2"
+                        <ComboBox Grid.Column="3"
                                   Classes="pill-combo"
                                   Height="36"
                                   MinWidth="104"
@@ -1232,7 +1211,7 @@
                                   SelectedItem="{Binding FavSelectedBrowserFilter}"
                                   AutomationProperties.Name="按浏览器筛选收藏" />
 
-                        <Button Grid.Column="3"
+                        <Button Grid.Column="4"
                                 Classes="secondary"
                                 Content="清空筛选"
                                 Height="36"
@@ -1371,21 +1350,21 @@
                                             AutomationProperties.Name="复制网址"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}"
                                             CommandParameter="{Binding}">
-                                      <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
+                                      <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
                                     </Button>
                                     <Button Classes="row-icon open"
                                             ToolTip.Tip="打开链接"
                                             AutomationProperties.Name="打开链接"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFavoriteUrlCommand}"
                                             CommandParameter="{Binding}">
-                                      <PathIcon Data="{StaticResource IconOpenExternal}" Width="14" Height="14" />
+                                      <PathIcon Data="{StaticResource IconOpenExternal}" Width="12" Height="12" />
                                     </Button>
                                     <Button Classes="row-icon delete"
                                             ToolTip.Tip="移除收藏"
                                             AutomationProperties.Name="移除收藏"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteFavoriteCommand}"
                                             CommandParameter="{Binding}">
-                                      <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14" />
+                                      <PathIcon Data="{StaticResource IconDelete}" Width="12" Height="12" />
                                     </Button>
                                   </StackPanel>
                                 </Grid>
@@ -2264,45 +2243,6 @@
         </Border>
       </Grid>
       </Grid>
-    </Border>
-
-    <!-- Floating Toast Notification (Top-Center) -->
-    <Border HorizontalAlignment="Center"
-            VerticalAlignment="Top"
-            Margin="0,54,0,0"
-            MaxWidth="480"
-            Padding="14,9,10,9"
-            CornerRadius="999"
-            Background="{DynamicResource SurfaceContainerLowestBrush}"
-            BorderBrush="{DynamicResource OutlineVariantBrush}"
-            BorderThickness="1"
-            BoxShadow="0 10 28 -4 #2A0F172A, 0 2 6 -1 #120F172A"
-            IsVisible="{Binding IsToastVisible}"
-            IsHitTestVisible="{Binding IsToastVisible}">
-      <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
-                 Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsToastSuccess}" />
-        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
-                 Fill="{DynamicResource ErrorBrush}" IsVisible="{Binding IsToastError}" />
-        <Ellipse Width="7" Height="7" VerticalAlignment="Center"
-                 Fill="{DynamicResource PrimaryBrush}" IsVisible="{Binding IsToastInfo}" />
-        <TextBlock Text="{Binding ToastMessage}"
-                   FontSize="12"
-                   FontWeight="Medium"
-                   VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis"
-                   MaxWidth="400"
-                   Foreground="{DynamicResource OnSurfaceBrush}" />
-        <Button Classes="ghost"
-                Content="✕"
-                FontSize="10"
-                Width="20" Height="20"
-                Padding="0"
-                HorizontalContentAlignment="Center"
-                VerticalContentAlignment="Center"
-                Command="{Binding DismissToastCommand}"
-                AutomationProperties.Name="关闭提示" />
-      </StackPanel>
     </Border>
 
     <!-- Crisp Outer Rounded Border Overlay -->
