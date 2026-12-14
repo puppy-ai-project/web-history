@@ -330,10 +330,15 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsThemeDark => ThemeMode == "dark";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnyModalOpen))]
     private bool _isPreferencesOpen;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnyModalOpen))]
     private bool _isStorageSetupModalVisible;
+
+    public bool IsAnyModalOpen =>
+        IsPreferencesOpen || IsFavoriteModalVisible || IsConfirmModalVisible || IsStorageSetupModalVisible;
 
     [ObservableProperty]
     private string _storageSetupModalError = string.Empty;

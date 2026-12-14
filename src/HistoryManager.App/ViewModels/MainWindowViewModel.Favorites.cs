@@ -214,6 +214,7 @@ public partial class MainWindowViewModel
 
     // Add / Edit Favorite Modal State
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnyModalOpen))]
     private bool _isFavoriteModalVisible;
 
     [ObservableProperty]
@@ -233,6 +234,7 @@ public partial class MainWindowViewModel
 
     // Unified Confirmation Modal State
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnyModalOpen))]
     private bool _isConfirmModalVisible;
 
     [ObservableProperty]

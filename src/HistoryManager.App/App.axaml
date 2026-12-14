@@ -993,6 +993,12 @@
           </LinearGradientBrush>
           <SolidColorBrush x:Key="GlassBorderBrush" Color="#99CBD5E1" />
           <SolidColorBrush x:Key="GlassBorderHoverBrush" Color="#993B82F6" />
+          <SolidColorBrush x:Key="FrostedBackdropBrush" Color="#45F1F5F9" />
+          <LinearGradientBrush x:Key="FrostedModalSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#E6FFFFFF" Offset="0" />
+            <GradientStop Color="#D4F8FAFC" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="FrostedModalBorderBrush" Color="#B8CBD5E1" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#DBEAFE" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#0F172A" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#475569" />
@@ -1048,6 +1054,12 @@
           </LinearGradientBrush>
           <SolidColorBrush x:Key="GlassBorderBrush" Color="#66475569" />
           <SolidColorBrush x:Key="GlassBorderHoverBrush" Color="#9960A5FA" />
+          <SolidColorBrush x:Key="FrostedBackdropBrush" Color="#52020617" />
+          <LinearGradientBrush x:Key="FrostedModalSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#DC1E293B" Offset="0" />
+            <GradientStop Color="#CF0F172A" Offset="1" />
+          </LinearGradientBrush>
+          <SolidColorBrush x:Key="FrostedModalBorderBrush" Color="#59475569" />
           <SolidColorBrush x:Key="SurfaceVariantTintBrush" Color="#1E3A5F" />
           <SolidColorBrush x:Key="OnSurfaceBrush" Color="#F1F5F9" />
           <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#94A3B8" />
