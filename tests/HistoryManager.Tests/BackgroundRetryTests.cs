@@ -110,6 +110,39 @@ public class BackgroundRetryTests
         public Task<Device> RegisterCurrentDeviceAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
+    [Fact]
+    public async Task RunningCollectorFindsProfileCreatedAfterStartupWithoutUi()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"hm-discovery-{Guid.NewGuid():N}");
+        var discovery = new HistoryManager.Collectors.Chromium.ChromiumBrowserDiscovery([("edge", root)]);
+        using var collector = new BackgroundCollectionService(discovery, new Identity(), new Devices(),
+            new EmptySync(), NullLogger<BackgroundCollectionService>.Instance);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var synced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        collector.ProfilesDiscovered += profiles => { if (profiles.Count == 0) started.TrySetResult(); };
+        collector.StatusUpdated += _ =>
+        {
+            if (collector.ProfileSnapshot is [{ LastSuccess: not null }]) synced.TrySetResult();
+        };
+        collector.Start(TimeSpan.FromMilliseconds(50));
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Directory.CreateDirectory(Path.Combine(root, "Default"));
+            await File.WriteAllBytesAsync(Path.Combine(root, "Default", "History"), new byte[128]);
+            await synced.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var status = Assert.Single(collector.ProfileSnapshot!);
+            Assert.Equal("edge", status.Profile.Browser);
+            Assert.Equal("Default", status.Profile.ProfileId);
+            Assert.NotNull(status.LastSuccess);
+        }
+        finally
+        {
+            await collector.StopAsync();
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
     private sealed class EmptySync : IHistorySyncOrchestrator
     {
         public Task<ProfileSyncSummary> SyncProfileAsync(string id, BrowserProfileInfo profile, IHistoryCollector collector, int batchSize = 200, int maxBatchesPerRun = 20, bool resetCheckpoint = false, CancellationToken ct = default) =>

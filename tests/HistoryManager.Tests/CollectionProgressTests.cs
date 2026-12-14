@@ -7,6 +7,23 @@ namespace HistoryManager.Tests;
 public class CollectionProgressTests
 {
     [Fact]
+    public void FailedScanPreservesLastSuccessfulTimeAcrossRestart()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm-progress-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new CollectionProgressStore(path);
+            store.Update(new("chrome", "Default", false, 0, true, true));
+            var success = Assert.Single(store.Read()).LastSuccess;
+            Assert.NotNull(success);
+            store.Update(new("chrome", "Default", false, 0, false, false));
+            store.Interrupt("chrome", "Default");
+            Assert.Equal(success, Assert.Single(new CollectionProgressStore(path).Read()).LastSuccess);
+        }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Fact]
     public void DisplayedProgressIncludesFullSyncOnly()
     {
         var path = Path.Combine(Path.GetTempPath(), $"hm-progress-{Guid.NewGuid():N}.json");

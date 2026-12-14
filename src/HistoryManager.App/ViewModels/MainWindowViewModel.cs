@@ -25,6 +25,8 @@ public partial class BrowserProfileItemViewModel(BrowserProfileInfo profile) : O
     public string DisplayName => Profile.DisplayName;
     public string HistoryFilePath => Profile.HistoryFilePath;
     [ObservableProperty]
+    private string _lastCollectionText = "最近成功采集：暂无记录";
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProgress))]
     private string _progressText = string.Empty;
     public bool HasProgress => !string.IsNullOrEmpty(ProgressText);
@@ -1926,10 +1928,38 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task SelectCollectionTabAsync(CancellationToken ct)
     {
         SelectedNavIndex = 2;
-        if (DiscoveredProfiles.Count == 0)
-        {
+        if (!await RefreshAgentProfilesAsync(ct) && DiscoveredProfiles.Count == 0)
             await DiscoverBrowsersAsync(ct);
+    }
+
+    private bool _readingProfiles;
+    private async Task<bool> RefreshAgentProfilesAsync(CancellationToken ct = default)
+    {
+        if (!IsCollectionTabVisible || _readingProfiles) return false;
+        _readingProfiles = true;
+        try
+        {
+            var snapshot = await HeadlessSyncAgentHost.ReadProfilesAsync(ct);
+            if (snapshot is null || !IsCollectionTabVisible) return false;
+            var profiles = snapshot.Select(x => x.Profile).ToArray();
+            if (!DiscoveredProfiles.Select(x => x.Profile).SequenceEqual(profiles))
+            {
+                DiscoveredProfiles.Clear();
+                foreach (var profile in profiles) DiscoveredProfiles.Add(new BrowserProfileItemViewModel(profile));
+                UpdateInaccessibleProfileState(profiles);
+                RefreshCollectionProgress();
+            }
+            for (var i = 0; i < snapshot.Length; i++)
+            {
+                DiscoveredProfiles[i].LastCollectionText = snapshot[i].LastSuccess is { } time
+                    ? $"最近成功采集：{time.ToLocalTime():yyyy-MM-dd HH:mm:ss}"
+                    : "最近成功采集：暂无记录";
+            }
+            try { QueueSizeDisplay = $"{await _pendingQueue.GetCurrentSizeBytesAsync(ct):N0} B"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { QueueSizeDisplay = "—"; }
+            return true;
         }
+        finally { _readingProfiles = false; }
     }
 
     [RelayCommand]
@@ -2257,7 +2287,12 @@ public partial class MainWindowViewModel : ObservableObject
         await EnsureBackgroundAgentAsync(ct);
         await RefreshCollectionFailureAsync();
         _failureRefreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _failureRefreshTimer.Tick += async (_, _) => { await RefreshCollectionFailureAsync(); RefreshCollectionProgress(); };
+        _failureRefreshTimer.Tick += async (_, _) =>
+        {
+            await RefreshCollectionFailureAsync();
+            RefreshCollectionProgress();
+            if (IsCollectionTabVisible && !IsBusy) await RefreshAgentProfilesAsync();
+        };
         _failureRefreshTimer.Start();
 
         // Start automatic update checks: once on startup + every 30 minutes

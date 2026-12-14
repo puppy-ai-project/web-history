@@ -65,7 +65,18 @@ public static class HeadlessSyncAgentHost
 
     public sealed record AgentCommand(string Action, string? Browser = null, string? ProfileId = null, bool FullRescan = false);
 
-    public static async Task<bool> SendControlAsync(AgentCommand command, CancellationToken ct = default)
+    public static async Task<bool> SendControlAsync(AgentCommand command, CancellationToken ct = default) =>
+        await RequestAsync(JsonSerializer.Serialize(command), ct).ConfigureAwait(false) == "OK";
+
+    public static async Task<BrowserCollectionStatus[]?> ReadProfilesAsync(CancellationToken ct = default)
+    {
+        var response = await RequestAsync("PROFILES", ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(response)) return null;
+        try { return JsonSerializer.Deserialize<BrowserCollectionStatus[]>(response); }
+        catch (JsonException) { return null; }
+    }
+
+    private static async Task<string?> RequestAsync(string message, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
@@ -75,12 +86,12 @@ public static class HeadlessSyncAgentHost
             await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
             await using var writer = new StreamWriter(client, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
             using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
-            await writer.WriteLineAsync(JsonSerializer.Serialize(command).AsMemory(), timeout.Token).ConfigureAwait(false);
-            return await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false) == "OK";
+            await writer.WriteLineAsync(message.AsMemory(), timeout.Token).ConfigureAwait(false);
+            return await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return false; }
-        catch (IOException) { return false; }
-        catch (TimeoutException) { return false; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
+        catch (IOException) { return null; }
+        catch (TimeoutException) { return null; }
     }
 
     // Probe the owner before taking the mutex. Network connectivity is independent
@@ -488,7 +499,7 @@ public static class HeadlessSyncAgentHost
                     PipeDirection.InOut,
                     maxNumberOfServerInstances: 1,
                     PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous);
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
                 await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
@@ -502,6 +513,12 @@ public static class HeadlessSyncAgentHost
                 {
                     cts.Cancel();
                     break;
+                }
+                if (line == "PROFILES")
+                {
+                    var payload = JsonSerializer.Serialize(collector.IsPaused ? null : collector.ProfileSnapshot);
+                    await server.WriteAsync(Encoding.UTF8.GetBytes(payload + "\n"), request.Token);
+                    continue;
                 }
                 if (line == "VERSION")
                 {
@@ -530,6 +547,7 @@ public static class HeadlessSyncAgentHost
                 await using var writer = new StreamWriter(server, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
                 await writer.WriteLineAsync(accepted ? "OK" : "ERROR");
             }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { continue; }
             catch (OperationCanceledException)
             {
                 break;

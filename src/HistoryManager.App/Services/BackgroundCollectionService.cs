@@ -8,9 +8,12 @@ using Microsoft.Extensions.Logging;
 
 namespace HistoryManager.App.Services;
 
+public sealed record BrowserCollectionStatus(Core.Models.BrowserProfileInfo Profile, DateTimeOffset? LastSuccess);
+
 public interface IBackgroundCollectionService : IDisposable
 {
     bool IsPaused { get; set; }
+    IReadOnlyList<BrowserCollectionStatus>? ProfileSnapshot { get; }
     event Action<string>? StatusUpdated;
     event Action<int>? VisitsUploaded;
     event Action<string, long>? DeviceHeartbeatUpdated;
@@ -162,10 +165,39 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
+    // Single writer on the serialized collection loop. Pipe readers see a complete snapshot.
+    private volatile BrowserCollectionStatus[]? _snapshot;
+    public IReadOnlyList<BrowserCollectionStatus>? ProfileSnapshot => _snapshot;
+
+    private void PublishDiscovery(IReadOnlyList<Core.Models.BrowserProfileInfo> profiles)
+    {
+        var previous = _snapshot;
+        IReadOnlyList<CollectionProgressStore.Entry> saved = [];
+        if (previous is null && _progress is not null)
+        {
+            try { saved = _progress.Read(); }
+            catch (Exception ex) { _logger.LogWarning("Could not restore profile timestamps ({Type}).", ex.GetType().Name); }
+        }
+        _snapshot = profiles.Select(p =>
+        {
+            var old = previous?.FirstOrDefault(x => x.Profile.Browser == p.Browser && x.Profile.ProfileId == p.ProfileId);
+            var entry = saved.FirstOrDefault(x => x.Browser == p.Browser && x.ProfileId == p.ProfileId);
+            return new BrowserCollectionStatus(p, old?.LastSuccess ?? entry?.LastSuccess ??
+                (entry?.State == "completed" ? entry.UpdatedAt : null));
+        }).ToArray();
+    }
+
+    private void MarkSuccess(Core.Models.BrowserProfileInfo profile)
+    {
+        var now = DateTimeOffset.UtcNow;
+        _snapshot = _snapshot?.Select(x => x.Profile == profile ? x with { LastSuccess = now } : x).ToArray();
+    }
+
     private async Task RunOnceAsync(CancellationToken ct)
     {
         var (deviceId, _) = await _identityService.GetOrCreateLocalIdentityAsync(ct: ct);
         var profiles = await _browserDiscovery.DiscoverProfilesAsync(ct);
+        PublishDiscovery(profiles);
         ProfilesDiscovered?.Invoke(profiles);
         var totalUploaded = 0;
         var inaccessible = profiles.Where(p => !p.IsAccessible).ToList();
@@ -200,6 +232,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                 var summary = await round.SyncProfileAsync(deviceId, profile, collector, batchSize: 200, maxBatchesPerRun: 50, ct: ct);
                 totalUploaded += summary.UploadedLocalVisits;
                 if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = WithBrowser(profile.Browser, "采集未完成，请检查浏览器权限或采集配置。"); }
+                else MarkSuccess(profile);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -230,6 +263,7 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
                     resetCheckpoint: request.FullRescan, ct: ct);
                 if (!string.IsNullOrWhiteSpace(summary.WarningOrError)) { failedProfiles++; lastFailure = WithBrowser(profile.Browser, "手动采集未完成，请检查浏览器权限或采集配置。"); break; }
                 totalUploaded += summary.UploadedLocalVisits;
+                MarkSuccess(profile);
                 _manualScans.TryDequeue(out _);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }

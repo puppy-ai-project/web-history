@@ -2239,6 +2239,7 @@
                                   <TextBlock Text="{Binding ProfileId}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding HistoryFilePath}" FontSize="11" FontFamily="Menlo, Consolas, monospace" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                <TextBlock Text="{Binding LastCollectionText}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                 <StackPanel IsVisible="{Binding HasProgress}" Spacing="4" Margin="0,4,0,0">
                                   <TextBlock Text="{Binding ProgressText}" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
                                   <ProgressBar IsVisible="{Binding IsSyncing}" Value="{Binding ProgressPercent}" IsIndeterminate="{Binding IsProgressIndeterminate}" Height="3" HorizontalAlignment="Stretch" />

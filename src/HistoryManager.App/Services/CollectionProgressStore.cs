@@ -16,7 +16,7 @@ public sealed class CollectionProgressStore
             string.IsNullOrEmpty(scope) ? "collection-progress.json" : $"collection-progress-{scope}.json");
     }
 
-    public sealed record Entry(string Browser, string ProfileId, int Uploaded, string State, DateTimeOffset UpdatedAt, bool IsInitial = true, long Scanned = 0, long? Total = null);
+    public sealed record Entry(string Browser, string ProfileId, int Uploaded, string State, DateTimeOffset UpdatedAt, bool IsInitial = true, long Scanned = 0, long? Total = null, DateTimeOffset? LastSuccess = null);
     private static string Key(string browser, string profileId) => browser + "\n" + profileId;
 
     public IReadOnlyList<Entry> Read()
@@ -33,6 +33,7 @@ public sealed class CollectionProgressStore
         var entries = Read().ToList();
         var key = Key(progress.Browser, progress.ProfileId);
         var previous = entries.Find(x => Key(x.Browser, x.ProfileId).Equals(key, StringComparison.OrdinalIgnoreCase));
+        var lastSuccess = previous?.LastSuccess ?? (previous?.State == "completed" ? previous.UpdatedAt : (DateTimeOffset?)null);
         if (previous?.State == "completed") previous = null;
         var isInitial = progress.IsInitial || (previous?.IsInitial == true && previous.State != "completed");
         if (!_runCounts.TryGetValue(key, out var lastCount)) lastCount = 0;
@@ -44,7 +45,9 @@ public sealed class CollectionProgressStore
         _runScanned[key] = progress.Scanned;
         var state = progress.Warning is not null ? "interrupted" : progress.Finished ? (progress.ReachedTip ? "completed" : "waiting") : "syncing";
         entries.RemoveAll(x => Key(x.Browser, x.ProfileId).Equals(key, StringComparison.OrdinalIgnoreCase));
-        entries.Add(new(progress.Browser, progress.ProfileId, uploaded, state, DateTimeOffset.UtcNow, isInitial, scanned, total));
+        var now = DateTimeOffset.UtcNow;
+        entries.Add(new(progress.Browser, progress.ProfileId, uploaded, state, now, isInitial, scanned, total,
+            state == "completed" ? now : lastSuccess));
         if (progress.Finished) { _runCounts.Remove(key); _runScanned.Remove(key); }
         Write(entries);
     }
