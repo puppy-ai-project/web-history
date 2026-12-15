@@ -859,12 +859,6 @@
                     <Style Selector="Border.timeline-row:pointerover">
                       <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
                     </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
-                    </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row:pointerover">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
-                    </Style>
                   </ListBox.Styles>
                   <ListBox.DataTemplates>
                     <DataTemplate DataType="{x:Type vm:HistoryDayGroupViewModel}">
@@ -1422,12 +1416,6 @@
                     <Style Selector="Border.timeline-row:pointerover">
                       <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
                     </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
-                    </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row:pointerover">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
-                    </Style>
                   </ListBox.Styles>
                   <ListBox.DataTemplates>
                     <DataTemplate DataType="{x:Type vm:HistoryDayGroupViewModel}">
@@ -1835,12 +1823,6 @@
                     </Style>
                     <Style Selector="Border.timeline-row:pointerover">
                       <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
-                    </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
-                    </Style>
-                    <Style Selector="ListBoxItem:selected Border.timeline-row:pointerover">
-                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
                     </Style>
                   </ListBox.Styles>
                   <ListBox.DataTemplates>
