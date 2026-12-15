@@ -1943,6 +1943,43 @@
                           </ComboBox>
                         </StackPanel>
 
+                        <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,9">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
+                                       FontSize="12"
+                                       LineHeight="18"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <Button Grid.Column="1"
+                                    Classes="secondary"
+                                    Height="28"
+                                    Padding="10,0"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding OpenTursoConsoleCommand}"
+                                    ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
+                                    AutomationProperties.Name="前往 Turso 控制台">
+                              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <TextBlock Text="前往 Turso"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource PrimaryBrush}" />
+                                <PathIcon Data="{StaticResource IconOpenExternal}"
+                                          Width="11" Height="11"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource PrimaryBrush}" />
+                              </StackPanel>
+                            </Button>
+                          </Grid>
+                        </Border>
+
                         <StackPanel Spacing="6">
                           <TextBlock Text="数据库 URL / Endpoint" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
                           <Border Height="38"
@@ -2521,6 +2558,44 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
             </StackPanel>
+
+            <!-- Turso Console Quick Link -->
+            <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                    BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,9">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0"
+                           Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
+                           FontSize="11.5"
+                           LineHeight="17"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                <Button Grid.Column="1"
+                        Classes="secondary"
+                        Height="28"
+                        Padding="10,0"
+                        Margin="10,0,0,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding OpenTursoConsoleCommand}"
+                        ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
+                        AutomationProperties.Name="弹窗前往 Turso 控制台">
+                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                    <TextBlock Text="前往 Turso"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource PrimaryBrush}" />
+                    <PathIcon Data="{StaticResource IconOpenExternal}"
+                              Width="11" Height="11"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource PrimaryBrush}" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
 
             <!-- Turso URL -->
             <StackPanel Spacing="6">

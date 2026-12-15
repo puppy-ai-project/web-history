@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.Controls.DomainFallbackBadge"
+             Width="34"
+             Height="34">
+  <Border x:Name="BadgeBorder"
+          Width="34"
+          Height="34"
+          CornerRadius="9">
+    <TextBlock x:Name="InitialText"
+               FontSize="14"
+               FontWeight="Bold"
+               HorizontalAlignment="Center"
+               VerticalAlignment="Center" />
+  </Border>
+</UserControl>

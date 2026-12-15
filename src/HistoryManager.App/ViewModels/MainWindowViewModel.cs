@@ -1431,6 +1431,8 @@ public partial class MainWindowViewModel : ObservableObject
         ShowToast($"已复制域名：{domain}");
     }
 
+    public const string TursoConsoleUrl = "https://app.turso.tech/";
+
     [RelayCommand]
     private void CopyTursoToken()
     {
@@ -1441,6 +1443,16 @@ public partial class MainWindowViewModel : ObservableObject
         }
         CopyTextRequested?.Invoke(TursoToken.Trim());
         ShowToast("已复制 Auth Token。");
+    }
+
+    [RelayCommand]
+    private async Task OpenTursoConsoleAsync(CancellationToken ct)
+    {
+        var ok = await _externalLauncher.OpenUrlAsync(TursoConsoleUrl, ct);
+        if (!ok)
+        {
+            StatusMessage = $"无法打开 Turso 控制台，请手动访问 {TursoConsoleUrl}";
+        }
     }
 
     private void ShowToast(string message) { }
