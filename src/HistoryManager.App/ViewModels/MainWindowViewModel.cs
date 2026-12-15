@@ -1698,6 +1698,7 @@ public partial class MainWindowViewModel : ObservableObject
             state.Searching = true;
             if (ReferenceEquals(state, _activeHistoryState))
             {
+                IsLoadingMore = false;
                 IsStickyHeaderVisible = false;
                 StickyDayGroup = null;
                 HistoryScrollToTopRequested?.Invoke();

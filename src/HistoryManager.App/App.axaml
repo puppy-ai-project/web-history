@@ -86,6 +86,14 @@
     <Style Selector="Button.secondary:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
     </Style>
+    <Style Selector="Button.secondary:disabled">
+      <Setter Property="Opacity" Value="0.48" />
+    </Style>
+    <Style Selector="Button.secondary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+    </Style>
     <Style Selector="Button.secondary.active">
       <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
@@ -518,7 +526,7 @@
     <Style Selector="Border.timeline-row">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantSoftBrush}" />
-      <Setter Property="Padding" Value="16,11" />
+      <Setter Property="Padding" Value="16,14" />
     </Style>
     <Style Selector="ItemsControl > ContentPresenter:nth-child(even) > Border.timeline-row">
       <Setter Property="Background" Value="{DynamicResource ListRowAlternateBrush}" />

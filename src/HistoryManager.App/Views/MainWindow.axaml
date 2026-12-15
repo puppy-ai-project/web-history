@@ -560,24 +560,6 @@
                           </MenuFlyout>
                         </Button.Flyout>
                       </Button>
-
-                      <Button Classes="toolbar-primary"
-                              Width="32" Height="32"
-                              Padding="0"
-                              Command="{Binding RefreshHistoryCommand}"
-                              IsEnabled="{Binding CanFilterHistory}"
-                              ToolTip.Tip="刷新历史记录"
-                              AutomationProperties.Name="刷新历史记录">
-                        <Viewbox Width="14" Height="14">
-                          <Canvas Width="24" Height="24">
-                            <Path Data="M21,12 A9,9 0 1,1 12,3 C14.52,3 16.93,4 18.74,5.74 L21,8 M21,3 V8 H16"
-                                  Stroke="{DynamicResource OnPrimaryBrush}"
-                                  StrokeThickness="2.2"
-                                  StrokeLineCap="Round"
-                                  StrokeJoin="Round" />
-                          </Canvas>
-                        </Viewbox>
-                      </Button>
                     </StackPanel>
                   </Grid>
 
@@ -859,7 +841,7 @@
                       <Setter Property="Background" Value="Transparent" />
                     </Style>
                     <Style Selector="Border.timeline-row">
-                      <Setter Property="Padding" Value="12,11,20,11" />
+                      <Setter Property="Padding" Value="12,14,20,14" />
                     </Style>
                     <Style Selector="Border.timeline-row.alternate">
                       <Setter Property="Background" Value="{DynamicResource ListRowAlternateBrush}" />
@@ -959,7 +941,7 @@
                                                               Initial="{Binding DomainInitial}"
                                                               IsVisible="{Binding !HasFavicon}" />
                               </Panel>
-                              <StackPanel Grid.Column="4" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                              <StackPanel Grid.Column="4" Spacing="5" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="{Binding Title}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
@@ -1162,6 +1144,7 @@
                     <DataTemplate DataType="{x:Type vm:HistoryFooterRow}">
                       <StackPanel HorizontalAlignment="Center">
                         <Button Classes="secondary" IsVisible="{Binding HasMore}"
+                                IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLoadingMore}"
                                 Content="加载更多" HorizontalAlignment="Center" Margin="0,12,0,24"
                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadMoreHistoryCommand}" />
                         <TextBlock IsVisible="{Binding !HasMore}" Text="— 已加载全部历史记录 —" FontSize="11.5" Opacity="0.65"
@@ -1378,7 +1361,7 @@
                                             </Border>
                                             <controls:DomainFallbackBadge Domain="{Binding Domain}" Initial="{Binding DomainInitial}" IsVisible="{Binding !HasFavicon}" />
                                           </Panel>
-                                          <StackPanel Grid.Column="4" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                                          <StackPanel Grid.Column="4" Spacing="5" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
                                             <StackPanel Orientation="Horizontal" Spacing="6"><controls:BrowserIcon Browser="{Binding Browser}" IconSize="14" VerticalAlignment="Center" /><controls:DeviceTag DeviceName="{Binding DeviceName}" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"><controls:CopyIconButton ButtonClasses="inline-copy" IconSize="10" IsVisible="{Binding HasDomain}" ToolTipText="复制域名" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}" CommandParameter="{Binding Domain}" /><TextBlock Text="{Binding DomainTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel></StackPanel>
                                           </StackPanel>
@@ -1692,7 +1675,7 @@
                                   </Panel>
 
                                   <!-- Title + Group Pill + Browser + Meta -->
-                                  <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
+                                  <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                       <TextBlock Text="{Binding CustomTitle}"
                                                  FontSize="13.5"
