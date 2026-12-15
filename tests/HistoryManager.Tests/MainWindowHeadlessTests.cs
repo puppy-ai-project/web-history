@@ -464,9 +464,9 @@ public sealed class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
-    public async Task HistoryStartsWithTwentyThenPagesByOneHundredWithoutGaps()
+    public async Task HistoryStartsWithThirtyThenPagesByOneHundredWithoutGaps()
     {
-        var visits = Enumerable.Range(1, 125).Select(i => MakeVisit(i.ToString(), false)).ToArray();
+        var visits = Enumerable.Range(1, 205).Select(i => MakeVisit(i.ToString(), false)).ToArray();
         var requests = new List<(int Offset, int Limit)>();
         var history = new TestHistory
         {
@@ -485,13 +485,13 @@ public sealed class MainWindowHeadlessTests
         vm.TursoUrl = "https://example.com";
         vm.TursoToken = "token";
         await vm.TestAndInitializeCommand.ExecuteAsync(null);
-        Assert.Equal(20, vm.HistoryItems.Count);
+        Assert.Equal(30, vm.HistoryItems.Count);
         await vm.TryLoadMoreHistoryAsync();
-        Assert.Equal(120, vm.HistoryItems.Count);
+        Assert.Equal(130, vm.HistoryItems.Count);
         await vm.TryLoadMoreHistoryAsync();
         Assert.False(vm.HasMoreHistory);
         Assert.Equal(visits.Select(v => v.Id), vm.HistoryItems.Select(v => v.Id));
-        Assert.Equal(new[] { (0, 20), (20, 100), (120, 100) }, requests);
+        Assert.Equal(new[] { (0, 30), (30, 100), (130, 100) }, requests);
     }
 
     [AvaloniaFact]

@@ -1625,7 +1625,7 @@ public partial class MainWindowViewModel : ObservableObject
             FromUtcUs: fromUtcUs,
             ToUtcUs: toUtcUs,
             Cursor: cursor,
-            Limit: cursor is null ? 20 : 100,
+            Limit: cursor is null ? 30 : 100,
             Trash: ReferenceEquals(_activeHistoryState, _trashState),
             DeletedFromUtcUs: ReferenceEquals(_activeHistoryState, _trashState) && DeletedStartDate.HasValue
                 ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedStartDate.Value.Date, DateTimeKind.Local))) : null,
