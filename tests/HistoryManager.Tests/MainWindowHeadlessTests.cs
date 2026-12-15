@@ -708,6 +708,38 @@ public sealed class MainWindowHeadlessTests
         copyWindow.Close();
     }
 
+    [AvaloniaFact]
+    public void DomainFallbackBadgeComputesDeterministicColorFromFullDomain()
+    {
+        var hueGithub = App.Controls.DomainFallbackBadge.ComputeHue("github.com");
+        var hueGithubUpper = App.Controls.DomainFallbackBadge.ComputeHue("  GITHUB.COM ");
+        var hueGoogle = App.Controls.DomainFallbackBadge.ComputeHue("google.com");
+        var hueGitlab = App.Controls.DomainFallbackBadge.ComputeHue("gitlab.com");
+
+        Assert.Equal(hueGithub, hueGithubUpper);
+        Assert.NotEqual(hueGithub, hueGoogle);
+        Assert.NotEqual(hueGithub, hueGitlab);
+
+        var badgeA = new App.Controls.DomainFallbackBadge { Domain = "github.com", Initial = "G" };
+        var badgeB = new App.Controls.DomainFallbackBadge { Domain = "google.com", Initial = "G" };
+        var host = new Window
+        {
+            Content = new StackPanel { Children = { badgeA, badgeB } }
+        };
+        host.Show();
+        host.UpdateLayout();
+
+        var bgA = Assert.IsType<Avalonia.Media.SolidColorBrush>(badgeA.FindControl<Border>("BadgeBorder")!.Background);
+        var bgB = Assert.IsType<Avalonia.Media.SolidColorBrush>(badgeB.FindControl<Border>("BadgeBorder")!.Background);
+        var fgA = Assert.IsType<Avalonia.Media.SolidColorBrush>(badgeA.FindControl<TextBlock>("InitialText")!.Foreground);
+        var fgB = Assert.IsType<Avalonia.Media.SolidColorBrush>(badgeB.FindControl<TextBlock>("InitialText")!.Foreground);
+
+        Assert.Equal("G", badgeA.FindControl<TextBlock>("InitialText")!.Text);
+        Assert.NotEqual(bgA.Color, bgB.Color);
+        Assert.NotEqual(fgA.Color, fgB.Color);
+        host.Close();
+    }
+
     private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery
     {
         public bool Accessible;

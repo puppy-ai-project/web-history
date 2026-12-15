@@ -875,17 +875,9 @@
                                                      RenderOptions.BitmapInterpolationMode="HighQuality" />
                                             </Border>
                                             <!-- Letter Fallback Badge -->
-                                            <Border Width="34" Height="34"
-                                                    CornerRadius="9"
-                                                    Background="{DynamicResource SurfaceVariantTintBrush}"
-                                                    IsVisible="{Binding !HasFavicon}">
-                                              <TextBlock Text="{Binding DomainInitial}"
-                                                         FontSize="14"
-                                                         FontWeight="Bold"
-                                                         HorizontalAlignment="Center"
-                                                         VerticalAlignment="Center"
-                                                         Foreground="{DynamicResource PrimaryBrush}" />
-                                            </Border>
+                                            <controls:DomainFallbackBadge Domain="{Binding Domain}"
+                                                                          Initial="{Binding DomainInitial}"
+                                                                          IsVisible="{Binding !HasFavicon}" />
                                           </Panel>
                                           <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}"
@@ -1313,9 +1305,7 @@
                                             <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
                                               <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                                             </Border>
-                                            <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SurfaceVariantTintBrush}" IsVisible="{Binding !HasFavicon}">
-                                              <TextBlock Text="{Binding DomainInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
-                                            </Border>
+                                            <controls:DomainFallbackBadge Domain="{Binding Domain}" Initial="{Binding DomainInitial}" IsVisible="{Binding !HasFavicon}" />
                                           </Panel>
                                           <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
@@ -1610,9 +1600,7 @@
                                     <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
                                       <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                                     </Border>
-                                    <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource SurfaceVariantTintBrush}" IsVisible="{Binding !HasFavicon}">
-                                      <TextBlock Text="{Binding DomainInitial}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryBrush}" />
-                                    </Border>
+                                    <controls:DomainFallbackBadge Domain="{Binding Domain}" Initial="{Binding DomainInitial}" IsVisible="{Binding !HasFavicon}" />
                                   </Panel>
 
                                   <!-- Title + Group Pill + Browser + Meta -->
