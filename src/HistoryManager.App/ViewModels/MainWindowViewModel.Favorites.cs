@@ -95,9 +95,24 @@ public partial class FavoriteItemViewModel : ObservableObject
     [ObservableProperty]
     private int _rowNumber;
 
+    public bool IsAlternateRow { get; private set; }
+    public Avalonia.Thickness FavoriteOutline { get; private set; }
+
     public string RowNumberLabel => RowNumber > 0 ? RowNumber.ToString() : string.Empty;
 
     partial void OnRowNumberChanged(int value) => OnPropertyChanged(nameof(RowNumberLabel));
+
+    internal void SetFavoritePosition(int index, int total)
+    {
+        RowNumber = index + 1;
+        IsAlternateRow = index % 2 != 0;
+        var top = index == 0;
+        var bottom = index == total - 1;
+        RowBorderThickness = bottom ? new Avalonia.Thickness(0) : new Avalonia.Thickness(0, 0, 0, 1);
+        FavoriteOutline = new(0, top ? 1 : 0, 0, bottom ? 1 : 0);
+        OnPropertyChanged(nameof(IsAlternateRow));
+        OnPropertyChanged(nameof(FavoriteOutline));
+    }
 
     public bool HasFavicon => Favicon is not null;
 
@@ -134,9 +149,19 @@ public sealed record GroupFilterOption(string Id, string Name)
     public override string ToString() => Name;
 }
 
+public sealed record FavoriteHeaderRow;
+
+public sealed record FavoriteDetailRow(FavoriteItemViewModel Favorite);
+
+public sealed record FavoritesFooterRow(bool HasMore);
+
 public partial class MainWindowViewModel
 {
     private HistoryCursor? _nextFavoritesCursor;
+    private long _favoritesGeneration;
+    private int _favoritesLoadMoreGate;
+    private bool _favoritesLoaded;
+    private bool _favoritesDirty = true;
     private Func<bool, Task>? _pendingConfirmAction;
     private VisitItemViewModel? _favoriteModalSourceVisit;
     private FavoriteItemViewModel? _favoriteModalEditingItem;
@@ -159,6 +184,7 @@ public partial class MainWindowViewModel
 
     // Favorites List State
     public ObservableCollection<FavoriteItemViewModel> FavoriteItems { get; } = [];
+    public ObservableCollection<object> FavoriteRows { get; } = [];
     public ObservableCollection<FavoriteGroupItemViewModel> FavoriteGroups { get; } = [];
     public ObservableCollection<GroupFilterOption> FavoriteGroupFilterOptions { get; } = [new("all", "全部分组")];
 
@@ -171,13 +197,13 @@ public partial class MainWindowViewModel
     [ObservableProperty]
     private bool _isLoadingFavorites;
 
-    private bool _isResettingFavorites;
+    [ObservableProperty]
+    private bool _isFavoritesLoadingMore;
 
-    public bool IsFavoritesEmpty => FavoriteItems.Count == 0 && !IsLoadingFavorites;
-    public bool IsFavoritesInitialLoading => IsLoadingFavorites && (_isResettingFavorites || FavoriteItems.Count == 0);
-    public bool IsFavoritesLoadingMore => IsLoadingFavorites && !_isResettingFavorites && FavoriteItems.Count > 0;
-    public bool ShowFavoritesContent => !IsFavoritesEmpty && !IsFavoritesInitialLoading;
-    public bool ShowLoadMoreFavoritesButton => HasMoreFavorites && !IsLoadingFavorites;
+    public bool IsFavoritesEmpty => _favoritesLoaded && FavoriteItems.Count == 0 && !IsLoadingFavorites;
+    public bool IsFavoritesInitialLoading => IsLoadingFavorites;
+    public bool ShowFavoritesContent => _favoritesLoaded && FavoriteItems.Count > 0 && !IsFavoritesInitialLoading;
+    public bool ShowLoadMoreFavoritesButton => HasMoreFavorites && !IsFavoritesLoadingMore && !IsLoadingFavorites;
     public string VisibleFavoritesCountLabel => TotalFavoritesCount > FavoriteItems.Count
         ? $"共 {TotalFavoritesCount:N0} 条收藏（已加载 {FavoriteItems.Count:N0}）"
         : $"共 {TotalFavoritesCount:N0} 条收藏";
@@ -298,8 +324,11 @@ public partial class MainWindowViewModel
     {
         OnPropertyChanged(nameof(IsFavoritesEmpty));
         OnPropertyChanged(nameof(IsFavoritesInitialLoading));
-        OnPropertyChanged(nameof(IsFavoritesLoadingMore));
         OnPropertyChanged(nameof(ShowFavoritesContent));
+        OnPropertyChanged(nameof(ShowLoadMoreFavoritesButton));
+    }
+    partial void OnIsFavoritesLoadingMoreChanged(bool value)
+    {
         OnPropertyChanged(nameof(ShowLoadMoreFavoritesButton));
     }
     partial void OnFavSearchQueryChanged(string value) => OnPropertyChanged(nameof(HasFavFilters));
@@ -372,13 +401,23 @@ public partial class MainWindowViewModel
         ConfirmModalInputText = string.Empty;
     }
 
+    private void InvalidateFavoritesState()
+    {
+        Interlocked.Increment(ref _favoritesGeneration);
+        _favoritesLoaded = false;
+        _favoritesDirty = true;
+        _nextFavoritesCursor = null;
+        IsLoadingFavorites = false;
+        IsFavoritesLoadingMore = false;
+    }
+
     [RelayCommand]
     private async Task SelectFavoritesTabAsync(CancellationToken ct)
     {
+        if (IsFavoritesTabVisible) return;
         SelectedNavIndex = 4;
-        if (IsConnected && _favoriteRepository is not null)
+        if (IsConnected && _favoriteRepository is not null && (!_favoritesLoaded || _favoritesDirty) && !IsLoadingFavorites)
         {
-            await RefreshFavoriteGroupsAsync(ct);
             await LoadFavoritesAsync(reset: true, ct);
         }
     }
@@ -387,7 +426,7 @@ public partial class MainWindowViewModel
     private void SelectFavoritesListSubTab()
     {
         FavoritesSubTabIndex = 0;
-        if (IsConnected && _favoriteRepository is not null)
+        if (IsConnected && _favoriteRepository is not null && (!_favoritesLoaded || _favoritesDirty) && !IsLoadingFavorites)
         {
             _ = LoadFavoritesAsync(reset: true, CancellationToken.None);
         }
@@ -410,7 +449,93 @@ public partial class MainWindowViewModel
     private Task ExecuteFavoriteSearchAsync(CancellationToken ct) => LoadFavoritesAsync(reset: true, ct);
 
     [RelayCommand]
-    private Task LoadMoreFavoritesAsync(CancellationToken ct) => LoadFavoritesAsync(reset: false, ct);
+    private Task LoadMoreFavoritesAsync(CancellationToken ct) => TryLoadMoreFavoritesAsync(ct);
+
+    public async Task TryLoadMoreFavoritesAsync(CancellationToken ct = default)
+    {
+        if (_favoriteRepository is null || !IsConnected || !HasMoreFavorites || IsLoadingFavorites || IsFavoritesLoadingMore || _nextFavoritesCursor is null)
+            return;
+
+        if (Interlocked.CompareExchange(ref _favoritesLoadMoreGate, 1, 0) != 0)
+            return;
+
+        try
+        {
+            await LoadFavoritesAsync(reset: false, ct);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _favoritesLoadMoreGate, 0);
+        }
+    }
+
+    public void ToggleFavoriteExpanded(FavoriteItemViewModel item)
+    {
+        item.IsExpanded = !item.IsExpanded;
+    }
+
+    private void SyncFavoriteDetailRow(FavoriteItemViewModel item)
+    {
+        var index = FavoriteRows.IndexOf(item);
+        if (index < 0) return;
+
+        var hasDetail = index + 1 < FavoriteRows.Count &&
+            FavoriteRows[index + 1] is FavoriteDetailRow detail &&
+            ReferenceEquals(detail.Favorite, item);
+
+        if (item.IsExpanded && !hasDetail)
+        {
+            FavoriteRows.Insert(index + 1, new FavoriteDetailRow(item));
+        }
+        else if (!item.IsExpanded && hasDetail)
+        {
+            FavoriteRows.RemoveAt(index + 1);
+        }
+    }
+
+    private void RebuildFavoriteRows()
+    {
+        FavoriteRows.Clear();
+        if (FavoriteItems.Count == 0) return;
+
+        FavoriteRows.Add(new FavoriteHeaderRow());
+        for (var i = 0; i < FavoriteItems.Count; i++)
+        {
+            var item = FavoriteItems[i];
+            item.SetFavoritePosition(i, FavoriteItems.Count);
+            FavoriteRows.Add(item);
+            if (item.IsExpanded)
+            {
+                FavoriteRows.Add(new FavoriteDetailRow(item));
+            }
+        }
+        FavoriteRows.Add(new FavoritesFooterRow(HasMoreFavorites));
+    }
+
+    private void AppendFavoriteRows(IReadOnlyList<FavoriteItemViewModel> added)
+    {
+        if (FavoriteRows.Count == 0 && FavoriteItems.Count > 0)
+        {
+            RebuildFavoriteRows();
+            return;
+        }
+        if (FavoriteRows.LastOrDefault() is FavoritesFooterRow) FavoriteRows.RemoveAt(FavoriteRows.Count - 1);
+
+        var start = FavoriteItems.Count - added.Count;
+        if (start > 0) FavoriteItems[start - 1].SetFavoritePosition(start - 1, FavoriteItems.Count);
+
+        for (var i = Math.Max(0, start); i < FavoriteItems.Count; i++)
+        {
+            var item = FavoriteItems[i];
+            item.SetFavoritePosition(i, FavoriteItems.Count);
+            FavoriteRows.Add(item);
+            if (item.IsExpanded)
+            {
+                FavoriteRows.Add(new FavoriteDetailRow(item));
+            }
+        }
+        if (FavoriteItems.Count > 0) FavoriteRows.Add(new FavoritesFooterRow(HasMoreFavorites));
+    }
 
     [RelayCommand]
     private Task ClearFavoriteFiltersAsync(CancellationToken ct)
@@ -456,10 +581,22 @@ public partial class MainWindowViewModel
     public async Task LoadFavoritesAsync(bool reset, CancellationToken ct = default)
     {
         if (_favoriteRepository is null || !IsConnected) return;
-        if (IsLoadingFavorites) return;
+        if (!reset && (IsLoadingFavorites || IsFavoritesLoadingMore || !HasMoreFavorites || _nextFavoritesCursor is null)) return;
 
-        _isResettingFavorites = reset;
-        IsLoadingFavorites = true;
+        var generation = reset ? Interlocked.Increment(ref _favoritesGeneration) : Interlocked.Read(ref _favoritesGeneration);
+        var cursor = reset ? null : _nextFavoritesCursor;
+
+        if (reset)
+        {
+            FavoritesScrollToTopRequested?.Invoke();
+            IsFavoritesLoadingMore = false;
+            IsLoadingFavorites = true;
+        }
+        else
+        {
+            IsFavoritesLoadingMore = true;
+        }
+
         try
         {
             if (reset && FavoriteGroups.Count == 0)
@@ -467,10 +604,12 @@ public partial class MainWindowViewModel
                 await RefreshFavoriteGroupsAsync(ct);
             }
 
-            var cursor = reset ? null : _nextFavoritesCursor;
+            if (generation != Interlocked.Read(ref _favoritesGeneration)) return;
             if (!reset && cursor is null) return;
 
             var page = await _favoriteRepository.QueryFavoritesAsync(BuildCurrentFavoriteQuery(cursor), ct);
+            ct.ThrowIfCancellationRequested();
+            if (generation != Interlocked.Read(ref _favoritesGeneration)) return;
 
             if (reset)
             {
@@ -491,6 +630,11 @@ public partial class MainWindowViewModel
                 var groupName = groupMap.TryGetValue(f.GroupId, out var gn) ? gn : FavoriteGroup.DefaultGroupName;
                 var devName = deviceMap.TryGetValue(f.DeviceId, out var dn) ? dn : f.DeviceId;
                 var vm = new FavoriteItemViewModel(f, groupName, devName);
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(FavoriteItemViewModel.IsExpanded))
+                        SyncFavoriteDetailRow(vm);
+                };
                 FavoriteItems.Add(vm);
                 added.Add(vm);
             }
@@ -500,8 +644,6 @@ public partial class MainWindowViewModel
                 PopulateFavoriteFaviconsAsync(added);
             }
 
-            UpdateFavoriteRowBorders();
-
             if (page.TotalCount.HasValue)
                 TotalFavoritesCount = page.TotalCount.Value;
             else if (reset)
@@ -509,18 +651,32 @@ public partial class MainWindowViewModel
 
             _nextFavoritesCursor = page.NextCursor;
             HasMoreFavorites = page.HasMore;
+            _favoritesLoaded = true;
+            _favoritesDirty = false;
+
+            if (reset) RebuildFavoriteRows();
+            else AppendFavoriteRows(added);
+
             OnPropertyChanged(nameof(IsFavoritesEmpty));
             OnPropertyChanged(nameof(ShowFavoritesContent));
             OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            ShowToast($"加载收藏列表失败：{ex.Message}");
+            if (generation == Interlocked.Read(ref _favoritesGeneration))
+                ShowToast($"加载收藏列表失败：{ex.Message}");
         }
         finally
         {
-            _isResettingFavorites = false;
-            IsLoadingFavorites = false;
+            if (generation == Interlocked.Read(ref _favoritesGeneration))
+            {
+                if (reset) IsLoadingFavorites = false;
+                else IsFavoritesLoadingMore = false;
+                OnPropertyChanged(nameof(IsFavoritesEmpty));
+                OnPropertyChanged(nameof(ShowFavoritesContent));
+                OnPropertyChanged(nameof(VisibleFavoritesCountLabel));
+            }
         }
     }
 
@@ -716,6 +872,7 @@ public partial class MainWindowViewModel
             {
                 _favoriteModalSourceVisit.IsFavorited = true;
                 _favoriteModalSourceVisit.FavoriteId = saved.Id;
+                _favoritesDirty = true;
             }
 
             if (_favoriteModalEditingItem is not null)
@@ -829,13 +986,7 @@ public partial class MainWindowViewModel
 
     private void UpdateFavoriteRowBorders()
     {
-        for (var i = 0; i < FavoriteItems.Count; i++)
-        {
-            FavoriteItems[i].RowNumber = i + 1;
-            FavoriteItems[i].RowBorderThickness = i < FavoriteItems.Count - 1
-                ? new Avalonia.Thickness(0, 0, 0, 1)
-                : new Avalonia.Thickness(0);
-        }
+        RebuildFavoriteRows();
     }
 
     [RelayCommand]
@@ -929,6 +1080,7 @@ public partial class MainWindowViewModel
             await _favoriteRepository.RenameGroupAsync(group.Id, trimmed, ct);
             group.Name = trimmed;
             group.IsEditingName = false;
+            _favoritesDirty = true;
             await RefreshFavoriteGroupsAsync(ct);
             ShowToast($"分组已重命名为「{trimmed}」。");
         }

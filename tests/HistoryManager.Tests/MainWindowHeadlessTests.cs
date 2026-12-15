@@ -417,8 +417,17 @@ public sealed class MainWindowHeadlessTests
         Assert.True(vm.IsConnected);
         Assert.Single(vm.Devices);
         Assert.True(history.Queries > 0);
-        Assert.True(favorites.GroupQueries > 0);
-        Assert.True(favorites.FavoriteQueries > 0);
+        Assert.Equal(0, favorites.GroupQueries);
+        Assert.Equal(0, favorites.FavoriteQueries);
+
+        await vm.SelectFavoritesTabCommand.ExecuteAsync(null);
+        Assert.Equal(1, favorites.GroupQueries);
+        Assert.Equal(1, favorites.FavoriteQueries);
+
+        vm.SelectHistoryTabCommand.Execute(null);
+        await vm.SelectFavoritesTabCommand.ExecuteAsync(null);
+        Assert.Equal(1, favorites.FavoriteQueries);
+
         var priorQueries = history.Queries;
         await vm.TestAndInitializeCommand.ExecuteAsync(null);
         Assert.True(history.Queries > priorQueries);
@@ -448,12 +457,14 @@ public sealed class MainWindowHeadlessTests
             var early = Assert.Single(vm.HistoryItems);
             Assert.Equal("加载中…", early.DeviceName);
             devices.RegistrationGate.SetResult();
-            await favorites.GroupsStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await startup.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.False(vm.IsHistoryLoading);
             Assert.Same(early, Assert.Single(vm.HistoryItems));
             Assert.Equal("d", early.DeviceName);
             Assert.Single(vm.Devices);
             Assert.Equal(1, history.Queries);
+            Assert.Equal(0, favorites.GroupQueries);
+            Assert.Equal(0, favorites.FavoriteQueries);
         }
         finally
         {

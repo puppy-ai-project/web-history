@@ -3,6 +3,13 @@
              x:Class="HistoryManager.App.App"
              Name="HistoryManager"
              RequestedThemeVariant="Default">
+  <NativeMenu.Menu>
+    <NativeMenu>
+      <NativeMenuItem Header="偏好设置…"
+                      Gesture="Cmd+OemComma"
+                      Click="OnPreferencesMenuClick" />
+    </NativeMenu>
+  </NativeMenu.Menu>
   <Application.Styles>
     <FluentTheme />
 

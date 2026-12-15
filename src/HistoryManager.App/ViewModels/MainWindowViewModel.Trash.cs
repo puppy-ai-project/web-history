@@ -7,11 +7,16 @@ using HistoryManager.Core.Rules;
 
 namespace HistoryManager.App.ViewModels;
 
+public sealed record TrashDetailRow(VisitItemViewModel Visit);
+
+public sealed record TrashFooterRow(bool HasMore);
+
 public partial class MainWindowViewModel
 {
     private bool _suppressTrashSelectionUpdates;
     public ObservableCollection<VisitItemViewModel> TrashItems => _trashState.Items;
     public ObservableCollection<HistoryDayGroupViewModel> TrashDayGroups => _trashState.Groups;
+    public ObservableCollection<object> TrashRows { get; } = new();
     public IReadOnlyList<string> TrashBrowserOptions { get; } = ["全部", "chrome", "edge", "brave", "firefox", "safari"];
 
     [ObservableProperty] private string _trashSearchQuery = string.Empty;
@@ -30,6 +35,29 @@ public partial class MainWindowViewModel
     [ObservableProperty] private bool _trashHasMore;
     [ObservableProperty] private long _trashTotalCount;
 
+    [ObservableProperty] private bool _isTrashStickyHeaderVisible;
+    [ObservableProperty] private string _trashStickyDateHeaderTitle = string.Empty;
+    [ObservableProperty] private string _trashStickyDateHeaderCount = string.Empty;
+    [ObservableProperty] private HistoryDayGroupViewModel? _trashStickyDayGroup;
+
+    public bool ShowTrashStickyHeader => IsTrashStickyHeaderVisible && !IsTrashLoading;
+
+    public bool IsTrashStickyDaySelected
+    {
+        get => TrashStickyDayGroup?.IsDaySelected ?? false;
+        set
+        {
+            if (TrashStickyDayGroup is not null && TrashStickyDayGroup.IsDaySelected != value)
+            {
+                TrashStickyDayGroup.IsDaySelected = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    partial void OnIsTrashStickyHeaderVisibleChanged(bool value) => OnPropertyChanged(nameof(ShowTrashStickyHeader));
+    partial void OnTrashStickyDayGroupChanged(HistoryDayGroupViewModel? value) => OnPropertyChanged(nameof(IsTrashStickyDaySelected));
+
     public bool ShowTrashEmpty => _trashState.Loaded && !IsTrashLoading && TrashItems.Count == 0 && !HasTrashError;
     public bool ShowLoadMoreTrashButton => TrashHasMore && !IsTrashLoadingMore && !IsTrashLoading;
     public bool CanEmptyTrash => IsConnected && !IsTrashLoading && (TrashTotalCount > 0 || TrashItems.Count > 0);
@@ -39,7 +67,7 @@ public partial class MainWindowViewModel
     public string TrashBatchModeLabel => IsTrashBatchMode ? "退出批量" : "批量操作";
     public string TrashCountLabel => TrashTotalCount > TrashItems.Count ? $"共 {TrashTotalCount:N0} 条记录（已加载 {TrashItems.Count:N0}）" : $"共 {TrashTotalCount:N0} 条记录";
 
-    partial void OnIsTrashLoadingChanged(bool value) { OnPropertyChanged(nameof(ShowTrashEmpty)); OnPropertyChanged(nameof(ShowLoadMoreTrashButton)); OnPropertyChanged(nameof(CanEmptyTrash)); }
+    partial void OnIsTrashLoadingChanged(bool value) { OnPropertyChanged(nameof(ShowTrashEmpty)); OnPropertyChanged(nameof(ShowLoadMoreTrashButton)); OnPropertyChanged(nameof(CanEmptyTrash)); OnPropertyChanged(nameof(ShowTrashStickyHeader)); }
     partial void OnIsTrashLoadingMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreTrashButton));
     partial void OnTrashHasMoreChanged(bool value) => OnPropertyChanged(nameof(ShowLoadMoreTrashButton));
     partial void OnTrashErrorChanged(string value) => OnPropertyChanged(nameof(ShowTrashEmpty));
@@ -63,6 +91,7 @@ public partial class MainWindowViewModel
         try { foreach (var item in TrashItems) item.IsSelected = false; }
         finally { _suppressTrashSelectionUpdates = false; }
         TrashSelectedCount = 0;
+        OnPropertyChanged(nameof(IsTrashStickyDaySelected));
     }
 
     [RelayCommand]
@@ -77,7 +106,49 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private Task LoadMoreTrashAsync(CancellationToken ct) => LoadTrashAsync(reset: false, ct);
+    private Task LoadMoreTrashAsync(CancellationToken ct) => TryLoadMoreTrashAsync(ct);
+
+    public async Task TryLoadMoreTrashAsync(CancellationToken ct = default)
+    {
+        if (!IsConnected || !TrashHasMore || IsTrashLoading || IsTrashLoadingMore || _trashState.Cursor is null)
+            return;
+
+        if (Interlocked.CompareExchange(ref _trashState.LoadMoreGate, 1, 0) != 0)
+            return;
+
+        try
+        {
+            await LoadTrashAsync(reset: false, ct);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _trashState.LoadMoreGate, 0);
+        }
+    }
+
+    public void ToggleTrashVisitExpanded(VisitItemViewModel item)
+    {
+        item.IsExpanded = !item.IsExpanded;
+    }
+
+    private void SyncTrashDetailRow(VisitItemViewModel item)
+    {
+        var index = TrashRows.IndexOf(item);
+        if (index < 0) return;
+
+        var hasDetail = index + 1 < TrashRows.Count &&
+            TrashRows[index + 1] is TrashDetailRow detail &&
+            ReferenceEquals(detail.Visit, item);
+
+        if (item.IsExpanded && !hasDetail)
+        {
+            TrashRows.Insert(index + 1, new TrashDetailRow(item));
+        }
+        else if (!item.IsExpanded && hasDetail)
+        {
+            TrashRows.RemoveAt(index + 1);
+        }
+    }
 
     private void OnTrashDaySelectionChanged(HistoryDayGroupViewModel group, bool selected)
     {
@@ -87,19 +158,55 @@ public partial class MainWindowViewModel
         try { foreach (var item in group.Items) item.IsSelected = selected; }
         finally { _suppressTrashSelectionUpdates = false; }
         TrashSelectedCount = TrashItems.Count(x => x.IsSelected);
+        if (TrashStickyDayGroup?.LocalDate == group.LocalDate)
+            OnPropertyChanged(nameof(IsTrashStickyDaySelected));
     }
 
     private void RebuildTrashGroups()
     {
+        var previousStickyDate = TrashStickyDayGroup?.LocalDate;
         TrashDayGroups.Clear();
-        var rowNumber = 1;
-        foreach (var group in TrashItems.GroupBy(x => x.LocalDate))
+        TrashRows.Clear();
+        AppendTrashGroups(TrashItems);
+        TrashStickyDayGroup = TrashDayGroups.FirstOrDefault(g => g.LocalDate == previousStickyDate);
+        if (TrashStickyDayGroup is null) IsTrashStickyHeaderVisible = false;
+    }
+
+    private void AppendTrashGroups(IReadOnlyList<VisitItemViewModel> added)
+    {
+        if (TrashRows.LastOrDefault() is TrashFooterRow) TrashRows.RemoveAt(TrashRows.Count - 1);
+        var nextRowNumber = Math.Max(1, TrashItems.Count - added.Count + 1);
+        foreach (var day in added.GroupBy(x => x.LocalDate))
         {
-            foreach (var item in group) item.RowNumber = rowNumber++;
-            _trashState.DailyCounts.TryGetValue(group.Key, out var total);
-            TrashDayGroups.Add(new HistoryDayGroupViewModel(group.Key, group.First().DateGroupKey, group,
-                total > 0 ? total : null, _trashState.SelectedDays.Contains(group.Key), OnTrashDaySelectionChanged));
+            var group = TrashDayGroups.LastOrDefault();
+            long? total = _trashState.DailyCounts.TryGetValue(day.Key, out var count) && count > 0 ? count : null;
+            var start = 0;
+            if (group is not null && group.LocalDate == day.Key)
+            {
+                start = group.Items.Count;
+                group.AppendItems(day, total);
+                group.Items[start - 1].SetHistoryPosition(group, start - 1);
+            }
+            else
+            {
+                group = new HistoryDayGroupViewModel(day.Key, day.First().DateGroupKey, day, total,
+                    _trashState.SelectedDays.Contains(day.Key), OnTrashDaySelectionChanged);
+                TrashDayGroups.Add(group);
+                TrashRows.Add(group);
+            }
+            for (var i = start; i < group.Items.Count; i++)
+            {
+                var item = group.Items[i];
+                item.RowNumber = nextRowNumber++;
+                item.SetHistoryPosition(group, i);
+                TrashRows.Add(item);
+                if (item.IsExpanded)
+                {
+                    TrashRows.Add(new TrashDetailRow(item));
+                }
+            }
         }
+        if (TrashItems.Count > 0) TrashRows.Add(new TrashFooterRow(TrashHasMore));
         OnPropertyChanged(nameof(ShowTrashEmpty));
         OnPropertyChanged(nameof(TrashCountLabel));
     }
@@ -133,7 +240,17 @@ public partial class MainWindowViewModel
         var state = _trashState;
         var generation = reset ? Interlocked.Increment(ref state.Generation) : Interlocked.Read(ref state.Generation);
         var query = BuildTrashQuery(reset ? null : state.Cursor);
-        if (reset) { TrashScrollToTopRequested?.Invoke(); state.Searching = true; state.Dirty = true; IsTrashLoadingMore = false; IsTrashLoading = true; TrashError = string.Empty; }
+        if (reset)
+        {
+            IsTrashStickyHeaderVisible = false;
+            TrashStickyDayGroup = null;
+            TrashScrollToTopRequested?.Invoke();
+            state.Searching = true;
+            state.Dirty = true;
+            IsTrashLoadingMore = false;
+            IsTrashLoading = true;
+            TrashError = string.Empty;
+        }
         else IsTrashLoadingMore = true;
         try
         {
@@ -149,7 +266,13 @@ public partial class MainWindowViewModel
                 if (!ids.Add(visit.Id)) continue;
                 var item = new VisitItemViewModel(visit, devices.GetValueOrDefault(visit.DeviceId, visit.DeviceId));
                 if (!reset && IsTrashBatchMode && state.SelectedDays.Contains(item.LocalDate)) item.IsSelected = true;
-                item.PropertyChanged += (_, args) => { if (!_suppressTrashSelectionUpdates && args.PropertyName == nameof(VisitItemViewModel.IsSelected)) TrashSelectedCount = TrashItems.Count(x => x.IsSelected); };
+                item.PropertyChanged += (_, args) =>
+                {
+                    if (!_suppressTrashSelectionUpdates && args.PropertyName == nameof(VisitItemViewModel.IsSelected))
+                        TrashSelectedCount = TrashItems.Count(x => x.IsSelected);
+                    else if (args.PropertyName == nameof(VisitItemViewModel.IsExpanded))
+                        SyncTrashDetailRow(item);
+                };
                 TrashItems.Add(item);
                 added.Add(item);
             }
@@ -163,26 +286,16 @@ public partial class MainWindowViewModel
             state.Dirty = false;
             TrashTotalCount = state.Total;
             TrashHasMore = state.HasMore;
-            if (reset) RebuildTrashGroups();
+            if (reset)
+            {
+                TrashStickyDayGroup = null;
+                IsTrashStickyHeaderVisible = false;
+                TrashScrollToTopRequested?.Invoke();
+                RebuildTrashGroups();
+            }
             else
             {
-                var nextRowNumber = Math.Max(1, TrashItems.Count - added.Count + 1);
-                foreach (var item in added) item.RowNumber = nextRowNumber++;
-                foreach (var chunk in added.Chunk(20))
-                {
-                    if (generation != Interlocked.Read(ref state.Generation)) return;
-                    foreach (var group in chunk.GroupBy(x => x.LocalDate))
-                    {
-                        var existing = TrashDayGroups.FirstOrDefault(x => x.LocalDate == group.Key);
-                        long? total = state.DailyCounts.TryGetValue(group.Key, out var count) ? count : null;
-                        if (existing is not null) existing.AppendItems(group, total);
-                        else TrashDayGroups.Add(new HistoryDayGroupViewModel(group.Key, group.First().DateGroupKey, group, total,
-                            state.SelectedDays.Contains(group.Key), OnTrashDaySelectionChanged));
-                    }
-                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                }
-                OnPropertyChanged(nameof(ShowTrashEmpty));
-                OnPropertyChanged(nameof(TrashCountLabel));
+                AppendTrashGroups(added);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -258,6 +371,9 @@ public partial class MainWindowViewModel
             InvalidateHistoryState(_trashState);
             TrashItems.Clear();
             TrashDayGroups.Clear();
+            TrashRows.Clear();
+            TrashStickyDayGroup = null;
+            IsTrashStickyHeaderVisible = false;
             _trashState.SelectedDays.Clear();
             TrashSelectedCount = 0;
             TrashTotalCount = 0;

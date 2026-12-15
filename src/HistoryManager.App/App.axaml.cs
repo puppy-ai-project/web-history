@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using HistoryManager.App.Services;
@@ -22,6 +23,8 @@ namespace HistoryManager.App;
 public partial class App : Application
 {
     public IServiceProvider? Services { get; private set; }
+    private MainWindow? _mainWindow;
+    private MainWindowViewModel? _mainViewModel;
 
     public override void Initialize()
     {
@@ -40,6 +43,8 @@ public partial class App : Application
 
             var vm = Services.GetRequiredService<MainWindowViewModel>();
             var mainWindow = new MainWindow(vm);
+            _mainViewModel = vm;
+            _mainWindow = mainWindow;
             RestoreWindowBounds(mainWindow, Services.GetRequiredService<IConnectionSettingsStore>());
             ApplyAppIcon(mainWindow);
             desktop.MainWindow = mainWindow;
@@ -118,6 +123,17 @@ public partial class App : Application
     {
         desktop.MainWindow ??= mainWindow;
         mainWindow.BringToFront();
+    }
+
+    private void OnPreferencesMenuClick(object? sender, EventArgs e)
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+            _mainWindow is not null &&
+            _mainViewModel is not null)
+        {
+            ShowMainWindow(desktop, _mainWindow);
+            _mainViewModel.OpenPreferencesCommand.Execute(null);
+        }
     }
 
     private static void RestoreWindowBounds(MainWindow mainWindow, IConnectionSettingsStore settingsStore)

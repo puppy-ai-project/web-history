@@ -2612,8 +2612,12 @@ public partial class MainWindowViewModel : ObservableObject
             foreach (var item in HistoryItems)
                 item.DeviceName = names.GetValueOrDefault(item.DeviceId, item.DeviceId);
         }
-        await RefreshFavoriteGroupsAsync(ct);
-        await LoadFavoritesAsync(reset: true, ct);
+        InvalidateFavoritesState();
+        if (IsFavoritesTabVisible)
+        {
+            await RefreshFavoriteGroupsAsync(ct);
+            await LoadFavoritesAsync(reset: true, ct);
+        }
     }
 
     private async Task LoadDevicesAsync(bool silent, CancellationToken ct)

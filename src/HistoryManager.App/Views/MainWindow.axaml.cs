@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _boundsSaveCts;
     private const double ScrollToTopThreshold = 240;
     private ScrollViewer? _historyScrollViewer;
+    private ScrollViewer? _trashScrollViewer;
+    private ScrollViewer? _favoritesScrollViewer;
     private ScrollToTopButton? _historyScrollToTopButton;
     private ScrollToTopButton? _trashScrollToTopButton;
     private ScrollToTopButton? _favoritesScrollToTopButton;
@@ -96,8 +98,8 @@ public partial class MainWindow : Window
         };
         _viewModel.OpenPreferencesRequested += OpenPreferencesWindow;
         _viewModel.HistoryScrollToTopRequested += ResetHistoryScrollToTop;
-        _viewModel.TrashScrollToTopRequested += () => ResetScrollViewerToTop(this.FindControl<ScrollViewer>("TrashScrollViewer"), _trashScrollToTopButton);
-        _viewModel.FavoritesScrollToTopRequested += () => ResetScrollViewerToTop(this.FindControl<ScrollViewer>("FavoritesScrollViewer"), _favoritesScrollToTopButton);
+        _viewModel.TrashScrollToTopRequested += ResetTrashScrollToTop;
+        _viewModel.FavoritesScrollToTopRequested += ResetFavoritesScrollToTop;
         if (this.FindControl<PreferencesWindow>("PreferencesPanel") is { } prefPanel)
         {
             prefPanel.CloseRequested += () => _viewModel.IsPreferencesOpen = false;
@@ -142,6 +144,9 @@ public partial class MainWindow : Window
         Closed += (_, _) => { _mac?.Dispose(); _mac = null; };
         Opened += async (_, _) =>
         {
+            HistoryList?.ApplyTemplate();
+            TrashList?.ApplyTemplate();
+            FavoritesList?.ApplyTemplate();
             if (WindowState == WindowState.Normal && Width >= MinWidth && Height >= MinHeight)
             {
                 _lastNormalWidth = Width;
@@ -468,14 +473,16 @@ public partial class MainWindow : Window
     {
         if (sender is Control { DataContext: VisitItemViewModel item })
         {
-            if (_viewModel.IsHistoryTabVisible)
-            {
-                _viewModel.ToggleHistoryVisitExpanded(item);
-            }
-            else
-            {
-                item.IsExpanded = !item.IsExpanded;
-            }
+            _viewModel.ToggleHistoryVisitExpanded(item);
+            e.Handled = true;
+        }
+    }
+
+    private void OnTrashRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: VisitItemViewModel item })
+        {
+            _viewModel.ToggleTrashVisitExpanded(item);
             e.Handled = true;
         }
     }
@@ -484,7 +491,8 @@ public partial class MainWindow : Window
     {
         if (sender is Control { DataContext: FavoriteItemViewModel item })
         {
-            item.IsExpanded = !item.IsExpanded;
+            _viewModel.ToggleFavoriteExpanded(item);
+            e.Handled = true;
         }
     }
 
@@ -494,6 +502,22 @@ public partial class MainWindow : Window
         _historyScrollToTopButton = this.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
         if (_historyScrollToTopButton is not null)
             _historyScrollToTopButton.TargetScrollViewer = _historyScrollViewer;
+    }
+
+    private void OnTrashTemplateApplied(object? sender, Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        _trashScrollViewer = e.NameScope.Find<ScrollViewer>("TrashScrollViewer");
+        _trashScrollToTopButton = this.FindControl<ScrollToTopButton>("TrashScrollToTopButton");
+        if (_trashScrollToTopButton is not null)
+            _trashScrollToTopButton.TargetScrollViewer = _trashScrollViewer;
+    }
+
+    private void OnFavoritesTemplateApplied(object? sender, Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        _favoritesScrollViewer = e.NameScope.Find<ScrollViewer>("FavoritesScrollViewer");
+        _favoritesScrollToTopButton = this.FindControl<ScrollToTopButton>("FavoritesScrollToTopButton");
+        if (_favoritesScrollToTopButton is not null)
+            _favoritesScrollToTopButton.TargetScrollViewer = _favoritesScrollViewer;
     }
 
     private void ResetHistoryScrollToTop()
@@ -511,6 +535,38 @@ public partial class MainWindow : Window
                 _historyScrollToTopButton.IsShown = false;
             _viewModel.IsStickyHeaderVisible = false;
             _viewModel.StickyDayGroup = null;
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void ResetTrashScrollToTop()
+    {
+        if (TrashList is not null)
+            TrashList.SelectedIndex = -1;
+        _viewModel.IsTrashStickyHeaderVisible = false;
+        _viewModel.TrashStickyDayGroup = null;
+        ResetScrollViewerToTop(_trashScrollViewer, _trashScrollToTopButton);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_trashScrollViewer is not null)
+                _trashScrollViewer.Offset = new Vector(0, 0);
+            if (_trashScrollToTopButton is not null)
+                _trashScrollToTopButton.IsShown = false;
+            _viewModel.IsTrashStickyHeaderVisible = false;
+            _viewModel.TrashStickyDayGroup = null;
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void ResetFavoritesScrollToTop()
+    {
+        if (FavoritesList is not null)
+            FavoritesList.SelectedIndex = -1;
+        ResetScrollViewerToTop(_favoritesScrollViewer, _favoritesScrollToTopButton);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_favoritesScrollViewer is not null)
+                _favoritesScrollViewer.Offset = new Vector(0, 0);
+            if (_favoritesScrollToTopButton is not null)
+                _favoritesScrollToTopButton.IsShown = false;
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
@@ -578,27 +634,71 @@ public partial class MainWindow : Window
     {
         if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible) return;
 
-        var backToTop = _trashScrollToTopButton ??= this.FindControl<ScrollToTopButton>("TrashScrollToTopButton");
-        if (backToTop is not null)
+        if (_trashScrollToTopButton is not null)
+            _trashScrollToTopButton.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+
+        HistoryDayGroupViewModel? activeGroup = null;
+        if (scroll.Offset.Y > 12)
         {
-            backToTop.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+            var nearest = double.NegativeInfinity;
+            foreach (var container in TrashList.GetRealizedContainers())
+            {
+                if (container.TranslatePoint(default, scroll) is not { } point ||
+                    point.Y > 16 || point.Y <= nearest) continue;
+                var day = container.DataContext switch
+                {
+                    HistoryDayGroupViewModel header => header,
+                    VisitItemViewModel visit => visit.HistoryGroup,
+                    TrashDetailRow detail => detail.Visit.HistoryGroup,
+                    _ => null
+                };
+                if (day is null) continue;
+                nearest = point.Y;
+                activeGroup = day;
+            }
+        }
+        _viewModel.IsTrashStickyHeaderVisible = activeGroup != null;
+        _viewModel.TrashStickyDayGroup = activeGroup;
+        if (activeGroup != null)
+        {
+            _viewModel.TrashStickyDateHeaderTitle = activeGroup.DateHeader;
+            _viewModel.TrashStickyDateHeaderCount = activeGroup.CountLabel;
         }
 
-        if (e.OffsetDelta.Y <= 0 ||
-            scroll.Extent.Height <= scroll.Viewport.Height + 10 || !_viewModel.TrashHasMore ||
-            _viewModel.IsTrashLoading || _viewModel.IsTrashLoadingMore) return;
-        if (scroll.Extent.Height - (scroll.Offset.Y + scroll.Viewport.Height) <= 180)
-            _ = _viewModel.LoadMoreTrashCommand.ExecuteAsync(null);
+        if (e.OffsetDelta.Y > 0 &&
+            scroll.Extent.Height > scroll.Viewport.Height + 10 &&
+            _viewModel.TrashHasMore &&
+            !_viewModel.IsTrashLoading &&
+            !_viewModel.IsTrashLoadingMore &&
+            _viewModel.IsConnected)
+        {
+            var remaining = scroll.Extent.Height - (scroll.Offset.Y + scroll.Viewport.Height);
+            var nearLastRow = TrashList.ItemsPanelRoot is VirtualizingStackPanel panel &&
+                panel.LastRealizedIndex >= TrashList.ItemCount - 4;
+            if (remaining <= 180 || nearLastRow)
+                _ = _viewModel.TryLoadMoreTrashAsync();
+        }
     }
 
     private void OnFavoritesScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (sender is not ScrollViewer scroll || !scroll.IsEffectivelyVisible) return;
 
-        var backToTop = _favoritesScrollToTopButton ??= this.FindControl<ScrollToTopButton>("FavoritesScrollToTopButton");
-        if (backToTop is not null)
+        if (_favoritesScrollToTopButton is not null)
+            _favoritesScrollToTopButton.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+
+        if (e.OffsetDelta.Y > 0 &&
+            scroll.Extent.Height > scroll.Viewport.Height + 10 &&
+            _viewModel.HasMoreFavorites &&
+            !_viewModel.IsLoadingFavorites &&
+            !_viewModel.IsFavoritesLoadingMore &&
+            _viewModel.IsConnected)
         {
-            backToTop.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
+            var remaining = scroll.Extent.Height - (scroll.Offset.Y + scroll.Viewport.Height);
+            var nearLastRow = FavoritesList.ItemsPanelRoot is VirtualizingStackPanel panel &&
+                panel.LastRealizedIndex >= FavoritesList.ItemCount - 4;
+            if (remaining <= 180 || nearLastRow)
+                _ = _viewModel.TryLoadMoreFavoritesAsync();
         }
     }
 

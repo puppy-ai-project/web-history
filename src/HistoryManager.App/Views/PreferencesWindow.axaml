@@ -554,43 +554,6 @@
                     </Border>
                   </StackPanel>
                 </Border>
-
-                <!-- Card 3: Architecture & Environment Info -->
-                <Border Classes="pref-card">
-                  <StackPanel Spacing="14">
-                    <Grid ColumnDefinitions="Auto,*">
-                      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" Margin="0,0,14,0" VerticalAlignment="Center">
-                        <Border.Background>
-                          <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
-                            <GradientStop Color="#0EA5E9" Offset="0" />
-                            <GradientStop Color="#14B8A6" Offset="1" />
-                          </LinearGradientBrush>
-                        </Border.Background>
-                        <PathIcon Data="{StaticResource IconGlobe}" Width="15" Height="15" Foreground="White" />
-                      </Border>
-                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="端到端直连架构" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        <TextBlock Text="无中心后端服务器 · Token 与密钥存储于系统安全钥匙串" FontSize="11.5" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                      </StackPanel>
-                    </Grid>
-                    <Border BorderBrush="{DynamicResource OutlineVariantSoftBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="90,*">
-                          <TextBlock Grid.Column="0" Text="运行平台" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <TextBlock Grid.Column="1" Text="{Binding Platform}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="90,*">
-                          <TextBlock Grid.Column="0" Text="当前云端" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <TextBlock Grid.Column="1" Text="{Binding ConnectionBadgeLabel}" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="90,*">
-                          <TextBlock Grid.Column="0" Text="本地队列占用" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <TextBlock Grid.Column="1" Text="{Binding QueueSizeDisplay}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Foreground="{DynamicResource OnSurfaceBrush}" />
-                        </Grid>
-                      </StackPanel>
-                    </Border>
-                  </StackPanel>
-                </Border>
               </StackPanel>
 
             </Panel>
