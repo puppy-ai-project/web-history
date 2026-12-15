@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet" alt=".NET 11" />
   <img src="https://img.shields.io/badge/Avalonia%20UI-11.2-0D6EFD" alt="Avalonia UI" />
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-2563EB" alt="macOS | Windows" />
-  <img src="https://img.shields.io/badge/Cloud%20Storage-Turso%20(libSQL)-14B8A6" alt="Turso" />
+  <img src="https://img.shields.io/badge/Cloud%20Storage-Turso%20(libSQL)%20%7C%20MySQL-14B8A6" alt="Turso | MySQL" />
   <img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" />
 </p>
 
@@ -39,15 +39,72 @@
 
 ---
 
-## 快速开始：配置 Turso 数据源
+## 界面预览与功能介绍
 
-当前版本内置 **Turso (libSQL)** 作为首个云端数据源。Turso 基于 libSQL（SQLite 兼容），提供免费的云端数据库额度，通过标准 HTTPS `/v2/pipeline` 接口直连，非常适合个人跨设备历史归档。
+### 1. 主页面（浏览历史时间线）
 
-### 1. 创建 Turso 数据库并获取连接信息
+按日期分组展示多设备、多浏览器的历史记录，左侧支持按时间范围（全部时间 / 今天 / 昨天 / 过去 7 天）和同步设备快速切换，顶部支持按访问时间段、浏览器与关键词（全部 / 标题 / 网址 / 域名）多维筛选，并提供一键收藏、复制、打开、批量操作与 CSV / JSON 流式导出。
+
+![主页面](docs/screenshots/01-main.jpg)
+
+### 2. 回收站
+
+删除的历史记录会先进入回收站，支持按访问时间、删除时间、浏览器和关键词检索，可单条或批量「恢复」与「永久删除」，也支持一键清空，避免误删。
+
+![回收站](docs/screenshots/02-trash.png)
+
+### 3. 收藏与分组管理
+
+可将重要网页记录收藏并归类到自定义分组，提供「收藏列表」与「分组管理」双视图，支持按访问日期、收藏日期、收藏分组、浏览器与关键词快速筛选。
+
+![收藏](docs/screenshots/03-favorites.png)
+
+### 4. 浏览器扫描与采集
+
+自动扫描本机 Chrome、Edge、Brave、Firefox、Safari 的所有 Profile，显示历史数据库路径、最近成功采集时间与本地加密队列占用，支持按 Profile 手动触发「增量采集」或「从头全量核对」。
+
+![浏览器扫描](docs/screenshots/04-browser-scan.jpg)
+
+### 5. 设备管理
+
+统一管理接入同一云端数据库的多台设备，展示设备名称、系统类型、启用状态、唯一 ID 与最后在线时间，支持在线重命名、停用与删除设备（停用设备不会删除其已有历史记录）。
+
+![设备管理](docs/screenshots/05-devices.png)
+
+### 6. 存储设置
+
+配置并热切换用户自有云端数据库（当前已支持 **Turso (libSQL)** 与 **MySQL**），支持测试连接、保存配置与切换数据源；Auth Token / 数据库密码仅存入系统安全钥匙串，不写入日志或明文 JSON。
+
+![存储设置](docs/screenshots/06-storage.jpg)
+
+### 7. 后台收集与开机自启
+
+在「设置 → 采集与启动」中可开关 **后台实时采集** 与 **开机自动启动**，由独立后台同步服务在关闭主窗口或系统登录后静默持续采集并同步浏览记录，侧边栏左下角实时展示后台服务状态。
+
+![后台收集](docs/screenshots/07-background-collect.jpg)
+
+---
+
+## 快速开始：配置云端数据源（Turso / MySQL）
+
+当前版本已内置 **Turso (libSQL)** 与 **MySQL** 两种云端数据源，支持在「存储设置」中按需切换：
+
+- **Turso (libSQL)**：基于 libSQL（SQLite 兼容），提供免费的云端数据库额度，通过标准 HTTPS `/v2/pipeline` 接口直连，适合零运维个人部署。
+- **MySQL**：基于 `MySqlConnector` 直连，支持自建 MySQL 或主流托管云数据库（如阿里云 RDS、腾讯云 MySQL、TiDB Cloud 等 MySQL 协议兼容库）。
+
+### 方式一：配置 Turso (libSQL)
+
+#### 1. 创建 Turso 数据库并获取连接信息
 
 你可以通过 **Turso Dashboard（网页）** 或 **Turso CLI** 创建数据库：
 
-#### 方式 A：使用 Turso CLI（推荐）
+##### 方式 A：使用 Turso 网页控制台（推荐）
+
+1. 登录 [Turso Dashboard](https://app.turso.tech/)，点击 **Create Database** 创建新数据库。
+2. 在数据库详情页复制 **Database URL**（形如 `libsql://...turso.io`）。
+3. 点击 **Create Token** 生成一个具有读写权限的 **Auth Token**。
+
+##### 方式 B：使用 Turso CLI
 
 1. 安装并登录 [Turso CLI](https://docs.turso.tech/cli/installation)：
 
@@ -80,24 +137,25 @@
 
    > 如需长期免过期 Token，可按需设置 `--expiration none`（请妥善保管 Token，切勿泄露）。
 
-#### 方式 B：使用 Turso 网页控制台
-
-1. 登录 [Turso Dashboard](https://app.turso.tech/)，点击 **Create Database** 创建新数据库。
-2. 在数据库详情页复制 **Database URL**（形如 `libsql://...turso.io`）。
-3. 点击 **Create Token** 生成一个具有读写权限的 **Auth Token**。
-
-### 2. 在 HistoryManager 中完成连接与初始化
+#### 2. 在 HistoryManager 中完成 Turso 连接与初始化
 
 1. 启动 HistoryManager，进入左侧菜单 **「存储设置」**。
 2. 云端存储平台选择 **Turso (libSQL)**。
 3. 填入你的 **数据库 URL / Endpoint**（支持 `libsql://` 或 `https://`）和 **Auth Token**。
-4. 填写本机设备名称（例如 `MacBook Pro` 或 `家里`），点击 **「连接测试、建表并注册本机」**。
+4. 填写本机设备名称（例如 `MacBook Pro` 或 `家里`），点击 **「测试连接」** / **「切换」**。
 5. 初始化完成后：
-   - 应用会自动在你的 Turso 数据库中创建两张核心表（`devices`、`visits`）及索引。
+   - 应用会自动在你的数据库中创建核心表及索引。
    - **数据库 URL** 会保存在本地配置文件，**Auth Token** 会安全存入系统钥匙串（macOS Keychain / Windows Credential Manager），**绝不以明文写入本地文件或日志**。
    - 下次启动应用时将自动连接云端、加载历史记录并开启后台实时监听。
 
-### 3. macOS 权限说明
+### 方式二：配置 MySQL
+
+1. 准备一个可访问的 MySQL 数据库（提前创建空数据库，例如 `webhistory`），确保账号拥有建表与读写权限。
+2. 启动 HistoryManager，进入左侧菜单 **「存储设置」**，云端存储平台选择 **MySQL**。
+3. 填写 **主机（Host）**、**端口（默认 `3306`）**、**数据库名（Database）**、**用户名（Username）**、**密码（Password）** 及 **SSL 模式**（默认 `Preferred`）。
+4. 填写本机设备名称，点击 **「测试连接」** 验证连通性后点击 **「切换」**，应用会自动初始化数据表结构并注册本机设备；MySQL 密码同样仅保存于系统安全钥匙串中。
+
+### macOS 权限说明
 
 在 macOS 上读取 Safari 或受系统保护目录中的浏览器历史数据库时，需要授予应用 **「完全磁盘访问权限」**：
 
@@ -128,9 +186,9 @@ HistoryManager 在核心层通过接口抽象了云端存储能力，将上层�
 | 数据源 | 状态 | 说明 |
 | --- | --- | --- |
 | **Turso (libSQL)** | ✅ 已支持 | HTTPS `/v2/pipeline` 原生事务与单次聚合查询 |
+| **MySQL（自建 / 托管 / TiDB Cloud 等）** | ✅ 已支持 | `MySqlConnector` 直连，支持 SSL 与运行期热切换 |
 | **PostgreSQL（Neon / Supabase / 自建）** | 🚧 规划中 | 计划作为下一阶段优先接入的关系型云端数据源 |
 | **Cloudflare D1** | 🚧 规划中 | 轻量边缘 SQLite 方案，适配个人低成本部署 |
-| **MySQL / TiDB Cloud** | 📋 计划中 | 扩展更多主流托管数据库生态 |
 | **自托管 libSQL / SQLite HTTP 服务** | 📋 计划中 | 满足纯私有化/内网部署场景 |
 
 欢迎社区开发者基于 `ICloudStorageProvider` 与仓储接口提交新的数据源驱动 PR！
@@ -175,7 +233,7 @@ history-manager/
 ├── src/
 │   ├── HistoryManager.Core/            # 领域模型、核心业务规则、云端存储与仓储接口
 │   ├── HistoryManager.Collectors/      # Chrome / Edge / Brave / Firefox / Safari 发现与采集器
-│   ├── HistoryManager.Infrastructure/  # Turso 客户端、仓储实现、加密队列、同步编排、流式导出
+│   ├── HistoryManager.Infrastructure/  # Turso / MySQL 客户端、仓储实现、加密队列、同步编排、流式导出
 │   ├── HistoryManager.Platform/        # macOS / Windows 凭据存储、Dock 图标、系统权限引导
 │   └── HistoryManager.App/             # Avalonia 桌面端 UI、自定义日历/偏好设置、后台实时监听
 ├── tests/
