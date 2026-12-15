@@ -218,7 +218,16 @@ public partial class MainWindowViewModel
     private string _favSearchField = "全部";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFavSearchQuery))]
     private string _favSearchQuery = string.Empty;
+
+    public bool HasFavSearchQuery => !string.IsNullOrEmpty(FavSearchQuery);
+
+    [RelayCommand]
+    private void ClearFavSearchQuery()
+    {
+        FavSearchQuery = string.Empty;
+    }
 
     [ObservableProperty]
     private GroupFilterOption? _favSelectedGroupFilter;

@@ -19,7 +19,17 @@ public partial class MainWindowViewModel
     public ObservableCollection<object> TrashRows { get; } = new();
     public IReadOnlyList<string> TrashBrowserOptions { get; } = ["全部", "chrome", "edge", "brave", "firefox", "safari"];
 
-    [ObservableProperty] private string _trashSearchQuery = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTrashSearchQuery))]
+    private string _trashSearchQuery = string.Empty;
+
+    public bool HasTrashSearchQuery => !string.IsNullOrEmpty(TrashSearchQuery);
+
+    [RelayCommand]
+    private void ClearTrashSearchQuery()
+    {
+        TrashSearchQuery = string.Empty;
+    }
     [ObservableProperty] private string _trashSearchField = "全部";
     [ObservableProperty] private string _trashSelectedBrowser = "全部";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasTrashVisitedFilter))] private DateTime? _trashVisitedStartDate;

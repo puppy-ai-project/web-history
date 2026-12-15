@@ -415,7 +415,16 @@ public partial class MainWindowViewModel : ObservableObject
     public IReadOnlyList<string> SearchFieldOptions { get; } = ["全部", "标题", "网址", "域名"];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchQuery))]
     private string _searchQuery = string.Empty;
+
+    public bool HasSearchQuery => !string.IsNullOrEmpty(SearchQuery);
+
+    [RelayCommand]
+    private void ClearSearchQuery()
+    {
+        SearchQuery = string.Empty;
+    }
 
     [ObservableProperty]
     private string _selectedBrowserFilter = "全部";
@@ -719,6 +728,18 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private string _mysqlSslMode = "Preferred";
+
+    [ObservableProperty]
+    private bool _isMysqlHostVisible;
+
+    [ObservableProperty]
+    private bool _isMysqlPortVisible;
+
+    [ObservableProperty]
+    private bool _isMysqlUsernameVisible;
+
+    [ObservableProperty]
+    private bool _isMysqlPasswordVisible;
 
     partial void OnTursoUrlChanged(string value) => NotifyStorageActionStateChanged();
     partial void OnMysqlHostChanged(string value) => NotifyStorageActionStateChanged();
