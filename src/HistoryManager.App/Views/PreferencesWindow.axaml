@@ -3,8 +3,7 @@
              xmlns:vm="using:HistoryManager.App.ViewModels"
              x:Class="HistoryManager.App.Views.PreferencesWindow"
              x:DataType="vm:MainWindowViewModel"
-             Width="780"
-             Height="560">
+             ClipToBounds="False">
 
   <UserControl.Styles>
     <!-- Sidebar Tab Button -->
@@ -91,17 +90,23 @@
     </Style>
   </UserControl.Styles>
 
-  <Border CornerRadius="18"
+  <Border Width="780"
+          Height="560"
+          Margin="40"
+          CornerRadius="18"
+          Background="{DynamicResource SurfaceBrush}"
           BoxShadow="0 20 48 -8 #480F172A">
     <Grid>
       <!-- Rounded Shell -->
-      <Border CornerRadius="18"
+      <Border x:Name="RoundedShell"
+              CornerRadius="18"
               ClipToBounds="True"
               Background="{DynamicResource SurfaceBrush}">
         <Grid ColumnDefinitions="210,*">
 
           <!-- Left Navigation Sidebar (210px, matching nova-launch) -->
           <Border Grid.Column="0"
+                  CornerRadius="18,0,0,18"
                   Background="{DynamicResource SurfaceContainerLowBrush}"
                   BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                   BorderThickness="0,0,1,0">

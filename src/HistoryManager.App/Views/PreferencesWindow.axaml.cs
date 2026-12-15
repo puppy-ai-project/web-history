@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace HistoryManager.App.Views;
 
@@ -7,7 +9,19 @@ public partial class PreferencesWindow : UserControl
 {
     public event Action? CloseRequested;
 
-    public PreferencesWindow() => InitializeComponent();
+    public PreferencesWindow()
+    {
+        InitializeComponent();
+        RoundedShell.SizeChanged += (_, e) => UpdateShellClip(e.NewSize);
+    }
+
+    private void UpdateShellClip(Size size)
+    {
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+
+        RoundedShell.Clip = new RectangleGeometry(new Rect(size), 18, 18);
+    }
 
     public void SelectGeneralTab() => SelectPage(GeneralTabBtn, GeneralPage, "通用");
     public void SelectCollectionTab() => SelectPage(CollectionTabBtn, CollectionPage, "采集与启动");

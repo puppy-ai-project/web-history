@@ -60,6 +60,7 @@ public partial class FavoriteItemViewModel : ObservableObject
     public string? VisitId { get; }
     public string Url { get; }
     public string Domain { get; }
+    public bool HasDomain { get; }
     public string DomainInitial { get; }
     public string Browser { get; }
     public string ProfileId { get; }
@@ -104,8 +105,9 @@ public partial class FavoriteItemViewModel : ObservableObject
         _customTitle = item.CustomTitle;
         OriginalTitle = item.OriginalTitle ?? item.CustomTitle;
         Url = item.Url;
-        Domain = item.Domain ?? string.Empty;
-        DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
+        Domain = item.Domain?.Trim() ?? string.Empty;
+        HasDomain = !string.IsNullOrEmpty(Domain);
+        DomainInitial = HasDomain ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = item.Browser;
         ProfileId = item.ProfileId;
         DeviceId = item.DeviceId;
@@ -115,8 +117,8 @@ public partial class FavoriteItemViewModel : ObservableObject
 
         VisitedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(item.VisitedAtUtcUs).ToString("yyyy-MM-dd HH:mm");
         FavoritedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(item.FavoritedAtUtcUs).ToString("yyyy-MM-dd HH:mm");
-        SubtitleLabel = $"{Domain} · {DeviceName} · 收藏于 {FavoritedTimeLabel}";
-        DomainTimeLabel = $"{Domain} · 收藏于 {FavoritedTimeLabel}";
+        SubtitleLabel = HasDomain ? $"{Domain} · {DeviceName} · 收藏于 {FavoritedTimeLabel}" : $"{DeviceName} · 收藏于 {FavoritedTimeLabel}";
+        DomainTimeLabel = HasDomain ? $"{Domain} · 收藏于 {FavoritedTimeLabel}" : $"收藏于 {FavoritedTimeLabel}";
     }
 }
 

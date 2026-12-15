@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using HistoryManager.App;
 using HistoryManager.App.Controls;
@@ -499,6 +500,43 @@ public sealed class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public void FullScreenChromeTracksWindowStateAndRestoresCustomFrame()
+    {
+        var vm = CreateTestViewModel(PlatformKind.MacOS);
+        var window = new MainWindow(vm);
+        window.Show();
+        var frame = window.FindControl<Border>("WindowChromeBorder")!;
+        var grips = window.FindControl<Grid>("ResizeGrips")!;
+        var minimize = window.FindControl<Button>("MacMinimizeButton")!;
+        window.WindowState = WindowState.FullScreen;
+        Assert.Equal("退出全屏", vm.MaximizeButtonLabel);
+        Assert.False(frame.IsVisible);
+        Assert.False(grips.IsVisible);
+        Assert.False(minimize.IsEnabled);
+        Assert.Equal(new CornerRadius(0), frame.CornerRadius);
+        window.WindowState = WindowState.Normal;
+        Assert.True(frame.IsVisible);
+        Assert.True(grips.IsVisible);
+        Assert.True(minimize.IsEnabled);
+        Assert.Equal(new CornerRadius(12), frame.CornerRadius);
+        window.WindowState = WindowState.Maximized;
+        Assert.Equal("进入全屏", vm.MaximizeButtonLabel);
+        if (OperatingSystem.IsMacOS())
+        {
+            window.FindControl<Button>("MacMaximizeButton")!.Command!.Execute(null);
+            Assert.Equal(WindowState.FullScreen, window.WindowState);
+            window.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.F,
+                KeyModifiers = KeyModifiers.Control | KeyModifiers.Meta
+            });
+            Assert.Equal(WindowState.Normal, window.WindowState);
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void MainWindow_WindowsPlacesControlsOnRight()
     {
         var vm = CreateTestViewModel(PlatformKind.Windows);
@@ -512,6 +550,11 @@ public sealed class MainWindowHeadlessTests
         Assert.NotNull(rightControls);
         Assert.False(leftControls.IsVisible);
         Assert.True(rightControls.IsVisible);
+        vm.ToggleMaximizeCommand.Execute(null);
+        Assert.Equal(WindowState.Maximized, window.WindowState);
+        Assert.Equal("还原窗口", vm.MaximizeButtonLabel);
+        vm.ToggleMaximizeCommand.Execute(null);
+        Assert.Equal(WindowState.Normal, window.WindowState);
 
         window.Close();
     }
@@ -738,6 +781,49 @@ public sealed class MainWindowHeadlessTests
         Assert.NotEqual(bgA.Color, bgB.Color);
         Assert.NotEqual(fgA.Color, fgB.Color);
         host.Close();
+    }
+
+    [AvaloniaFact]
+    public void FileUrlWithoutDomainHidesDomainAndSeparator()
+    {
+        var fileUrl = "file:///Users/ipuppy/dev/bkv2/doc/spec.md?shiming-session=abc";
+        var fileVisit = new Visit(
+            "v-file", "dev-1", "chrome", "Default", "gen-1", 1, "hash-1",
+            1_765_785_600_000_000, fileUrl, "接口协议-V1.3.md",
+            Core.Rules.QuerySanitizer.ExtractDomain(fileUrl), null,
+            VisitSourceType.Local, 1_765_785_600_000_000, null);
+
+        var fileVm = new VisitItemViewModel(fileVisit, "公司");
+        Assert.False(fileVm.HasDomain);
+        Assert.Equal(string.Empty, fileVm.Domain);
+        Assert.Equal(fileVm.FullTimeLabel, fileVm.DomainTimeLabel);
+        Assert.DoesNotContain("·", fileVm.DomainTimeLabel);
+
+        var fileFav = new FavoriteItemViewModel(
+            new FavoriteItem(
+                Id: "fav-file",
+                VisitId: "v-file",
+                GroupId: "g-1",
+                Url: fileUrl,
+                Domain: Core.Rules.QuerySanitizer.ExtractDomain(fileUrl),
+                CustomTitle: "接口协议",
+                OriginalTitle: "接口协议",
+                Browser: "chrome",
+                ProfileId: "Default",
+                DeviceId: "dev-1",
+                VisitedAtUtcUs: 1_765_785_600_000_000,
+                FavoritedAtUtcUs: 1_765_785_600_000_000,
+                UpdatedAtUtcUs: 1_765_785_600_000_000),
+            "默认分组",
+            "公司");
+        Assert.False(fileFav.HasDomain);
+        Assert.StartsWith("收藏于 ", fileFav.DomainTimeLabel);
+        Assert.DoesNotContain("·", fileFav.DomainTimeLabel);
+
+        var webVisit = fileVisit with { Id = "v-web", Url = "https://withqq.com/", Domain = "withqq.com" };
+        var webVm = new VisitItemViewModel(webVisit, "公司");
+        Assert.True(webVm.HasDomain);
+        Assert.StartsWith("withqq.com · ", webVm.DomainTimeLabel);
     }
 
     private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery

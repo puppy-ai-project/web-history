@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HistoryManager.App.Controls;
 using HistoryManager.App.ViewModels;
@@ -20,6 +22,8 @@ public partial class MainWindow : Window
     private double _lastNormalWidth = 1180;
     private double _lastNormalHeight = 760;
     private bool _hasOpened;
+    private MacFullScreen? _mac;
+    private (PixelPoint Position, Size Size)? _beforeFullScreen;
     private CancellationTokenSource? _boundsSaveCts;
     private const double ScrollToTopThreshold = 240;
     private ItemsControl? _historyDayGroupsControl;
@@ -89,24 +93,28 @@ public partial class MainWindow : Window
             prefPanel.CloseRequested += () => _viewModel.IsPreferencesOpen = false;
         }
 
+        if (this.FindControl<Border>("WindowChromeClip") is { } chromeClip)
+        {
+            chromeClip.SizeChanged += (_, _) => UpdateWindowChromeClip();
+        }
+
         PropertyChanged += (_, args) =>
         {
             if (args.Property == WindowStateProperty)
             {
-                var isMax = WindowState == WindowState.Maximized;
-                _viewModel.IsMaximized = isMax;
-                var radius = isMax ? new CornerRadius(0) : new CornerRadius(12);
-                if (this.FindControl<Border>("WindowChromeClip") is { } clip)
-                    clip.CornerRadius = radius;
-                if (this.FindControl<Border>("WindowChromeBorder") is { } border)
-                    border.CornerRadius = radius;
-
+                UpdateChrome();
+                if (_mac is { Busy: true }) return;
                 if (_hasOpened)
                 {
                     ScheduleWindowBoundsSave();
                 }
             }
-            else if (args.Property == ClientSizeProperty && WindowState == WindowState.Normal)
+            else if (args.Property == ClientSizeProperty && _mac is { Busy: true, Active: true } &&
+                     _beforeFullScreen is { } original && ClientSize == original.Size)
+            {
+                RestoreMacPosition(original);
+            }
+            else if (args.Property == ClientSizeProperty && WindowState == WindowState.Normal && !IsMacFullScreenOrTransitioning)
             {
                 var size = ClientSize;
                 if (size.Width >= MinWidth && size.Height >= MinHeight)
@@ -121,6 +129,7 @@ public partial class MainWindow : Window
             }
         };
 
+        Closed += (_, _) => { _mac?.Dispose(); _mac = null; };
         Opened += async (_, _) =>
         {
             if (WindowState == WindowState.Normal && Width >= MinWidth && Height >= MinHeight)
@@ -128,6 +137,8 @@ public partial class MainWindow : Window
                 _lastNormalWidth = Width;
                 _lastNormalHeight = Height;
             }
+            _mac ??= MacFullScreen.Attach(this, OnMacTransition, UpdateChrome);
+            UpdateChrome();
             _hasOpened = true;
             await _viewModel.LoadSavedConnectionAsync();
         };
@@ -135,6 +146,8 @@ public partial class MainWindow : Window
         Activated += (_, _) => _ = _viewModel.RefreshBrowserPermissionStateAsync();
         Closing += (_, _) => PersistWindowBoundsImmediate();
 
+        if (OperatingSystem.IsMacOS())
+            AddHandler(KeyDownEvent, OnMacKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWindowTunnelPointerPressed, RoutingStrategies.Tunnel);
     }
 
@@ -151,6 +164,10 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    private bool IsMacFullScreenOrTransitioning => _mac is { Busy: true } or { Active: true };
+    private bool PersistAsZoomed => IsMacFullScreenOrTransitioning
+        ? _mac!.WasZoomed : WindowState == WindowState.Maximized;
+
     private void ScheduleWindowBoundsSave()
     {
         _boundsSaveCts?.Cancel();
@@ -159,7 +176,7 @@ public partial class MainWindow : Window
         var ct = _boundsSaveCts.Token;
         var width = _lastNormalWidth;
         var height = _lastNormalHeight;
-        var isMax = WindowState == WindowState.Maximized;
+        var isMax = PersistAsZoomed;
 
         _ = Task.Run(async () =>
         {
@@ -181,7 +198,7 @@ public partial class MainWindow : Window
         _boundsSaveCts?.Dispose();
         _boundsSaveCts = null;
 
-        if (WindowState == WindowState.Normal && ClientSize.Width >= MinWidth && ClientSize.Height >= MinHeight)
+        if (!IsMacFullScreenOrTransitioning && WindowState == WindowState.Normal && ClientSize.Width >= MinWidth && ClientSize.Height >= MinHeight)
         {
             _lastNormalWidth = ClientSize.Width;
             _lastNormalHeight = ClientSize.Height;
@@ -189,7 +206,7 @@ public partial class MainWindow : Window
 
         var width = _lastNormalWidth;
         var height = _lastNormalHeight;
-        var isMax = WindowState == WindowState.Maximized;
+        var isMax = PersistAsZoomed;
         try
         {
             Task.Run(() => _viewModel.SaveWindowBoundsAsync(width, height, isMax))
@@ -218,11 +235,88 @@ public partial class MainWindow : Window
         focusManager.ClearFocus();
     }
 
+    private void OnMacKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F || e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Meta)) return;
+        e.Handled = true;
+        ToggleMaximizeRestore();
+    }
+
     private void ToggleMaximizeRestore()
     {
-        WindowState = WindowState == WindowState.Maximized
-            ? WindowState.Normal
-            : WindowState.Maximized;
+        Dispatcher.UIThread.VerifyAccess();
+        if (_mac is { Busy: true }) return;
+        if (_viewModel.WindowControlsOnLeft && OperatingSystem.IsMacOS())
+        {
+            var active = _mac?.Active ?? WindowState == WindowState.FullScreen;
+            if (!active && _mac?.OptionDown == true)
+            {
+                _mac.ToggleZoom(this);
+                return;
+            }
+            _mac?.Begin(WindowState == WindowState.Maximized);
+            if (!active) _mac?.RevealForEntry(this);
+            WindowState = active ? WindowState.Normal : WindowState.FullScreen;
+            return;
+        }
+
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void OnMacTransition()
+    {
+        if (_mac is not { } mac) return;
+        if (mac.Busy)
+        {
+            // Capture once before AppKit starts resizing. Exit also calls Begin.
+            if (!mac.Active && !mac.WasZoomed && WindowState == WindowState.Normal)
+                _beforeFullScreen ??= (Position, ClientSize);
+            UpdateChrome();
+            return;
+        }
+
+        if (mac.Active)
+        {
+            if (WindowState != WindowState.FullScreen)
+                WindowState = WindowState.FullScreen;
+        }
+        else
+        {
+            WindowState = mac.WasZoomed ? WindowState.Maximized : WindowState.Normal;
+            if (_beforeFullScreen is { } frame && !mac.WasZoomed)
+            {
+                // A borderless NSWindow can retain its Space dimensions after DidExit.
+                Width = _lastNormalWidth = frame.Size.Width;
+                Height = _lastNormalHeight = frame.Size.Height;
+                RestoreMacPosition(frame);
+            }
+            _beforeFullScreen = null;
+        }
+        UpdateChrome();
+        if (_hasOpened) ScheduleWindowBoundsSave();
+    }
+
+    private void RestoreMacPosition((PixelPoint Position, Size Size) frame)
+    {
+        if (Position == frame.Position) return;
+        var rect = new PixelRect(frame.Position, new PixelSize((int)frame.Size.Width, (int)frame.Size.Height));
+        if (Screens.All.Any(screen => screen.Bounds.Intersects(rect)))
+            Position = frame.Position;
+    }
+
+    private void UpdateChrome()
+    {
+        var busy = _mac?.Busy == true;
+        var full = _mac?.Active ?? WindowState == WindowState.FullScreen;
+        var expanded = full || busy || WindowState == WindowState.Maximized;
+        _viewModel.IsMaximized = _viewModel.WindowControlsOnLeft ? full : expanded;
+        MacMaximizeButton.IsEnabled = !busy;
+        MacMinimizeButton.IsEnabled = !busy && !full;
+        WindowChromeClip.Padding = _mac?.SafeArea ?? default;
+        WindowChromeClip.CornerRadius = WindowChromeBorder.CornerRadius = new CornerRadius(expanded ? 0 : 12);
+        WindowChromeBorder.IsVisible = !full && !busy;
+        ResizeGrips.IsVisible = !expanded;
+        UpdateWindowChromeClip();
     }
 
     private void OpenPreferencesWindow(bool openAboutTab)
@@ -249,6 +343,9 @@ public partial class MainWindow : Window
 
     private void OnTitleBarPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (WindowState == WindowState.FullScreen || _mac?.Busy == true)
+            return;
+
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.ClickCount == 1)
         {
             BeginMoveDrag(e);
@@ -257,12 +354,13 @@ public partial class MainWindow : Window
 
     private void OnTitleBarDoubleTapped(object? sender, TappedEventArgs e)
     {
+        if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
         ToggleMaximizeRestore();
     }
 
     private void OnResizePointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (WindowState == WindowState.Maximized || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (WindowState is WindowState.Maximized or WindowState.FullScreen || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
 
         if (sender is Control { Tag: string edgeName } grip &&
@@ -461,5 +559,20 @@ public partial class MainWindow : Window
         {
             backToTop.IsShown = scroll.Offset.Y > ScrollToTopThreshold;
         }
+    }
+
+    private void UpdateWindowChromeClip()
+    {
+        if (this.FindControl<Border>("WindowChromeClip") is not { } clip)
+            return;
+
+        var size = clip.Bounds.Size;
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+
+        var r = clip.CornerRadius.TopLeft;
+        clip.Clip = r > 0
+            ? new RectangleGeometry(new Rect(size), r, r)
+            : null;
     }
 }

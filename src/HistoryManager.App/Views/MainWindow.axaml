@@ -12,6 +12,9 @@
         Height="760"
         MinWidth="840"
         MinHeight="560"
+        CanResize="True"
+        Topmost="False"
+        ExtendClientAreaToDecorationsHint="False"
         SystemDecorations="None"
         TransparencyLevelHint="Transparent"
         Background="Transparent">
@@ -894,6 +897,7 @@
                                               <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                                                 <controls:CopyIconButton ButtonClasses="inline-copy"
                                                                          IconSize="10"
+                                                                         IsVisible="{Binding HasDomain}"
                                                                          ToolTipText="复制域名"
                                                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}"
                                                                          CommandParameter="{Binding Domain}" />
@@ -1309,7 +1313,7 @@
                                           </Panel>
                                           <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6"><controls:BrowserIcon Browser="{Binding Browser}" IconSize="14" VerticalAlignment="Center" /><controls:DeviceTag DeviceName="{Binding DeviceName}" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"><controls:CopyIconButton ButtonClasses="inline-copy" IconSize="10" ToolTipText="复制域名" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}" CommandParameter="{Binding Domain}" /><TextBlock Text="{Binding DomainTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel></StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><controls:BrowserIcon Browser="{Binding Browser}" IconSize="14" VerticalAlignment="Center" /><controls:DeviceTag DeviceName="{Binding DeviceName}" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"><controls:CopyIconButton ButtonClasses="inline-copy" IconSize="10" IsVisible="{Binding HasDomain}" ToolTipText="复制域名" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}" CommandParameter="{Binding Domain}" /><TextBlock Text="{Binding DomainTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel></StackPanel>
                                           </StackPanel>
                                           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Button Classes="secondary" Content="恢复" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RestoreTrashItemCommand}" CommandParameter="{Binding}" />
@@ -1631,6 +1635,7 @@
                                       <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                                         <controls:CopyIconButton ButtonClasses="inline-copy"
                                                                  IconSize="10"
+                                                                 IsVisible="{Binding HasDomain}"
                                                                  ToolTipText="复制域名"
                                                                  Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}"
                                                                  CommandParameter="{Binding Domain}" />
@@ -2686,13 +2691,15 @@
             IsHitTestVisible="False" />
 
     <!-- 8-Direction Resize Grips -->
-    <Border x:Name="ResizeTop" VerticalAlignment="Top" Height="6" Margin="12,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="North" />
-    <Border x:Name="ResizeBottom" VerticalAlignment="Bottom" Height="6" Margin="12,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="South" />
-    <Border x:Name="ResizeLeft" HorizontalAlignment="Left" Width="6" Margin="0,12" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="West" />
-    <Border x:Name="ResizeRight" HorizontalAlignment="Right" Width="6" Margin="0,12" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="East" />
-    <Border x:Name="ResizeTopLeft" HorizontalAlignment="Left" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthWest" />
-    <Border x:Name="ResizeTopRight" HorizontalAlignment="Right" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthEast" />
-    <Border x:Name="ResizeBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthWest" />
-    <Border x:Name="ResizeBottomRight" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthEast" />
+    <Grid x:Name="ResizeGrips">
+      <Border x:Name="ResizeTop" VerticalAlignment="Top" Height="6" Margin="12,0" Background="Transparent" Cursor="TopSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="North" />
+      <Border x:Name="ResizeBottom" VerticalAlignment="Bottom" Height="6" Margin="12,0" Background="Transparent" Cursor="BottomSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="South" />
+      <Border x:Name="ResizeLeft" HorizontalAlignment="Left" Width="6" Margin="0,12" Background="Transparent" Cursor="LeftSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="West" />
+      <Border x:Name="ResizeRight" HorizontalAlignment="Right" Width="6" Margin="0,12" Background="Transparent" Cursor="RightSide" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="East" />
+      <Border x:Name="ResizeTopLeft" HorizontalAlignment="Left" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthWest" />
+      <Border x:Name="ResizeTopRight" HorizontalAlignment="Right" VerticalAlignment="Top" Width="12" Height="12" Background="Transparent" Cursor="TopRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="NorthEast" />
+      <Border x:Name="ResizeBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomLeftCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthWest" />
+      <Border x:Name="ResizeBottomRight" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="12" Height="12" Background="Transparent" Cursor="BottomRightCorner" PointerPressed="OnResizePointerPressed" PointerMoved="OnResizePointerMoved" PointerReleased="OnResizePointerReleased" Tag="SouthEast" />
+    </Grid>
   </Grid>
 </Window>

@@ -44,6 +44,7 @@ public partial class VisitItemViewModel : ObservableObject
     public string Title { get; }
     public string Url { get; }
     public string Domain { get; }
+    public bool HasDomain { get; }
     public string DomainInitial { get; }
     public string Browser { get; }
     public string DeviceId { get; }
@@ -90,8 +91,9 @@ public partial class VisitItemViewModel : ObservableObject
         Id = visit.Id;
         Title = string.IsNullOrWhiteSpace(visit.Title) ? (visit.Url ?? "(无标题)") : visit.Title;
         Url = visit.Url ?? string.Empty;
-        Domain = visit.Domain ?? string.Empty;
-        DomainInitial = !string.IsNullOrEmpty(Domain) ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
+        Domain = visit.Domain?.Trim() ?? string.Empty;
+        HasDomain = !string.IsNullOrEmpty(Domain);
+        DomainInitial = HasDomain ? char.ToUpperInvariant(Domain[0]).ToString() : "W";
         Browser = visit.Browser;
         DeviceId = visit.DeviceId;
         DeviceName = string.IsNullOrWhiteSpace(deviceName) ? visit.DeviceId : deviceName;
@@ -106,8 +108,8 @@ public partial class VisitItemViewModel : ObservableObject
         DeletedTimeLabel = visit.DeletedAtUtcUs.HasValue ? TimestampConverter.ToLocalDateTimeOffset(visit.DeletedAtUtcUs.Value).ToString("yyyy-MM-dd HH:mm:ss") : string.Empty;
         LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
-        SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
-        DomainTimeLabel = $"{Domain} · {FullTimeLabel}";
+        SubtitleLabel = HasDomain ? $"{Domain} · {DeviceName} · {FullTimeLabel}" : $"{DeviceName} · {FullTimeLabel}";
+        DomainTimeLabel = HasDomain ? $"{Domain} · {FullTimeLabel}" : FullTimeLabel;
     }
 
     private static string FormatDateHeader(DateTime date)
@@ -801,7 +803,9 @@ public partial class MainWindowViewModel : ObservableObject
     public PlatformKind Platform => _windowPlatform.Platform;
     public bool WindowControlsOnLeft => _windowPlatform.WindowControlsOnLeft;
     public bool WindowControlsOnRight => !_windowPlatform.WindowControlsOnLeft;
-    public string MaximizeButtonLabel => IsMaximized ? "还原窗口" : "最大化窗口";
+    public string MaximizeButtonLabel => Platform == PlatformKind.MacOS
+        ? (IsMaximized ? "退出全屏" : "进入全屏")
+        : (IsMaximized ? "还原窗口" : "最大化窗口");
 
     public bool IsConnectionTabVisible => SelectedNavIndex == 0;
     public bool IsDevicesTabVisible => SelectedNavIndex == 1;

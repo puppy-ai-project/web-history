@@ -15,3 +15,11 @@ description: Build and release HistoryManager packages locally or through GitHub
 - The GitHub Release workflow alone accesses `MACOS_CERTIFICATE` and `MACOS_CERTIFICATE_PASSWORD`. `scripts/release-macos-signed.sh` imports the P12 into a temporary keychain, selects `ipuppy Code Signing`, requires non-ad-hoc signing and checks outer/helper signatures; failure must stop publication. Its trap deletes credentials and restores keychain search settings. Never log secrets.
 - CI and pull requests must not access signing secrets. Release jobs must complete for both macOS targets before publishing artifacts. Tag pushes and explicitly authorized manual dispatch can create a formal GitHub Release; never push, tag or dispatch without explicit permission.
 - Report actual checks and platform limits. Do not claim a workflow, signed release, cross-platform execution, or upgrade permission preservation was validated unless it actually ran. Certificate signing alone does not imply Apple notarization or Developer ID trust.
+
+## Native window acceptance
+
+Apply AGENTS.md to every full-screen capable main window. Preserve custom chrome, use WindowState.FullScreen on macOS, isolate public AppKit interop per NSWindow on the UI thread, and retain Avalonia's delegate. Never substitute maximize or simulated screen coverage.
+
+- On physical Apple Silicon and Intel Macs, use green and Control+Command+F. Verify a separate Space in Mission Control, configured trackpad switching, native animations, menu bar and Dock behavior. Screen coverage alone is insufficient.
+- Check independent simultaneous full-screen windows, different monitors, notch safe areas, one set of controls, settings and dialogs, repeated rapid toggles, and exact frame and zoom restoration after Option-click zoom. Check for black borders, flashes and stale controls.
+- Check Windows maximize/restore separately without invoking AppKit. Record the actual platforms and outstanding checks. These checks do not authorize packaging or publishing.
