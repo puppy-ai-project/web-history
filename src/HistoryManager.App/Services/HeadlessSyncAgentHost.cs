@@ -5,8 +5,11 @@ using System.Text;
 using System.Text.Json;
 using HistoryManager.Collectors;
 using HistoryManager.Core.Interfaces;
+using HistoryManager.Core.Rules;
+using HistoryManager.Infrastructure.MySql;
 using HistoryManager.Infrastructure.Queue;
 using HistoryManager.Infrastructure.Settings;
+using HistoryManager.Infrastructure.Storage;
 using HistoryManager.Infrastructure.Sync;
 using HistoryManager.Infrastructure.Turso;
 using HistoryManager.Platform;
@@ -78,16 +81,18 @@ public static class HeadlessSyncAgentHost
 
     private static async Task<string?> RequestAsync(string message, CancellationToken ct)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        connectTimeout.CancelAfter(TimeSpan.FromMilliseconds(500));
+        using var ioTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        ioTimeout.CancelAfter(TimeSpan.FromSeconds(5));
         try
         {
             await using var client = new NamedPipeClientStream(".", BuildAgentPipeName(), PipeDirection.InOut, PipeOptions.Asynchronous);
-            await client.ConnectAsync(timeout.Token).ConfigureAwait(false);
+            await client.ConnectAsync(connectTimeout.Token).ConfigureAwait(false);
             await using var writer = new StreamWriter(client, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
             using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
-            await writer.WriteLineAsync(message.AsMemory(), timeout.Token).ConfigureAwait(false);
-            return await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
+            await writer.WriteLineAsync(message.AsMemory(), ioTimeout.Token).ConfigureAwait(false);
+            return await reader.ReadLineAsync(ioTimeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
         catch (IOException) { return null; }
@@ -195,9 +200,13 @@ public static class HeadlessSyncAgentHost
         var pipeName = BuildAgentPipeName();
         var collector = provider.GetRequiredService<IBackgroundCollectionService>();
         var preferences = provider.GetRequiredService<CollectionPreferenceStore>();
+        var progressStore = provider.GetRequiredService<CollectionProgressStore>();
         collector.IsPaused = true; // Do not collect before loading the persisted preference.
         using var preferenceGate = new SemaphoreSlim(1, 1);
-        _ = Task.Run(() => ListenForControlCommandsAsync(pipeName, collector, preferences, preferenceGate, cts), cts.Token);
+        var storageSwitchState = new StorageSwitchState();
+        var storageReloadSignal = System.Threading.Channels.Channel.CreateBounded<bool>(
+            new System.Threading.Channels.BoundedChannelOptions(1) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropWrite });
+        _ = Task.Run(() => ListenForControlCommandsAsync(pipeName, collector, preferences, progressStore, preferenceGate, storageSwitchState, storageReloadSignal, cts), cts.Token);
 
         var useMacAppKitHost = OperatingSystem.IsMacOS() &&
                                Environment.ProcessPath is { Length: > 0 } procPath &&
@@ -210,7 +219,7 @@ public static class HeadlessSyncAgentHost
             {
                 try
                 {
-                    await RunLoopAsync(provider, logger, preferenceGate, cts.Token).ConfigureAwait(false);
+                    await RunLoopAsync(provider, logger, preferenceGate, storageSwitchState, storageReloadSignal, cts.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -235,7 +244,7 @@ public static class HeadlessSyncAgentHost
 
         try
         {
-            RunLoopAsync(provider, logger, preferenceGate, cts.Token).GetAwaiter().GetResult();
+            RunLoopAsync(provider, logger, preferenceGate, storageSwitchState, storageReloadSignal, cts.Token).GetAwaiter().GetResult();
         }
         catch (OperationCanceledException)
         {
@@ -410,7 +419,38 @@ public static class HeadlessSyncAgentHost
         catch (OperationCanceledException) { }
     }
 
-    private static async Task RunLoopAsync(ServiceProvider provider, ILogger logger, SemaphoreSlim preferenceGate, CancellationToken ct)
+    private static async Task<bool> IsStorageConfiguredAsync(
+        ConnectionSettings settings,
+        ICredentialStore credentialStore,
+        CancellationToken ct)
+    {
+        var providerId = StorageTargetKey.NormalizeProviderId(settings.CloudProviderId);
+        if (providerId == StorageTargetKey.MySqlProviderId)
+        {
+            return !string.IsNullOrWhiteSpace(settings.MysqlHost)
+                && !string.IsNullOrWhiteSpace(settings.MysqlDatabase)
+                && !string.IsNullOrWhiteSpace(settings.MysqlUsername);
+        }
+
+        var token = await credentialStore.GetSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, ct).ConfigureAwait(false);
+        return !string.IsNullOrWhiteSpace(settings.TursoUrl) && !string.IsNullOrWhiteSpace(token);
+    }
+
+    private sealed class StorageSwitchState
+    {
+        private long _holdUntilTick;
+        public bool IsHolding => Environment.TickCount64 < Volatile.Read(ref _holdUntilTick);
+        public void BeginHold(TimeSpan duration) => Volatile.Write(ref _holdUntilTick, Environment.TickCount64 + (long)duration.TotalMilliseconds);
+        public void ReleaseHold() => Volatile.Write(ref _holdUntilTick, 0);
+    }
+
+    private static async Task RunLoopAsync(
+        ServiceProvider provider,
+        ILogger logger,
+        SemaphoreSlim preferenceGate,
+        StorageSwitchState storageSwitchState,
+        System.Threading.Channels.Channel<bool> storageReloadSignal,
+        CancellationToken ct)
     {
         var settingsStore = provider.GetRequiredService<IConnectionSettingsStore>();
         var credentialStore = provider.GetRequiredService<ICredentialStore>();
@@ -420,9 +460,12 @@ public static class HeadlessSyncAgentHost
 
         var preferences = provider.GetRequiredService<CollectionPreferenceStore>();
         var failures = provider.GetRequiredService<CollectionFailureStore>();
+        var progress = provider.GetRequiredService<CollectionProgressStore>();
         var started = false;
+        string? activeTargetKey = null;
         while (!ct.IsCancellationRequested)
         {
+            while (storageReloadSignal.Reader.TryRead(out _)) { }
             try
             {
                 await preferenceGate.WaitAsync(ct).ConfigureAwait(false);
@@ -439,44 +482,79 @@ public static class HeadlessSyncAgentHost
                 backgroundCollector.IsPaused = true;
                 logger.LogWarning("Collection preference unavailable ({ErrorType}); collection paused.", ex.GetType().Name);
             }
-            if (!started)
+
+            try
             {
-                try
+                if (storageSwitchState.IsHolding)
+                {
+                    if (started)
+                    {
+                        await backgroundCollector.StopAsync().ConfigureAwait(false);
+                        started = false;
+                        activeTargetKey = null;
+                    }
+                }
+                else
                 {
                     var settings = await settingsStore.LoadAsync(ct).ConfigureAwait(false);
-                    var token = await credentialStore.GetSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, ct).ConfigureAwait(false);
+                    var currentTargetKey = StorageTargetKey.Compute(settings);
+                    var isConfigured = await IsStorageConfiguredAsync(settings, credentialStore, ct).ConfigureAwait(false);
 
-                    if (!string.IsNullOrWhiteSpace(settings.TursoUrl) && !string.IsNullOrWhiteSpace(token))
+                    // 数据源已切换或配置清空时，立刻停止对旧数据源的后台采集并重新初始化新数据源
+                    if (started && (!isConfigured || !string.Equals(activeTargetKey, currentTargetKey, StringComparison.Ordinal)))
                     {
-                        await historyRepo.InitializeSchemaAsync(ct).ConfigureAwait(false);
-                        var (_, deviceName) = await identityService.GetOrCreateLocalIdentityAsync(ct: ct).ConfigureAwait(false);
-                        await identityService.RegisterCurrentDeviceAsync(deviceName, ct).ConfigureAwait(false);
+                        logger.LogInformation("Storage target changed ({Old} -> {New}); restarting collector for new target.", activeTargetKey, currentTargetKey);
+                        await backgroundCollector.StopAsync().ConfigureAwait(false);
+                        started = false;
+                        activeTargetKey = null;
+                        try { failures.Clear(); } catch { /* ignore */ }
+                        try { progress.Clear(); } catch { /* ignore */ }
+                    }
 
-                        backgroundCollector.Start(TimeSpan.FromSeconds(3));
-                        started = true;
-                        logger.LogInformation("Headless sync agent started and syncing in background.");
-                    }
-                    else
+                    if (!started)
                     {
-                        await failures.WriteAsync("未配置云端地址或无法读取授权信息，请在应用中检查连接设置。", ct).ConfigureAwait(false);
+                        if (isConfigured && !string.IsNullOrEmpty(currentTargetKey))
+                        {
+                            await historyRepo.InitializeSchemaAsync(ct).ConfigureAwait(false);
+                            var (_, deviceName) = await identityService.GetOrCreateLocalIdentityAsync(ct: ct).ConfigureAwait(false);
+                            await identityService.RegisterCurrentDeviceAsync(deviceName, ct).ConfigureAwait(false);
+
+                            activeTargetKey = currentTargetKey;
+                            backgroundCollector.Start(TimeSpan.FromSeconds(3));
+                            started = true;
+                            logger.LogInformation("Headless sync agent started and syncing in background ({Target}).", currentTargetKey);
+                        }
+                        else
+                        {
+                            await failures.WriteAsync("未配置云端存储或无法读取授权信息，请在应用中检查存储设置。", ct).ConfigureAwait(false);
+                        }
                     }
                 }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning("Headless sync agent connection failed ({ErrorType}); retrying in 3s.", ex.GetType().Name);
-                    try { await failures.WriteAsync(BackgroundCollectionService.DescribeFailure(ex), ct).ConfigureAwait(false); }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                    catch (Exception statusEx) { logger.LogWarning("Could not persist collection failure ({ErrorType}).", statusEx.GetType().Name); }
-                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("Headless sync agent connection failed ({ErrorType}); retrying in 3s.", ex.GetType().Name);
+                try { await failures.WriteAsync(BackgroundCollectionService.DescribeFailure(ex), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception statusEx) { logger.LogWarning("Could not persist collection failure ({ErrorType}).", statusEx.GetType().Name); }
             }
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+                using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                delayCts.CancelAfter(TimeSpan.FromSeconds(3));
+                try
+                {
+                    await storageReloadSignal.Reader.WaitToReadAsync(delayCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    // Normal 3s poll interval elapsed
+                }
             }
             catch (OperationCanceledException)
             {
@@ -487,7 +565,15 @@ public static class HeadlessSyncAgentHost
         await backgroundCollector.StopAsync().ConfigureAwait(false);
     }
 
-    private static async Task ListenForControlCommandsAsync(string pipeName, IBackgroundCollectionService collector, CollectionPreferenceStore preferences, SemaphoreSlim preferenceGate, CancellationTokenSource cts)
+    private static async Task ListenForControlCommandsAsync(
+        string pipeName,
+        IBackgroundCollectionService collector,
+        CollectionPreferenceStore preferences,
+        CollectionProgressStore progressStore,
+        SemaphoreSlim preferenceGate,
+        StorageSwitchState storageSwitchState,
+        System.Threading.Channels.Channel<bool> storageReloadSignal,
+        CancellationTokenSource cts)
     {
         var ct = cts.Token;
         while (!ct.IsCancellationRequested)
@@ -540,6 +626,17 @@ public static class HeadlessSyncAgentHost
                         catch { collector.IsPaused = true; accepted = false; }
                         finally { preferenceGate.Release(); }
                         break;
+                    case "prepare-switch":
+                        // 在前台改写 settings.json 切换数据源之前，先同步停稳旧采集任务并清空旧进度，彻底杜绝串库写入
+                        storageSwitchState.BeginHold(TimeSpan.FromSeconds(30));
+                        await collector.StopAsync().ConfigureAwait(false);
+                        try { progressStore.Clear(); } catch { /* ignore */ }
+                        break;
+                    case "reload-storage":
+                        storageSwitchState.ReleaseHold();
+                        try { progressStore.Clear(); } catch { /* ignore */ }
+                        storageReloadSignal.Writer.TryWrite(true);
+                        break;
                     case "scan" when !collector.IsPaused && !string.IsNullOrWhiteSpace(command.Browser) && !string.IsNullOrWhiteSpace(command.ProfileId):
                         collector.RequestScan(command.Browser, command.ProfileId, command.FullRescan); break;
                     default: accepted = false; break;
@@ -580,8 +677,13 @@ public static class HeadlessSyncAgentHost
         services.AddSingleton<IConnectionSettingsStore, JsonConnectionSettingsStore>();
         services.AddSingleton<ICredentialStore, OsCredentialStore>();
         services.AddSingleton<ITursoConnectionProvider, SavedTursoConnectionProvider>();
-        services.AddSingleton<IDeviceRepository, TursoDeviceRepository>();
-        services.AddSingleton<IHistoryRepository, TursoHistoryRepository>();
+        services.AddSingleton<IMySqlConnectionProvider, SavedMySqlConnectionProvider>();
+        services.AddSingleton<TursoDeviceRepository>();
+        services.AddSingleton<MySqlDeviceRepository>();
+        services.AddSingleton<IDeviceRepository, RoutingDeviceRepository>();
+        services.AddSingleton<TursoHistoryRepository>();
+        services.AddSingleton<MySqlHistoryRepository>();
+        services.AddSingleton<IHistoryRepository, RoutingHistoryRepository>();
         services.AddSingleton<IInstallationIdentityService, InstallationIdentityService>();
         services.AddSingleton<IBrowserDiscovery, MultiBrowserDiscovery>();
         services.AddSingleton<IPendingQueue, EncryptedSqlitePendingQueue>();

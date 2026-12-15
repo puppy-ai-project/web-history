@@ -2123,8 +2123,13 @@
             </Grid>
 
             <!-- Independent Management Pages -->
-            <ScrollViewer IsVisible="{Binding IsManagementTabVisible}" Padding="28,22">
-              <Grid MaxWidth="920" HorizontalAlignment="Stretch">
+            <ScrollViewer IsVisible="{Binding IsManagementTabVisible}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <Grid MaxWidth="920"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top"
+                    Margin="28,22,28,32">
 
                 <!-- Tab 0: Cloud Connection -->
                 <Border IsVisible="{Binding IsConnectionTabVisible}"
@@ -2188,90 +2193,229 @@
                           </ComboBox>
                         </StackPanel>
 
-                        <Border Background="{DynamicResource SurfaceContainerLowBrush}"
-                                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="12,9">
-                          <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0"
-                                       Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
+                        <!-- Turso Settings -->
+                        <StackPanel Spacing="14" IsVisible="{Binding IsTursoProviderSelected}">
+                          <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                                  BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="8"
+                                  Padding="12,9">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <TextBlock Grid.Column="0"
+                                         Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
+                                         FontSize="12"
+                                         LineHeight="18"
+                                         TextWrapping="Wrap"
+                                         VerticalAlignment="Center"
+                                         Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                              <Button Grid.Column="1"
+                                      Classes="secondary"
+                                      Height="28"
+                                      Padding="10,0"
+                                      Margin="12,0,0,0"
+                                      VerticalAlignment="Center"
+                                      Command="{Binding OpenTursoConsoleCommand}"
+                                      ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
+                                      AutomationProperties.Name="前往 Turso 控制台">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                  <TextBlock Text="前往 Turso"
+                                             FontSize="11.5"
+                                             FontWeight="SemiBold"
+                                             VerticalAlignment="Center"
+                                             Foreground="{DynamicResource PrimaryBrush}" />
+                                  <PathIcon Data="{StaticResource IconOpenExternal}"
+                                            Width="11" Height="11"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource PrimaryBrush}" />
+                                </StackPanel>
+                              </Button>
+                            </Grid>
+                          </Border>
+
+                          <StackPanel Spacing="6">
+                            <TextBlock Text="数据库 URL / Endpoint" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                            <Border Height="38"
+                                    Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                    BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,0">
+                              <TextBox x:Name="TursoUrlInput"
+                                       Classes="search-bare"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12.5"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding TursoUrl}"
+                                       Watermark="例如：libsql://your-db-org.turso.io 或 https://..."
+                                       AutomationProperties.Name="数据库 URL" />
+                            </Border>
+                          </StackPanel>
+
+                          <StackPanel Spacing="6">
+                            <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                            <Border Height="38"
+                                    Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                    BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,0,6,0">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Grid.Column="0"
+                                         x:Name="TursoTokenInput"
+                                         Classes="search-bare"
+                                         FontSize="12.5"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding TursoToken}"
+                                         PasswordChar="•"
+                                         Watermark="粘贴数据库 Auth Token"
+                                         AutomationProperties.Name="Auth Token" />
+                                <controls:CopyIconButton Grid.Column="1"
+                                                         ButtonClasses="ghost"
+                                                         ButtonSize="28"
+                                                         IconSize="14"
+                                                         Margin="6,0,0,0"
+                                                         VerticalAlignment="Center"
+                                                         ToolTipText="复制 Auth Token"
+                                                         Command="{Binding CopyTursoTokenCommand}" />
+                              </Grid>
+                            </Border>
+                          </StackPanel>
+                        </StackPanel>
+
+                        <!-- MySQL Settings -->
+                        <StackPanel Spacing="14" IsVisible="{Binding IsMySqlProviderSelected}">
+                          <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                                  BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                                  BorderThickness="1"
+                                  CornerRadius="8"
+                                  Padding="12,9">
+                            <TextBlock Text="请先在目标 MySQL 实例中创建空库（建议 utf8mb4），点击下方「切换」会自动保存连接信息、验证连接、创建核心表并通知后台按该库独立水位采集。"
                                        FontSize="12"
                                        LineHeight="18"
                                        TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <Button Grid.Column="1"
-                                    Classes="secondary"
-                                    Height="28"
-                                    Padding="10,0"
-                                    Margin="12,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Command="{Binding OpenTursoConsoleCommand}"
-                                    ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
-                                    AutomationProperties.Name="前往 Turso 控制台">
-                              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Text="前往 Turso"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource PrimaryBrush}" />
-                                <PathIcon Data="{StaticResource IconOpenExternal}"
-                                          Width="11" Height="11"
-                                          VerticalAlignment="Center"
-                                          Foreground="{DynamicResource PrimaryBrush}" />
-                              </StackPanel>
-                            </Button>
+                          </Border>
+
+                          <Grid ColumnDefinitions="*,14,120">
+                            <StackPanel Grid.Column="0" Spacing="6">
+                              <TextBlock Text="MySQL 主机地址" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <Border Height="38"
+                                      Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="8"
+                                      Padding="12,0">
+                                <TextBox x:Name="MysqlHostInput"
+                                         Classes="search-bare"
+                                         FontFamily="Menlo, Consolas, monospace"
+                                         FontSize="12.5"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding MysqlHost}"
+                                         Watermark="例如：127.0.0.1 或 mysql.example.com"
+                                         AutomationProperties.Name="MySQL 主机地址" />
+                              </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="6">
+                              <TextBlock Text="端口" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <Border Height="38"
+                                      Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="8"
+                                      Padding="12,0">
+                                <TextBox x:Name="MysqlPortInput"
+                                         Classes="search-bare"
+                                         FontFamily="Menlo, Consolas, monospace"
+                                         FontSize="12.5"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding MysqlPortText}"
+                                         Watermark="3306"
+                                         AutomationProperties.Name="MySQL 端口" />
+                              </Border>
+                            </StackPanel>
                           </Grid>
-                        </Border>
 
-                        <StackPanel Spacing="6">
-                          <TextBlock Text="数据库 URL / Endpoint" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                          <Border Height="38"
-                                  Background="{DynamicResource SurfaceContainerLowestBrush}"
-                                  BorderBrush="{DynamicResource OutlineVariantBrush}"
-                                  BorderThickness="1"
-                                  CornerRadius="8"
-                                  Padding="12,0">
-                            <TextBox x:Name="TursoUrlInput"
-                                     Classes="search-bare"
-                                     FontFamily="Menlo, Consolas, monospace"
-                                     FontSize="12.5"
-                                     VerticalAlignment="Center"
-                                     Text="{Binding TursoUrl}"
-                                     Watermark="例如：libsql://your-db-org.turso.io 或 https://..."
-                                     AutomationProperties.Name="数据库 URL" />
-                          </Border>
-                        </StackPanel>
+                          <Grid ColumnDefinitions="*,14,160">
+                            <StackPanel Grid.Column="0" Spacing="6">
+                              <TextBlock Text="数据库名称" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <Border Height="38"
+                                      Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="8"
+                                      Padding="12,0">
+                                <TextBox x:Name="MysqlDatabaseInput"
+                                         Classes="search-bare"
+                                         FontFamily="Menlo, Consolas, monospace"
+                                         FontSize="12.5"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding MysqlDatabase}"
+                                         Watermark="例如：web_history"
+                                         AutomationProperties.Name="MySQL 数据库名称" />
+                              </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="6">
+                              <TextBlock Text="SSL 模式" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <ComboBox Classes="pill-combo"
+                                        Height="38"
+                                        CornerRadius="8"
+                                        Padding="12,0"
+                                        HorizontalAlignment="Stretch"
+                                        ItemsSource="{Binding MysqlSslModeOptions}"
+                                        SelectedItem="{Binding MysqlSslMode}"
+                                        AutomationProperties.Name="MySQL SSL 模式" />
+                            </StackPanel>
+                          </Grid>
 
-                        <StackPanel Spacing="6">
-                          <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-                          <Border Height="38"
-                                  Background="{DynamicResource SurfaceContainerLowestBrush}"
-                                  BorderBrush="{DynamicResource OutlineVariantBrush}"
-                                  BorderThickness="1"
-                                  CornerRadius="8"
-                                  Padding="12,0,6,0">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <TextBox Grid.Column="0"
-                                       x:Name="TursoTokenInput"
-                                       Classes="search-bare"
-                                       FontSize="12.5"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding TursoToken}"
-                                       PasswordChar="•"
-                                       Watermark="粘贴数据库 Auth Token"
-                                       AutomationProperties.Name="Auth Token" />
-                              <controls:CopyIconButton Grid.Column="1"
-                                                       ButtonClasses="ghost"
-                                                       ButtonSize="28"
-                                                       IconSize="14"
-                                                       Margin="6,0,0,0"
-                                                       VerticalAlignment="Center"
-                                                       ToolTipText="复制 Auth Token"
-                                                       Command="{Binding CopyTursoTokenCommand}" />
-                            </Grid>
-                          </Border>
+                          <Grid ColumnDefinitions="*,14,*">
+                            <StackPanel Grid.Column="0" Spacing="6">
+                              <TextBlock Text="用户名" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <Border Height="38"
+                                      Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="8"
+                                      Padding="12,0">
+                                <TextBox x:Name="MysqlUsernameInput"
+                                         Classes="search-bare"
+                                         FontFamily="Menlo, Consolas, monospace"
+                                         FontSize="12.5"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding MysqlUsername}"
+                                         Watermark="例如：root"
+                                         AutomationProperties.Name="MySQL 用户名" />
+                              </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="6">
+                              <TextBlock Text="密码" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                              <Border Height="38"
+                                      Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="8"
+                                      Padding="12,0,6,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                  <TextBox Grid.Column="0"
+                                           x:Name="MysqlPasswordInput"
+                                           Classes="search-bare"
+                                           FontSize="12.5"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding MysqlPassword}"
+                                           PasswordChar="•"
+                                           Watermark="输入密码（存入系统钥匙串）"
+                                           AutomationProperties.Name="MySQL 密码" />
+                                  <controls:CopyIconButton Grid.Column="1"
+                                                           ButtonClasses="ghost"
+                                                           ButtonSize="28"
+                                                           IconSize="14"
+                                                           Margin="6,0,0,0"
+                                                           VerticalAlignment="Center"
+                                                           ToolTipText="复制 MySQL 密码"
+                                                           Command="{Binding CopyMysqlPasswordCommand}" />
+                                </Grid>
+                              </Border>
+                            </StackPanel>
+                          </Grid>
                         </StackPanel>
                       </StackPanel>
                     </Border>
@@ -2317,19 +2461,44 @@
                     </Border>
 
                     <!-- Actions -->
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <Button Classes="primary"
-                              Content="连接测试、建表并注册本机"
-                              Height="36"
-                              Padding="18,0"
-                              Command="{Binding TestAndInitializeCommand}"
-                              IsEnabled="{Binding !IsBusy}" />
-                      <Button Classes="secondary"
-                              Content="保存连接信息"
-                              Height="36"
-                              Padding="16,0"
-                              Command="{Binding SaveConnectionCommand}"
-                              IsEnabled="{Binding !IsBusy}" />
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Classes="storage-btn test"
+                                Command="{Binding TestConnectionOnlyCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                ToolTip.Tip="仅检测连接是否通畅，不保存配置、不切换数据源"
+                                AutomationProperties.Name="测试连接">
+                          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconBolt}" Width="14" Height="14" VerticalAlignment="Center" />
+                            <TextBlock Text="测试连接" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="storage-btn"
+                                Command="{Binding SaveConnectionCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                ToolTip.Tip="仅保存当前所选平台的连接信息，不切换当前生效数据源"
+                                AutomationProperties.Name="保存连接">
+                          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconSave}" Width="14" Height="14" VerticalAlignment="Center" />
+                            <TextBlock Text="保存连接" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                        <Button Classes="storage-primary"
+                                Command="{Binding TestAndInitializeCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                ToolTip.Tip="自动保存连接信息并验证，验证通过后建表、注册本机并切换为当前数据源"
+                                AutomationProperties.Name="切换数据源">
+                          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconSwapHorizontal}" Width="15" Height="15" VerticalAlignment="Center" />
+                            <TextBlock Text="切换" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                      <TextBlock Text="{Binding StorageActionHint}"
+                                 FontSize="11.5"
+                                 LineHeight="17"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                     </StackPanel>
 
                     <!-- Verification Log -->
@@ -2804,81 +2973,193 @@
               </ComboBox>
             </StackPanel>
 
-            <!-- Turso Console Quick Link -->
-            <Border Background="{DynamicResource SurfaceContainerLowBrush}"
-                    BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="12,9">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0"
-                           Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
-                           FontSize="11.5"
-                           LineHeight="17"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                <Button Grid.Column="1"
-                        Classes="secondary"
-                        Height="28"
-                        Padding="10,0"
-                        Margin="10,0,0,0"
-                        VerticalAlignment="Center"
-                        Command="{Binding OpenTursoConsoleCommand}"
-                        ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
-                        AutomationProperties.Name="弹窗前往 Turso 控制台">
-                  <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                    <TextBlock Text="前往 Turso"
-                               FontSize="11.5"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource PrimaryBrush}" />
-                    <PathIcon Data="{StaticResource IconOpenExternal}"
-                              Width="11" Height="11"
-                              VerticalAlignment="Center"
-                              Foreground="{DynamicResource PrimaryBrush}" />
-                  </StackPanel>
-                </Button>
-              </Grid>
-            </Border>
-
-            <!-- Turso URL -->
-            <StackPanel Spacing="6">
-              <TextBlock Text="Turso 数据库 URL" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-              <Border Height="38"
-                      Background="{DynamicResource SurfaceBrush}"
-                      BorderBrush="{DynamicResource OutlineVariantBrush}"
+            <!-- Turso Setup Fields -->
+            <StackPanel Spacing="14" IsVisible="{Binding IsTursoProviderSelected}">
+              <!-- Turso Console Quick Link -->
+              <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                      BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                       BorderThickness="1"
                       CornerRadius="8"
-                      Padding="12,0">
-                <TextBox Classes="search-bare"
-                         FontSize="13"
-                         VerticalAlignment="Center"
-                         Text="{Binding TursoUrl}"
-                         IsEnabled="{Binding !IsBusy}"
-                         Watermark="libsql://your-db-org.turso.io"
-                         AutomationProperties.Name="弹窗 Turso URL" />
+                      Padding="12,9">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0"
+                             Text="还没有 Turso 数据库？前往控制台免费创建数据库，获取 Database URL 与 Auth Token 后填入下方。"
+                             FontSize="11.5"
+                             LineHeight="17"
+                             TextWrapping="Wrap"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                  <Button Grid.Column="1"
+                          Classes="secondary"
+                          Height="28"
+                          Padding="10,0"
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Center"
+                          Command="{Binding OpenTursoConsoleCommand}"
+                          ToolTip.Tip="在浏览器中打开 Turso 控制台 (https://app.turso.tech/)"
+                          AutomationProperties.Name="弹窗前往 Turso 控制台">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                      <TextBlock Text="前往 Turso"
+                                 FontSize="11.5"
+                                 FontWeight="SemiBold"
+                                 VerticalAlignment="Center"
+                                 Foreground="{DynamicResource PrimaryBrush}" />
+                      <PathIcon Data="{StaticResource IconOpenExternal}"
+                                Width="11" Height="11"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource PrimaryBrush}" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
               </Border>
+
+              <!-- Turso URL -->
+              <StackPanel Spacing="6">
+                <TextBlock Text="Turso 数据库 URL" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                <Border Height="38"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource OutlineVariantBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,0">
+                  <TextBox Classes="search-bare"
+                           FontSize="13"
+                           VerticalAlignment="Center"
+                           Text="{Binding TursoUrl}"
+                           IsEnabled="{Binding !IsBusy}"
+                           Watermark="libsql://your-db-org.turso.io"
+                           AutomationProperties.Name="弹窗 Turso URL" />
+                </Border>
+              </StackPanel>
+
+              <!-- Auth Token -->
+              <StackPanel Spacing="6">
+                <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                <Border Height="38"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource OutlineVariantBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,0">
+                  <TextBox Classes="search-bare"
+                           FontSize="13"
+                           VerticalAlignment="Center"
+                           PasswordChar="•"
+                           Text="{Binding TursoToken}"
+                           IsEnabled="{Binding !IsBusy}"
+                           Watermark="粘贴 Turso Auth Token（将加密存入系统钥匙串）"
+                           AutomationProperties.Name="弹窗 Auth Token" />
+                </Border>
+              </StackPanel>
             </StackPanel>
 
-            <!-- Auth Token -->
-            <StackPanel Spacing="6">
-              <TextBlock Text="Auth Token" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
-              <Border Height="38"
-                      Background="{DynamicResource SurfaceBrush}"
-                      BorderBrush="{DynamicResource OutlineVariantBrush}"
-                      BorderThickness="1"
-                      CornerRadius="8"
-                      Padding="12,0">
-                <TextBox Classes="search-bare"
-                         FontSize="13"
-                         VerticalAlignment="Center"
-                         PasswordChar="•"
-                         Text="{Binding TursoToken}"
-                         IsEnabled="{Binding !IsBusy}"
-                         Watermark="粘贴 Turso Auth Token（将加密存入系统钥匙串）"
-                         AutomationProperties.Name="弹窗 Auth Token" />
-              </Border>
+            <!-- MySQL Setup Fields -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsMySqlProviderSelected}">
+              <Grid ColumnDefinitions="*,10,96">
+                <StackPanel Grid.Column="0" Spacing="6">
+                  <TextBlock Text="MySQL 主机" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <Border Height="38"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="12,0">
+                    <TextBox Classes="search-bare"
+                             FontSize="12.5"
+                             VerticalAlignment="Center"
+                             Text="{Binding MysqlHost}"
+                             IsEnabled="{Binding !IsBusy}"
+                             Watermark="127.0.0.1"
+                             AutomationProperties.Name="弹窗 MySQL 主机" />
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                  <TextBlock Text="端口" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <Border Height="38"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="10,0">
+                    <TextBox Classes="search-bare"
+                             FontSize="12.5"
+                             VerticalAlignment="Center"
+                             Text="{Binding MysqlPortText}"
+                             IsEnabled="{Binding !IsBusy}"
+                             Watermark="3306"
+                             AutomationProperties.Name="弹窗 MySQL 端口" />
+                  </Border>
+                </StackPanel>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,10,126">
+                <StackPanel Grid.Column="0" Spacing="6">
+                  <TextBlock Text="数据库名称" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <Border Height="38"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="12,0">
+                    <TextBox Classes="search-bare"
+                             FontSize="12.5"
+                             VerticalAlignment="Center"
+                             Text="{Binding MysqlDatabase}"
+                             IsEnabled="{Binding !IsBusy}"
+                             Watermark="web_history"
+                             AutomationProperties.Name="弹窗 MySQL 数据库" />
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                  <TextBlock Text="SSL 模式" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <ComboBox Classes="pill-combo"
+                            Height="38"
+                            CornerRadius="8"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding MysqlSslModeOptions}"
+                            SelectedItem="{Binding MysqlSslMode}"
+                            IsEnabled="{Binding !IsBusy}"
+                            AutomationProperties.Name="弹窗 MySQL SSL 模式" />
+                </StackPanel>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,10,*">
+                <StackPanel Grid.Column="0" Spacing="6">
+                  <TextBlock Text="用户名" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <Border Height="38"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="12,0">
+                    <TextBox Classes="search-bare"
+                             FontSize="12.5"
+                             VerticalAlignment="Center"
+                             Text="{Binding MysqlUsername}"
+                             IsEnabled="{Binding !IsBusy}"
+                             Watermark="root"
+                             AutomationProperties.Name="弹窗 MySQL 用户名" />
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                  <TextBlock Text="密码" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource OnSurfaceBrush}" />
+                  <Border Height="38"
+                          Background="{DynamicResource SurfaceBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="12,0">
+                    <TextBox Classes="search-bare"
+                             FontSize="12.5"
+                             VerticalAlignment="Center"
+                             PasswordChar="•"
+                             Text="{Binding MysqlPassword}"
+                             IsEnabled="{Binding !IsBusy}"
+                             Watermark="存入系统钥匙串"
+                             AutomationProperties.Name="弹窗 MySQL 密码" />
+                  </Border>
+                </StackPanel>
+              </Grid>
             </StackPanel>
 
             <!-- Device Name -->

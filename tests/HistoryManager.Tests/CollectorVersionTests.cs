@@ -158,8 +158,10 @@ public class CollectorVersionTests
     {
         public PendingBatch? Batch;
         public int Committed;
-        public Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default) { Batch = batch; return Task.CompletedTask; }
-        public Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default) => Task.FromResult(Batch);
+        public Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default) => EnqueueAsync(batch, null, ct);
+        public Task EnqueueAsync(PendingBatch batch, string? targetKey, CancellationToken ct = default) { Batch = batch; return Task.CompletedTask; }
+        public Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default) => PeekNextAsync(browser, profileId, null, ct);
+        public Task<PendingBatch?> PeekNextAsync(string browser, string profileId, string? targetKey, CancellationToken ct = default) => Task.FromResult(Batch);
         public Task MarkCommittedAsync(string batchId, CancellationToken ct = default) { Batch = null; Committed++; return Task.CompletedTask; }
         public Task<long> GetCurrentSizeBytesAsync(CancellationToken ct = default) => Task.FromResult(0L);
     }

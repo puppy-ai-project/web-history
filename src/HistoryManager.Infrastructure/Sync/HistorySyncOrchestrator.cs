@@ -4,6 +4,7 @@ using HistoryManager.Core.Models;
 using HistoryManager.Core.Rules;
 using HistoryManager.Infrastructure.Turso;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 
 namespace HistoryManager.Infrastructure.Sync;
 
@@ -52,26 +53,30 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
     private readonly IHistoryRepository _historyRepository;
     private readonly IPendingQueue _pendingQueue;
     private readonly ILogger<HistorySyncOrchestrator> _logger;
+    private readonly IConnectionSettingsStore? _settingsStore;
 
     public HistorySyncOrchestrator(
         IDeviceRepository deviceRepository,
         IHistoryRepository historyRepository,
         IPendingQueue pendingQueue,
-        ILogger<HistorySyncOrchestrator> logger)
+        ILogger<HistorySyncOrchestrator> logger,
+        IConnectionSettingsStore? settingsStore = null)
     {
         _deviceRepository = deviceRepository;
         _historyRepository = historyRepository;
         _pendingQueue = pendingQueue;
         _logger = logger;
+        _settingsStore = settingsStore;
     }
 
     // Only the serial automatic scan shares reads. Manual scans always read fresh state.
     private bool _isRound;
     private Device? _snapshot;
+    private string? _snapshotTargetKey;
     private long _readAt;
 
     public IHistorySyncOrchestrator CreateRound() =>
-        new HistorySyncOrchestrator(_deviceRepository, _historyRepository, _pendingQueue, _logger)
+        new HistorySyncOrchestrator(_deviceRepository, _historyRepository, _pendingQueue, _logger, _settingsStore)
         {
             _isRound = true,
             ProgressChanged = ProgressChanged
@@ -97,16 +102,26 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         }
 
         ct.ThrowIfCancellationRequested();
+        string? targetKey = null;
+        if (_settingsStore is not null)
+        {
+            var settings = await _settingsStore.LoadAsync(ct);
+            targetKey = StorageTargetKey.Compute(settings);
+        }
+
         var device = _snapshot;
         if (device is null || device.Id != deviceId || resetCheckpoint ||
+            !string.Equals(_snapshotTargetKey, targetKey, StringComparison.Ordinal) ||
             Environment.TickCount64 - _readAt >= 3000)
         {
             _snapshot = null;
+            _snapshotTargetKey = null;
             device = await _deviceRepository.GetAsync(deviceId, ct)
-                ?? throw new InvalidOperationException("请先在「连接与设置」中注册本机设备。");
+                ?? throw new InvalidOperationException("请先在「存储设置」中注册本机设备。");
             if (_isRound && !resetCheckpoint)
             {
                 _snapshot = device;
+                _snapshotTargetKey = targetKey;
                 _readAt = Environment.TickCount64;
             }
         }
@@ -138,16 +153,28 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         void Report(bool finished = false) { reported = true; ProgressChanged?.Invoke(new(profile.Browser, profile.ProfileId, isInitial, totalUploaded, finished, reachedTip, lastWarning, scanned, total)); }
         if (!isInitial) Report();
 
-        // 1. Drain any previously queued FIFO batches first
+        // 1. Drain any previously queued FIFO batches first (scoped to current storage target)
         while (true)
         {
-            var pending = await _pendingQueue.PeekNextAsync(profile.Browser, profile.ProfileId, ct);
+            if (await IsStorageTargetChangedAsync(targetKey, ct))
+            {
+                _snapshot = null;
+                _snapshotTargetKey = null;
+                return new ProfileSyncSummary(profile.Browser, profile.ProfileId, profile.DisplayName, totalUploaded, totalSkippedSynced, totalSkippedUnknown, lastVisitId, null);
+            }
+
+            var pending = await _pendingQueue.PeekNextAsync(profile.Browser, profile.ProfileId, targetKey, ct);
             if (pending is null)
                 break;
 
             if (!reported) Report();
             _snapshot = null;
-            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, ct);
+            if (await IsStorageTargetChangedAsync(targetKey, ct))
+            {
+                _snapshotTargetKey = null;
+                return new ProfileSyncSummary(profile.Browser, profile.ProfileId, profile.DisplayName, totalUploaded, totalSkippedSynced, totalSkippedUnknown, lastVisitId, null);
+            }
+            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, pending, targetKey, ct);
             await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
             totalUploaded += pending.Visits.Count;
             Report();
@@ -161,6 +188,12 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         for (var round = 0; round < maxBatchesPerRun; round++)
         {
             ct.ThrowIfCancellationRequested();
+            if (await IsStorageTargetChangedAsync(targetKey, ct))
+            {
+                _snapshot = null;
+                _snapshotTargetKey = null;
+                break;
+            }
 
             var collected = await collector.CollectIncrementalAsync(
                 deviceId,
@@ -211,10 +244,18 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 Visits: collected.LocalVisits.Select(v => v with { CollectorVersion = CollectorBuildVersion.Current }).ToArray(),
                 CreatedAtUtcUs: TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow));
 
-            await _pendingQueue.EnqueueAsync(batch, ct);
+            // 提交前再次确认数据源未发生切换，防止将旧数据源的水位与记录误写进新数据源
+            if (await IsStorageTargetChangedAsync(targetKey, ct))
+            {
+                _snapshot = null;
+                _snapshotTargetKey = null;
+                break;
+            }
+
+            await _pendingQueue.EnqueueAsync(batch, targetKey, ct);
 
             _snapshot = null;
-            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, batch, ct);
+            await CommitPendingBatchWithRetryAsync(deviceId, profile.DisplayName, batch, targetKey, ct);
             await _pendingQueue.MarkCommittedAsync(batch.BatchId, ct);
 
             totalUploaded += collected.LocalVisits.Count;
@@ -243,10 +284,21 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             lastWarning);
     }
 
+    private async Task<bool> IsStorageTargetChangedAsync(string? expectedTargetKey, CancellationToken ct)
+    {
+        if (_settingsStore is null || string.IsNullOrEmpty(expectedTargetKey))
+            return false;
+
+        var current = await _settingsStore.LoadAsync(ct);
+        var currentKey = StorageTargetKey.Compute(current);
+        return !string.Equals(currentKey, expectedTargetKey, StringComparison.Ordinal);
+    }
+
     private async Task CommitPendingBatchWithRetryAsync(
         string deviceId,
         string displayName,
         PendingBatch batch,
+        string? expectedTargetKey,
         CancellationToken ct)
     {
         const int maxAttempts = 4;
@@ -254,6 +306,11 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
+            if (await IsStorageTargetChangedAsync(expectedTargetKey, ct))
+            {
+                throw new OperationCanceledException("数据源已切换，中止旧数据源批次提交。");
+            }
+
             try
             {
                 var state = new CollectorProfileState(
@@ -287,6 +344,14 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                     (baseDelayMs * Math.Pow(2, attempt - 1)) + Random.Shared.Next(50, 250));
                 _logger.LogWarning("Transient Turso error ({Kind}), retrying in {DelayMs}ms (attempt {Attempt}/{Max}).",
                     ex.Kind, (int)delay.TotalMilliseconds, attempt, maxAttempts);
+                await Task.Delay(delay, ct);
+            }
+            catch (MySqlException ex) when (attempt < maxAttempts && ex.IsTransient)
+            {
+                var delay = TimeSpan.FromMilliseconds(
+                    (baseDelayMs * Math.Pow(2, attempt - 1)) + Random.Shared.Next(50, 250));
+                _logger.LogWarning("Transient MySQL error ({ErrorCode}), retrying in {DelayMs}ms (attempt {Attempt}/{Max}).",
+                    ex.ErrorCode, (int)delay.TotalMilliseconds, attempt, maxAttempts);
                 await Task.Delay(delay, ct);
             }
         }

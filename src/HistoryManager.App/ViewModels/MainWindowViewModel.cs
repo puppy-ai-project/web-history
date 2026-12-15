@@ -10,6 +10,7 @@ using HistoryManager.Core.Interfaces;
 using HistoryManager.Core.Models;
 using HistoryManager.Core.Rules;
 using HistoryManager.Infrastructure.Export;
+using HistoryManager.Infrastructure.MySql;
 using HistoryManager.Infrastructure.Settings;
 using HistoryManager.Infrastructure.Sync;
 using HistoryManager.Infrastructure.Turso;
@@ -702,6 +703,32 @@ public partial class MainWindowViewModel : ObservableObject
     private string _tursoToken = string.Empty;
 
     [ObservableProperty]
+    private string _mysqlHost = string.Empty;
+
+    [ObservableProperty]
+    private string _mysqlPortText = "3306";
+
+    [ObservableProperty]
+    private string _mysqlDatabase = string.Empty;
+
+    [ObservableProperty]
+    private string _mysqlUsername = string.Empty;
+
+    [ObservableProperty]
+    private string _mysqlPassword = string.Empty;
+
+    [ObservableProperty]
+    private string _mysqlSslMode = "Preferred";
+
+    partial void OnTursoUrlChanged(string value) => NotifyStorageActionStateChanged();
+    partial void OnMysqlHostChanged(string value) => NotifyStorageActionStateChanged();
+    partial void OnMysqlPortTextChanged(string value) => NotifyStorageActionStateChanged();
+    partial void OnMysqlDatabaseChanged(string value) => NotifyStorageActionStateChanged();
+    partial void OnMysqlUsernameChanged(string value) => NotifyStorageActionStateChanged();
+
+    public IReadOnlyList<string> MysqlSslModeOptions { get; } = ["Preferred", "Required", "None"];
+
+    [ObservableProperty]
     private string _currentDeviceId = string.Empty;
 
     [ObservableProperty]
@@ -882,11 +909,80 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private ICloudStorageProvider? _selectedCloudProvider;
 
+    [ObservableProperty]
+    private string _activeCloudProviderId = StorageTargetKey.TursoProviderId;
+
+    private string? _activeStorageTargetKey;
+
     public IReadOnlyList<ICloudStorageProvider> AvailableCloudProviders => _cloudProviders.Providers;
 
+    public bool IsMySqlProviderSelected =>
+        StorageTargetKey.NormalizeProviderId(SelectedCloudProvider?.ProviderId) == StorageTargetKey.MySqlProviderId;
+
+    public bool IsTursoProviderSelected => !IsMySqlProviderSelected;
+
+    public string ActiveCloudProviderDisplayName =>
+        _cloudProviders.GetProvider(ActiveCloudProviderId).DisplayName;
+
     public string ConnectionBadgeLabel => IsConnected
-        ? $"已连接 · {SelectedCloudProvider?.DisplayName ?? "云端"}"
+        ? $"已连接 · {ActiveCloudProviderDisplayName}"
         : "未连接";
+
+    public bool IsSwitchingStorageTarget =>
+        IsConnected && IsSelectedStorageDifferentFromActive();
+
+    public string StorageActionHint => IsSwitchingStorageTarget
+        ? $"当前生效数据源：{ActiveCloudProviderDisplayName}。点击「切换」并输入 1 确认后，将自动保存连接信息、验证连接、初始化表并切换到 {SelectedCloudProvider?.DisplayName ?? "目标数据源"}。"
+        : $"当前生效数据源：{ActiveCloudProviderDisplayName}。「测试连接」仅检测连通性；「保存连接」仅保存表单参数；「切换」会自动保存、验证并切换/应用为当前数据源。";
+
+    private string? ComputeEditedStorageTargetKey(string? providerId)
+    {
+        var normalized = StorageTargetKey.NormalizeProviderId(providerId);
+        if (normalized == StorageTargetKey.MySqlProviderId)
+        {
+            var port = int.TryParse(MysqlPortText?.Trim(), out var parsed) && parsed is > 0 and <= 65535 ? parsed : 3306;
+            return StorageTargetKey.Compute(new ConnectionSettings(
+                TursoUrl: null,
+                CloudProviderId: StorageTargetKey.MySqlProviderId,
+                MysqlHost: MysqlHost,
+                MysqlPort: port,
+                MysqlDatabase: MysqlDatabase,
+                MysqlUsername: MysqlUsername,
+                MysqlSslMode: MysqlSslMode));
+        }
+
+        return StorageTargetKey.Compute(new ConnectionSettings(
+            TursoUrl: TursoUrl,
+            CloudProviderId: StorageTargetKey.TursoProviderId));
+    }
+
+    private bool IsSelectedStorageDifferentFromActive()
+    {
+        var selectedProviderId = StorageTargetKey.NormalizeProviderId(SelectedCloudProvider?.ProviderId);
+        var activeProviderId = StorageTargetKey.NormalizeProviderId(ActiveCloudProviderId);
+        if (!string.Equals(selectedProviderId, activeProviderId, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var editedKey = ComputeEditedStorageTargetKey(selectedProviderId);
+        if (!string.IsNullOrWhiteSpace(_activeStorageTargetKey) &&
+            !string.IsNullOrWhiteSpace(editedKey) &&
+            !string.Equals(editedKey, _activeStorageTargetKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private void NotifyStorageActionStateChanged()
+    {
+        OnPropertyChanged(nameof(ActiveCloudProviderDisplayName));
+        OnPropertyChanged(nameof(ConnectionBadgeLabel));
+        OnPropertyChanged(nameof(IsSwitchingStorageTarget));
+        OnPropertyChanged(nameof(StorageActionHint));
+    }
+
+    partial void OnActiveCloudProviderIdChanged(string value) => NotifyStorageActionStateChanged();
     public bool IsHistoryEmpty => HistoryItems.Count == 0;
     public bool IsHistoryLoading => IsSearching || _initialConnectionLoading;
     public bool ShowHistoryEmpty => IsHistoryEmpty && !IsHistoryLoading;
@@ -962,7 +1058,11 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     partial void OnSelectedCloudProviderChanged(ICloudStorageProvider? value)
-        => OnPropertyChanged(nameof(ConnectionBadgeLabel));
+    {
+        OnPropertyChanged(nameof(IsMySqlProviderSelected));
+        OnPropertyChanged(nameof(IsTursoProviderSelected));
+        NotifyStorageActionStateChanged();
+    }
 
     private bool _suppressAgentPauseSync;
     partial void OnIsBackgroundPausedChanged(bool value)
@@ -1454,7 +1554,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task SelectHistoryTabAsync(CancellationToken ct)
     {
         SelectedNavIndex = 3;
-        if ((!_historyState.Loaded || _historyState.Dirty) && !_historyState.Searching && !string.IsNullOrWhiteSpace(TursoUrl))
+        if ((!_historyState.Loaded || _historyState.Dirty) && !_historyState.Searching && HasActiveStorageConfiguration())
         {
             await LoadHistoryAsync(reset: true, ct);
         }
@@ -1526,6 +1626,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
         CopyTextRequested?.Invoke(TursoToken.Trim());
         ShowToast("已复制 Auth Token。");
+    }
+
+    [RelayCommand]
+    private void CopyMysqlPassword()
+    {
+        if (string.IsNullOrWhiteSpace(MysqlPassword))
+        {
+            ShowToast("MySQL 密码为空，无法复制。");
+            return;
+        }
+        CopyTextRequested?.Invoke(MysqlPassword);
+        ShowToast("已复制 MySQL 密码。");
     }
 
     [RelayCommand]
@@ -1682,7 +1794,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadHistoryAsync(bool reset, CancellationToken ct, Task? devicesReady = null)
     {
-        if (string.IsNullOrWhiteSpace(TursoUrl))
+        if (!HasActiveStorageConfiguration())
         {
             StatusMessage = "请先在「存储设置」中配置云端连接。";
             return;
@@ -1915,7 +2027,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsConnectedChanged(bool value)
     {
-        OnPropertyChanged(nameof(ConnectionBadgeLabel));
+        NotifyStorageActionStateChanged();
         OnPropertyChanged(nameof(CanFilterHistory));
         OnPropertyChanged(nameof(CanExecuteHistorySearch));
     }
@@ -1996,7 +2108,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task SelectDevicesTabAsync(CancellationToken ct)
     {
         SelectedNavIndex = 1;
-        if (IsConnected && !string.IsNullOrWhiteSpace(TursoUrl))
+        if (IsConnected && HasActiveStorageConfiguration())
         {
             await RefreshDevicesCoreAsync(silent: true, ct);
         }
@@ -2402,20 +2514,48 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 TursoUrl = settings.TursoUrl;
             }
+            if (!string.IsNullOrWhiteSpace(settings.MysqlHost))
+            {
+                MysqlHost = settings.MysqlHost;
+            }
+            MysqlPortText = (settings.MysqlPort is > 0 and <= 65535 ? settings.MysqlPort : 3306).ToString();
+            if (!string.IsNullOrWhiteSpace(settings.MysqlDatabase))
+            {
+                MysqlDatabase = settings.MysqlDatabase;
+            }
+            if (!string.IsNullOrWhiteSpace(settings.MysqlUsername))
+            {
+                MysqlUsername = settings.MysqlUsername;
+            }
+            MysqlSslMode = string.IsNullOrWhiteSpace(settings.MysqlSslMode) ? "Preferred" : settings.MysqlSslMode;
 
             var savedToken = await _credentialStore.GetSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, ct);
             if (!string.IsNullOrWhiteSpace(savedToken))
             {
                 TursoToken = savedToken;
             }
+            var savedMysqlPwd = await _credentialStore.GetSecretAsync(MySqlConnectionStringHelper.MysqlPasswordSecretKey, ct);
+            if (!string.IsNullOrEmpty(savedMysqlPwd))
+            {
+                MysqlPassword = savedMysqlPwd;
+            }
 
             var (deviceId, deviceName) = await _identityService.GetOrCreateLocalIdentityAsync(ct: ct);
             CurrentDeviceId = deviceId;
             CurrentDeviceName = deviceName;
 
-            if (!string.IsNullOrWhiteSpace(TursoUrl) && !string.IsNullOrWhiteSpace(TursoToken))
+            var activeProvider = _cloudProviders.GetProvider(settings.CloudProviderId);
+            ActiveCloudProviderId = StorageTargetKey.NormalizeProviderId(activeProvider.ProviderId);
+            _activeStorageTargetKey = StorageTargetKey.Compute(settings);
+            NotifyStorageActionStateChanged();
+
+            var canAutoConnect = StorageTargetKey.NormalizeProviderId(activeProvider.ProviderId) == StorageTargetKey.MySqlProviderId
+                ? HasActiveStorageConfiguration()
+                : !string.IsNullOrWhiteSpace(TursoUrl) && !string.IsNullOrWhiteSpace(TursoToken);
+
+            if (canAutoConnect)
             {
-                StatusMessage = "正在自动连接 Turso 并初始化...";
+                StatusMessage = $"正在自动连接 {activeProvider.DisplayName} 并初始化...";
                 try
                 {
                     await _historyRepository.InitializeSchemaAsync(ct);
@@ -2425,7 +2565,7 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     IsConnected = false;
                     IsStorageSetupError = true;
-                    StorageSetupModalError = $"无法连接到云端存储：{connEx.Message}";
+                    StorageSetupModalError = $"无法连接到 {activeProvider.DisplayName}：{connEx.Message}";
                     IsStorageSetupModalVisible = true;
                     StatusMessage = $"自动连接失败，请检查配置：{connEx.Message}";
                 }
@@ -2434,9 +2574,11 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 IsConnected = false;
                 IsStorageSetupError = false;
-                StorageSetupModalError = "尚未配置云端存储，请填写 Turso URL 与 Auth Token 后连接。";
+                StorageSetupModalError = StorageTargetKey.NormalizeProviderId(activeProvider.ProviderId) == StorageTargetKey.MySqlProviderId
+                    ? "尚未配置 MySQL 存储，请填写主机、端口、数据库与用户名后连接。"
+                    : "尚未配置云端存储，请填写 Turso URL 与 Auth Token 后连接。";
                 IsStorageSetupModalVisible = true;
-                StatusMessage = "请先填写 Turso URL 和 Auth Token 完成连接。";
+                StatusMessage = "请先完成存储配置并连接。";
             }
         }
         catch (Exception ex)
@@ -2453,6 +2595,153 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private bool HasActiveStorageConfiguration()
+    {
+        if (StorageTargetKey.NormalizeProviderId(ActiveCloudProviderId) == StorageTargetKey.MySqlProviderId)
+        {
+            return !string.IsNullOrWhiteSpace(MysqlHost)
+                && !string.IsNullOrWhiteSpace(MysqlDatabase)
+                && !string.IsNullOrWhiteSpace(MysqlUsername);
+        }
+
+        return !string.IsNullOrWhiteSpace(TursoUrl);
+    }
+
+    private int ParseMysqlPort()
+    {
+        if (!int.TryParse(MysqlPortText?.Trim(), out var port) || port is <= 0 or > 65535)
+            throw new ArgumentException("MySQL 端口必须是 1 到 65535 之间的整数。");
+        return port;
+    }
+
+    private (CloudConnectionProfile Profile, string NormalizedDisplay) BuildConnectionProfile(ICloudStorageProvider provider)
+    {
+        if (StorageTargetKey.NormalizeProviderId(provider.ProviderId) == StorageTargetKey.MySqlProviderId)
+        {
+            var port = ParseMysqlPort();
+            var cfg = MySqlConnectionStringHelper.ValidateAndNormalize(new MySqlConnectionConfig(
+                MysqlHost,
+                port,
+                MysqlDatabase,
+                MysqlUsername,
+                MysqlSslMode));
+            var endpointJson = MySqlConnectionStringHelper.SerializeEndpoint(cfg);
+            var display = provider.NormalizeEndpoint(endpointJson);
+            return (new CloudConnectionProfile(provider.ProviderId, endpointJson, MysqlPassword), display);
+        }
+
+        var normalizedEndpoint = provider.NormalizeEndpoint(TursoUrl);
+        if (string.IsNullOrWhiteSpace(TursoToken))
+            throw new ArgumentException("Auth Token 不能为空。");
+        return (new CloudConnectionProfile(provider.ProviderId, TursoUrl.Trim(), TursoToken.Trim()), normalizedEndpoint);
+    }
+
+    private async Task<ConnectionSettings> SaveStorageSettingsAsync(
+        ICloudStorageProvider provider,
+        bool activateProvider,
+        CancellationToken ct,
+        bool notifyAgent = true)
+    {
+        var existing = await _settingsStore.LoadAsync(ct);
+        var normalizedProviderId = StorageTargetKey.NormalizeProviderId(provider.ProviderId);
+        var targetProviderId = activateProvider
+            ? normalizedProviderId
+            : StorageTargetKey.NormalizeProviderId(existing.CloudProviderId);
+
+        ConnectionSettings updated;
+        if (normalizedProviderId == StorageTargetKey.MySqlProviderId)
+        {
+            var port = ParseMysqlPort();
+            var cfg = MySqlConnectionStringHelper.ValidateAndNormalize(new MySqlConnectionConfig(
+                MysqlHost,
+                port,
+                MysqlDatabase,
+                MysqlUsername,
+                MysqlSslMode));
+            updated = existing with
+            {
+                CloudProviderId = targetProviderId,
+                MysqlHost = cfg.Host,
+                MysqlPort = cfg.Port,
+                MysqlDatabase = cfg.Database,
+                MysqlUsername = cfg.Username,
+                MysqlSslMode = cfg.SslMode
+            };
+            await _settingsStore.SaveAsync(updated, ct);
+            if (string.IsNullOrEmpty(MysqlPassword))
+                await _credentialStore.DeleteSecretAsync(MySqlConnectionStringHelper.MysqlPasswordSecretKey, ct);
+            else
+                await _credentialStore.SaveSecretAsync(MySqlConnectionStringHelper.MysqlPasswordSecretKey, MysqlPassword, ct);
+        }
+        else
+        {
+            updated = existing with
+            {
+                TursoUrl = TursoUrl.Trim(),
+                CloudProviderId = targetProviderId
+            };
+            await _settingsStore.SaveAsync(updated, ct);
+            await _credentialStore.SaveSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, TursoToken.Trim(), ct);
+        }
+
+        if (activateProvider)
+        {
+            ActiveCloudProviderId = normalizedProviderId;
+            _activeStorageTargetKey = StorageTargetKey.Compute(updated);
+            NotifyStorageActionStateChanged();
+            if (notifyAgent)
+            {
+                // 通知后台同步进程立刻感知数据源切换并按新数据源水位重新开始采集
+                _ = HeadlessSyncAgentHost.SendControlAsync(new("reload-storage"), CancellationToken.None);
+            }
+        }
+        else if (string.Equals(normalizedProviderId, targetProviderId, StringComparison.OrdinalIgnoreCase))
+        {
+            // 修改的是当前已生效数据源的凭据/连接参数，刷新目标键并通知后台重载
+            _activeStorageTargetKey = StorageTargetKey.Compute(updated);
+            NotifyStorageActionStateChanged();
+            if (notifyAgent)
+            {
+                _ = HeadlessSyncAgentHost.SendControlAsync(new("reload-storage"), CancellationToken.None);
+            }
+        }
+
+        return updated;
+    }
+
+    [RelayCommand]
+    private async Task TestConnectionOnlyAsync(CancellationToken ct)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        var logs = new List<string>();
+        try
+        {
+            var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
+            logs.Add($"[测试连接] 正在校验并测试 {provider.DisplayName} 连接...");
+            VerificationLog = string.Join(Environment.NewLine, logs);
+
+            var (profile, normalizedDisplay) = BuildConnectionProfile(provider);
+            logs.Add($"           Endpoint: {normalizedDisplay}");
+            VerificationLog = string.Join(Environment.NewLine, logs);
+
+            await provider.TestConnectionAsync(profile, ct);
+            logs.Add($"[成功] {provider.DisplayName} 连接正常（未保存配置、未切换数据源）。");
+            VerificationLog = string.Join(Environment.NewLine, logs);
+            StatusMessage = $"{provider.DisplayName} 连接测试成功！";
+        }
+        catch (Exception ex)
+        {
+            logs.Add($"[失败] {ex.Message}");
+            VerificationLog = string.Join(Environment.NewLine, logs);
+            StatusMessage = $"连接测试失败：{ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand]
     private async Task SaveConnectionAsync(CancellationToken ct)
     {
@@ -2461,18 +2750,24 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
-            var normalizedEndpoint = provider.NormalizeEndpoint(TursoUrl);
-            if (string.IsNullOrWhiteSpace(TursoToken))
-                throw new ArgumentException("Auth Token 不能为空。");
+            var (_, normalizedDisplay) = BuildConnectionProfile(provider);
+            var saved = await SaveStorageSettingsAsync(provider, activateProvider: false, ct);
+            var activeDisplay = _cloudProviders.GetProvider(saved.CloudProviderId).DisplayName;
+            var editingDifferent = !string.Equals(
+                StorageTargetKey.NormalizeProviderId(provider.ProviderId),
+                StorageTargetKey.NormalizeProviderId(saved.CloudProviderId),
+                StringComparison.OrdinalIgnoreCase);
 
-            var existing = await _settingsStore.LoadAsync(ct);
-            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim(), CloudProviderId = provider.ProviderId }, ct);
-            await _credentialStore.SaveSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, TursoToken.Trim(), ct);
-
-            StatusMessage = $"连接信息已保存（{provider.DisplayName}，Token 已存入系统安全存储）。";
+            VerificationLog = editingDifferent
+                ? $"[保存连接] 已保存 {provider.DisplayName} 连接配置。\n           Endpoint: {normalizedDisplay}\n           当前生效数据源仍为 {activeDisplay}，如需切换请点击「切换」。"
+                : $"[保存连接] 已保存 {provider.DisplayName} 连接配置，凭据已存入系统钥匙串。\n           Endpoint: {normalizedDisplay}";
+            StatusMessage = editingDifferent
+                ? $"已保存 {provider.DisplayName} 配置（未切换，当前仍使用 {activeDisplay}）。"
+                : $"已保存 {provider.DisplayName} 连接配置，凭据已存入系统安全存储。";
         }
         catch (Exception ex)
         {
+            VerificationLog = $"[保存失败] {ex.Message}";
             StatusMessage = $"保存失败：{ex.Message}";
         }
         finally
@@ -2485,38 +2780,101 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task TestAndInitializeAsync(CancellationToken ct)
     {
         if (IsBusy) return;
+        var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
+
+        string normalizedDisplay;
+        try
+        {
+            (_, normalizedDisplay) = BuildConnectionProfile(provider);
+        }
+        catch (Exception ex)
+        {
+            VerificationLog = $"[错误] {ex.Message}";
+            StatusMessage = $"配置校验失败：{ex.Message}";
+            if (IsStorageSetupModalVisible || !IsConnected)
+            {
+                IsStorageSetupError = true;
+                StorageSetupModalError = $"配置校验失败：{ex.Message}";
+            }
+            return;
+        }
+
+        var isSwitching = !IsStorageSetupModalVisible && IsConnected && IsSelectedStorageDifferentFromActive();
+        if (isSwitching)
+        {
+            RequestConfirm(
+                title: "确认切换数据源",
+                message: $"当前正在使用「{ActiveCloudProviderDisplayName}」，即将切换为「{provider.DisplayName}」（{normalizedDisplay}）。\n\n确认后将自动保存连接信息、验证连接、初始化数据表、注册本机设备，并通知后台同步服务按新数据源的独立水位重新采集。",
+                confirmLabel: "确认切换",
+                expectedInput: "1",
+                inputPrompt: "请输入 1 以确认切换数据源：",
+                inputWatermark: "输入 1 确认",
+                onConfirm: _ => ExecuteTestAndActivateAsync(provider, isSwitching: true, CancellationToken.None));
+            return;
+        }
+
+        await ExecuteTestAndActivateAsync(provider, isSwitching: false, ct);
+    }
+
+    private async Task ExecuteTestAndActivateAsync(ICloudStorageProvider provider, bool isSwitching, CancellationToken ct)
+    {
+        if (IsBusy) return;
         IsBusy = true;
         var logs = new List<string>();
         try
         {
-            var provider = SelectedCloudProvider ?? _cloudProviders.GetProvider(null);
-            logs.Add($"[1/3] 校验并保存 {provider.DisplayName} 连接信息...");
-            var normalizedEndpoint = provider.NormalizeEndpoint(TursoUrl);
-            if (string.IsNullOrWhiteSpace(TursoToken))
-                throw new ArgumentException("Auth Token 不能为空。");
+            var (profile, normalizedDisplay) = BuildConnectionProfile(provider);
 
-            var profile = new CloudConnectionProfile(provider.ProviderId, TursoUrl.Trim(), TursoToken.Trim());
+            logs.Add($"[1/4] 自动保存 {provider.DisplayName} 连接信息...");
+            logs.Add($"      Endpoint: {normalizedDisplay}");
+            VerificationLog = string.Join(Environment.NewLine, logs);
+            // 先保存目标平台连接参数（暂不修改生效数据源），避免连接验证失败导致旧数据源受损
+            await SaveStorageSettingsAsync(provider, activateProvider: false, ct);
+
+            logs.Add($"[2/4] 验证 {provider.DisplayName} 连接...");
+            VerificationLog = string.Join(Environment.NewLine, logs);
             await provider.TestConnectionAsync(profile, ct);
-
-            var existing = await _settingsStore.LoadAsync(ct);
-            await _settingsStore.SaveAsync(existing with { TursoUrl = TursoUrl.Trim(), CloudProviderId = provider.ProviderId }, ct);
-            await _credentialStore.SaveSecretAsync(SavedTursoConnectionProvider.TursoTokenSecretKey, TursoToken.Trim(), ct);
-            logs.Add($"      Endpoint: {normalizedEndpoint}");
+            logs.Add("      连接验证通过。");
             VerificationLog = string.Join(Environment.NewLine, logs);
 
-            logs.Add("[2/3] 幂等初始化核心表 (devices / visits)...");
+            logs.Add("[3/4] 幂等初始化核心表 (devices / visits / favorites)...");
             VerificationLog = string.Join(Environment.NewLine, logs);
             await provider.InitializeSchemaAsync(profile, ct);
-            logs.Add("      核心表与部分索引已就绪。");
+            logs.Add("      核心表与索引已就绪。");
             VerificationLog = string.Join(Environment.NewLine, logs);
 
-            logs.Add("[3/3] 注册 / 更新本机设备记录...");
+            logs.Add($"[4/4] 停止旧数据源采集、切换为 {provider.DisplayName} 并注册本机设备...");
             VerificationLog = string.Join(Environment.NewLine, logs);
-            var registered = await _identityService.RegisterCurrentDeviceAsync(CurrentDeviceName, ct);
-            CurrentDeviceId = registered.Id;
-            CurrentDeviceName = registered.Name;
-            logs.Add($"      本机已注册：{registered.Name} ({registered.Id})");
-            VerificationLog = string.Join(Environment.NewLine, logs);
+            // 先让后台进程同步停稳旧数据源采集并清理旧进度，再切换生效数据源，杜绝旧水位串写入新库
+            await HeadlessSyncAgentHost.SendControlAsync(new("prepare-switch"), ct);
+            var switchHeld = true;
+            try
+            {
+                await SaveStorageSettingsAsync(provider, activateProvider: true, ct, notifyAgent: false);
+                var registered = await _identityService.RegisterCurrentDeviceAsync(CurrentDeviceName, ct);
+                CurrentDeviceId = registered.Id;
+                CurrentDeviceName = registered.Name;
+                logs.Add($"      本机已注册：{registered.Name} ({registered.Id})");
+                logs.Add($"      已切换至 {provider.DisplayName}，后台同步服务已按新水位重新启动。");
+                VerificationLog = string.Join(Environment.NewLine, logs);
+            }
+            finally
+            {
+                if (switchHeld)
+                {
+                    // 无论成功还是失败，都解除后台暂停锁并通知按当前生效配置重新加载
+                    _ = HeadlessSyncAgentHost.SendControlAsync(new("reload-storage"), CancellationToken.None);
+                }
+            }
+
+            if (isSwitching)
+            {
+                InvalidateHistoryState(_historyState);
+                InvalidateHistoryState(_trashState);
+                _favoritesDirty = true;
+                _favoritesLoaded = false;
+                HistorySyncProgress = string.Empty;
+            }
 
             IsConnected = true;
             var wasSetupModalOpen = IsStorageSetupModalVisible;
@@ -2525,9 +2883,11 @@ public partial class MainWindowViewModel : ObservableObject
             IsStorageSetupError = false;
             BackgroundStatus = HeadlessSyncAgentHost.IsAgentRunning() ? "后台服务已启动" : "后台服务未运行";
 #if DEBUG
-                    if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
+            if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
 #endif
-            StatusMessage = "连接测试、建表与本机设备注册均已成功！";
+            StatusMessage = isSwitching
+                ? $"已切换至 {provider.DisplayName}，后台服务已按新数据源独立水位重新开始采集！"
+                : $"连接验证、建表与本机设备注册均已成功（{provider.DisplayName}）！";
 
             if (wasSetupModalOpen)
             {

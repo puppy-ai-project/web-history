@@ -88,7 +88,12 @@ public sealed record ConnectionSettings(
     bool IsWindowMaximized = false,
     bool? LaunchAtLogin = null,
     bool HistoryFilterExpanded = true,
-    bool FavoritesFilterExpanded = true);
+    bool FavoritesFilterExpanded = true,
+    string? MysqlHost = null,
+    int MysqlPort = 3306,
+    string? MysqlDatabase = null,
+    string? MysqlUsername = null,
+    string MysqlSslMode = "Preferred");
 
 public interface IConnectionSettingsStore
 {
@@ -98,8 +103,10 @@ public interface IConnectionSettingsStore
 
 public interface IPendingQueue
 {
-    Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default);
-    Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default);
+    Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default) => EnqueueAsync(batch, null, ct);
+    Task EnqueueAsync(PendingBatch batch, string? targetKey, CancellationToken ct = default);
+    Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default) => PeekNextAsync(browser, profileId, null, ct);
+    Task<PendingBatch?> PeekNextAsync(string browser, string profileId, string? targetKey, CancellationToken ct = default);
     Task MarkCommittedAsync(string batchId, CancellationToken ct = default);
     Task<long> GetCurrentSizeBytesAsync(CancellationToken ct = default);
 }

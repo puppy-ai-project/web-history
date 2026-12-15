@@ -5,6 +5,7 @@ using HistoryManager.Core.Rules;
 using HistoryManager.Infrastructure.Settings;
 using HistoryManager.Infrastructure.Sync;
 using Microsoft.Extensions.Logging;
+using MySqlConnector;
 
 namespace HistoryManager.App.Services;
 
@@ -337,6 +338,10 @@ public sealed class BackgroundCollectionService : IBackgroundCollectionService
         HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.Network } => "无法连接云端，请检查网络；后台会继续重试。",
         HistoryManager.Infrastructure.Turso.TursoException { Kind: HistoryManager.Infrastructure.Turso.TursoErrorKind.SqlError } => "云端数据库查询失败，请检查数据库结构；后台会继续重试。",
         HistoryManager.Infrastructure.Turso.TursoException t => $"云端连接或采集失败（{t.Kind}），后台会继续重试。",
+        MySqlException { ErrorCode: MySqlErrorCode.AccessDenied } => "MySQL 用户名或密码错误，请检查存储设置；后台会继续重试。",
+        MySqlException { ErrorCode: MySqlErrorCode.UnknownDatabase } => "MySQL 数据库不存在，请检查存储设置；后台会继续重试。",
+        MySqlException { ErrorCode: MySqlErrorCode.UnableToConnectToHost } => "无法连接 MySQL 服务器，请检查主机、端口与网络；后台会继续重试。",
+        MySqlException m => $"MySQL 连接或查询失败（{m.ErrorCode}），后台会继续重试。",
         UnauthorizedAccessException => "浏览器历史读取权限不足，后台会继续重试。",
         OperationCanceledException or TimeoutException => "采集或连接超时，后台会继续重试。",
         IOException => "读取浏览器数据或网络连接失败，后台会继续重试。",

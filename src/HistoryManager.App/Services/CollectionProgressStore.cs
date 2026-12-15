@@ -63,6 +63,15 @@ public sealed class CollectionProgressStore
         Write(entries);
     }
 
+    public void Clear()
+    {
+        _runCounts.Clear();
+        _runScanned.Clear();
+        try { if (File.Exists(_path)) File.Delete(_path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
     private void Write(List<Entry> entries)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);

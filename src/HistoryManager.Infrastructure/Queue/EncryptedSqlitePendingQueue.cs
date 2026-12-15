@@ -48,7 +48,10 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
         return Path.Combine(appData, "HistoryManager", "pending_queue.db");
     }
 
-    public async Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default)
+    public Task EnqueueAsync(PendingBatch batch, CancellationToken ct = default)
+        => EnqueueAsync(batch, null, ct);
+
+    public async Task EnqueueAsync(PendingBatch batch, string? targetKey, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(batch);
         await EnsureInitializedAsync(ct);
@@ -68,10 +71,11 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO pending_batches (batch_id, browser, profile_id, created_at, nonce, tag, payload)
-            VALUES ($batchId, $browser, $profileId, $createdAt, $nonce, $tag, $payload)
+            INSERT INTO pending_batches (batch_id, target_key, browser, profile_id, created_at, nonce, tag, payload)
+            VALUES ($batchId, $targetKey, $browser, $profileId, $createdAt, $nonce, $tag, $payload)
             """;
         cmd.Parameters.AddWithValue("$batchId", batch.BatchId);
+        cmd.Parameters.AddWithValue("$targetKey", targetKey ?? string.Empty);
         cmd.Parameters.AddWithValue("$browser", batch.Browser);
         cmd.Parameters.AddWithValue("$profileId", batch.ProfileId);
         cmd.Parameters.AddWithValue("$createdAt", batch.CreatedAtUtcUs);
@@ -81,7 +85,10 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    public async Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default)
+    public Task<PendingBatch?> PeekNextAsync(string browser, string profileId, CancellationToken ct = default)
+        => PeekNextAsync(browser, profileId, null, ct);
+
+    public async Task<PendingBatch?> PeekNextAsync(string browser, string profileId, string? targetKey, CancellationToken ct = default)
     {
         await EnsureInitializedAsync(ct);
 
@@ -92,10 +99,11 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
         cmd.CommandText = """
             SELECT nonce, tag, payload
             FROM pending_batches
-            WHERE browser = $browser AND profile_id = $profileId
+            WHERE target_key = $targetKey AND browser = $browser AND profile_id = $profileId
             ORDER BY seq ASC
             LIMIT 1
             """;
+        cmd.Parameters.AddWithValue("$targetKey", targetKey ?? string.Empty);
         cmd.Parameters.AddWithValue("$browser", browser);
         cmd.Parameters.AddWithValue("$profileId", profileId);
 
@@ -168,6 +176,7 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
                 CREATE TABLE IF NOT EXISTS pending_batches (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT,
                     batch_id TEXT NOT NULL UNIQUE,
+                    target_key TEXT NOT NULL DEFAULT '',
                     browser TEXT NOT NULL,
                     profile_id TEXT NOT NULL,
                     created_at INTEGER NOT NULL,
@@ -178,6 +187,33 @@ public sealed class EncryptedSqlitePendingQueue : IPendingQueue
                 CREATE INDEX IF NOT EXISTS idx_pending_fifo ON pending_batches(browser, profile_id, seq ASC);
                 """;
             await cmd.ExecuteNonQueryAsync(ct);
+
+            // 兼容旧版 pending_queue.db，幂等补充 target_key 列及联合索引
+            var hasTargetKey = false;
+            await using (var pragmaCmd = conn.CreateCommand())
+            {
+                pragmaCmd.CommandText = "PRAGMA table_info(pending_batches)";
+                await using var reader = await pragmaCmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct))
+                {
+                    if (string.Equals(reader.GetString(1), "target_key", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasTargetKey = true;
+                        break;
+                    }
+                }
+            }
+            if (!hasTargetKey)
+            {
+                await using var alterCmd = conn.CreateCommand();
+                alterCmd.CommandText = "ALTER TABLE pending_batches ADD COLUMN target_key TEXT NOT NULL DEFAULT ''";
+                await alterCmd.ExecuteNonQueryAsync(ct);
+            }
+            await using (var idxCmd = conn.CreateCommand())
+            {
+                idxCmd.CommandText = "CREATE INDEX IF NOT EXISTS idx_pending_target_fifo ON pending_batches(target_key, browser, profile_id, seq ASC)";
+                await idxCmd.ExecuteNonQueryAsync(ct);
+            }
             _schemaInitialized = true;
         }
         finally
