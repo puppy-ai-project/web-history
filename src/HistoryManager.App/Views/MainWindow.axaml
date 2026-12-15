@@ -665,11 +665,20 @@
 
                       <ComboBox Classes="pill-combo"
                                 Height="34"
-                                MinWidth="112"
+                                MinWidth="124"
                                 VerticalAlignment="Center"
                                 ItemsSource="{Binding BrowserFilterOptions}"
                                 SelectedItem="{Binding SelectedBrowserFilter}"
-                                AutomationProperties.Name="浏览器筛选" />
+                                AutomationProperties.Name="浏览器筛选">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                              <controls:BrowserIcon Browser="{Binding}" IconSize="15" ShowGlobeFallback="True" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
 
                       <Button Classes="ghost"
                               Content="清空全部"
@@ -885,20 +894,24 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource OnSurfaceBrush}" />
                                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                              <Border Background="{DynamicResource SurfaceContainerBrush}"
-                                                      CornerRadius="4"
-                                                      Padding="5,1">
-                                                <TextBlock Text="{Binding Browser}"
-                                                           FontSize="10"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource SecondaryBrush}" />
-                                              </Border>
-                                              <TextBlock Text="{Binding SubtitleLabel}"
-                                                         FontFamily="Menlo, Consolas, monospace"
-                                                         FontSize="11"
-                                                         VerticalAlignment="Center"
-                                                         TextTrimming="CharacterEllipsis"
-                                                         Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              <controls:BrowserIcon Browser="{Binding Browser}"
+                                                                    IconSize="14"
+                                                                    VerticalAlignment="Center" />
+                                              <controls:DeviceTag DeviceName="{Binding DeviceName}"
+                                                                  VerticalAlignment="Center" />
+                                              <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                                <controls:CopyIconButton ButtonClasses="inline-copy"
+                                                                         IconSize="10"
+                                                                         ToolTipText="复制域名"
+                                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}"
+                                                                         CommandParameter="{Binding Domain}" />
+                                                <TextBlock Text="{Binding DomainTimeLabel}"
+                                                           FontFamily="Menlo, Consolas, monospace"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              </StackPanel>
                                             </StackPanel>
                                           </StackPanel>
                                           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -914,14 +927,12 @@
                                                 <PathIcon Data="{StaticResource IconStarOutline}" Width="14" Height="14" IsVisible="{Binding !IsFavorited}" />
                                               </Panel>
                                             </Button>
-                                            <Button Classes="row-icon copy"
-                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
-                                                    ToolTip.Tip="复制网址"
-                                                    AutomationProperties.Name="复制网址"
-                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
-                                                    CommandParameter="{Binding}">
-                                              <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
-                                            </Button>
+                                            <controls:CopyIconButton ButtonClasses="row-icon copy"
+                                                                     IconSize="12"
+                                                                     ToolTipText="复制网址"
+                                                                     IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
+                                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
+                                                                     CommandParameter="{Binding}" />
                                             <Button Classes="row-icon open"
                                                     IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                                     ToolTip.Tip="打开链接"
@@ -948,21 +959,16 @@
                                                 CornerRadius="8"
                                                 Background="{DynamicResource SurfaceContainerLowBrush}">
                                           <StackPanel Spacing="6">
-                                            <Grid ColumnDefinitions="Auto,44,*">
-                                              <Button Grid.Column="0"
-                                                      Classes="ghost"
-                                                      Width="26" Height="26"
-                                                      Padding="0"
-                                                      Margin="0,0,6,0"
-                                                      VerticalAlignment="Top"
-                                                      HorizontalContentAlignment="Center"
-                                                      VerticalContentAlignment="Center"
-                                                      ToolTip.Tip="复制名称"
-                                                      AutomationProperties.Name="复制名称"
-                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitTitleCommand}"
-                                                      CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" />
-                                              </Button>
+                                            <Grid ColumnDefinitions="32,60,*">
+                                              <controls:CopyIconButton Grid.Column="0"
+                                                                       ButtonClasses="ghost"
+                                                                       ButtonSize="26"
+                                                                       IconSize="13"
+                                                                       Margin="0,0,6,0"
+                                                                       VerticalAlignment="Top"
+                                                                       ToolTipText="复制名称"
+                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitTitleCommand}"
+                                                                       CommandParameter="{Binding}" />
                                               <TextBlock Grid.Column="1"
                                                          Text="名称"
                                                          FontSize="11"
@@ -978,21 +984,17 @@
                                                          VerticalAlignment="Top"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto,44,*">
-                                              <Button Grid.Column="0"
-                                                      Classes="ghost"
-                                                      Width="26" Height="26"
-                                                      Padding="0"
-                                                      Margin="0,0,6,0"
-                                                      VerticalAlignment="Top"
-                                                      HorizontalContentAlignment="Center"
-                                                      VerticalContentAlignment="Center"
-                                                      ToolTip.Tip="复制网址"
-                                                      AutomationProperties.Name="复制网址"
-                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
-                                                      CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource PrimaryBrush}" />
-                                              </Button>
+                                            <Grid ColumnDefinitions="32,60,*">
+                                              <controls:CopyIconButton Grid.Column="0"
+                                                                       ButtonClasses="ghost"
+                                                                       ButtonSize="26"
+                                                                       IconSize="13"
+                                                                       IconForeground="{DynamicResource PrimaryBrush}"
+                                                                       Margin="0,0,6,0"
+                                                                       VerticalAlignment="Top"
+                                                                       ToolTipText="复制网址"
+                                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
+                                                                       CommandParameter="{Binding}" />
                                               <TextBlock Grid.Column="1"
                                                          Text="网址"
                                                          FontSize="11"
@@ -1009,7 +1011,7 @@
                                                          VerticalAlignment="Top"
                                                          Foreground="{DynamicResource PrimaryBrush}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="Auto,44,*">
+                                            <Grid ColumnDefinitions="32,60,*">
                                               <Border Grid.Column="0"
                                                       Width="26" Height="26"
                                                       Margin="0,0,6,0"
@@ -1036,7 +1038,18 @@
                                                          VerticalAlignment="Center"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="32,70,*">
+                                            <Grid ColumnDefinitions="32,60,*">
+                                              <Border Grid.Column="0"
+                                                      Width="26" Height="26"
+                                                      Margin="0,0,6,0"
+                                                      VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconClock}"
+                                                          Width="13" Height="13"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Opacity="0.6"
+                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              </Border>
                                               <TextBlock Grid.Column="1"
                                                          Text="收集时间"
                                                          FontSize="11"
@@ -1046,11 +1059,23 @@
                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                               <TextBlock Grid.Column="2"
                                                          Text="{Binding CollectedTimeLabel}"
+                                                         FontFamily="Menlo, Consolas, monospace"
                                                          FontSize="12"
                                                          VerticalAlignment="Center"
                                                          Foreground="{DynamicResource OnSurfaceBrush}" />
                                             </Grid>
-                                            <Grid ColumnDefinitions="32,70,*" IsVisible="{Binding HasDeletedTime}">
+                                            <Grid ColumnDefinitions="32,60,*" IsVisible="{Binding HasDeletedTime}">
+                                              <Border Grid.Column="0"
+                                                      Width="26" Height="26"
+                                                      Margin="0,0,6,0"
+                                                      VerticalAlignment="Center">
+                                                <PathIcon Data="{StaticResource IconDelete}"
+                                                          Width="13" Height="13"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Opacity="0.6"
+                                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                              </Border>
                                               <TextBlock Grid.Column="1" Text="删除时间" FontSize="11" FontWeight="SemiBold"
                                                          Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                               <TextBlock Grid.Column="2" Text="{Binding DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
@@ -1217,8 +1242,17 @@
                         <ComboBox ItemsSource="{Binding MinuteOptions}" SelectedItem="{Binding TrashVisitedEndMinute}" Background="Transparent" BorderThickness="0" Height="32" MinWidth="52" Padding="6,0,2,0" FontSize="12" AutomationProperties.Name="访问结束分钟" />
                       </StackPanel>
                     </Border>
-                    <ComboBox Classes="pill-combo" Height="34" MinWidth="112" VerticalAlignment="Center" ItemsSource="{Binding TrashBrowserOptions}"
-                              SelectedItem="{Binding TrashSelectedBrowser}" AutomationProperties.Name="回收站浏览器筛选" />
+                    <ComboBox Classes="pill-combo" Height="34" MinWidth="124" VerticalAlignment="Center" ItemsSource="{Binding TrashBrowserOptions}"
+                              SelectedItem="{Binding TrashSelectedBrowser}" AutomationProperties.Name="回收站浏览器筛选">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <controls:BrowserIcon Browser="{Binding}" IconSize="15" ShowGlobeFallback="True" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <Button Classes="ghost" Content="清空访问时间" IsVisible="{Binding HasTrashVisitedFilter}" Command="{Binding ClearTrashVisitedFilterCommand}" />
                   </StackPanel>
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -1285,7 +1319,7 @@
                                           </Panel>
                                           <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6"><Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="4" Padding="5,1"><TextBlock Text="{Binding Browser}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}" /></Border><TextBlock Text="{Binding SubtitleLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel>
+                                            <StackPanel Orientation="Horizontal" Spacing="6"><controls:BrowserIcon Browser="{Binding Browser}" IconSize="14" VerticalAlignment="Center" /><controls:DeviceTag DeviceName="{Binding DeviceName}" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"><controls:CopyIconButton ButtonClasses="inline-copy" IconSize="10" ToolTipText="复制域名" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}" CommandParameter="{Binding Domain}" /><TextBlock Text="{Binding DomainTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel></StackPanel>
                                           </StackPanel>
                                           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Button Classes="secondary" Content="恢复" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RestoreTrashItemCommand}" CommandParameter="{Binding}" />
@@ -1448,7 +1482,16 @@
                                   VerticalAlignment="Center"
                                   ItemsSource="{Binding BrowserFilterOptions}"
                                   SelectedItem="{Binding FavSelectedBrowserFilter}"
-                                  AutomationProperties.Name="按浏览器筛选收藏" />
+                                  AutomationProperties.Name="按浏览器筛选收藏">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <controls:BrowserIcon Browser="{Binding}" IconSize="15" ShowGlobeFallback="True" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <Button Grid.Row="2" Grid.Column="4"
                                 Classes="secondary"
                                 Content="清空筛选"
@@ -1592,15 +1635,24 @@
                                       </Border>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                      <Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="4" Padding="5,1">
-                                        <TextBlock Text="{Binding Browser}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryBrush}" />
-                                      </Border>
-                                      <TextBlock Text="{Binding SubtitleLabel}"
-                                                 FontFamily="Menlo, Consolas, monospace"
-                                                 FontSize="11"
-                                                 VerticalAlignment="Center"
-                                                 TextTrimming="CharacterEllipsis"
-                                                 Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      <controls:BrowserIcon Browser="{Binding Browser}"
+                                                            IconSize="14"
+                                                            VerticalAlignment="Center" />
+                                      <controls:DeviceTag DeviceName="{Binding DeviceName}"
+                                                          VerticalAlignment="Center" />
+                                      <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                                        <controls:CopyIconButton ButtonClasses="inline-copy"
+                                                                 IconSize="10"
+                                                                 ToolTipText="复制域名"
+                                                                 Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}"
+                                                                 CommandParameter="{Binding Domain}" />
+                                        <TextBlock Text="{Binding DomainTimeLabel}"
+                                                   FontFamily="Menlo, Consolas, monospace"
+                                                   FontSize="11"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                      </StackPanel>
                                     </StackPanel>
                                   </StackPanel>
 
@@ -1613,13 +1665,11 @@
                                             CommandParameter="{Binding}">
                                       <PathIcon Data="{StaticResource IconEdit}" Width="14" Height="14" />
                                     </Button>
-                                    <Button Classes="row-icon copy"
-                                            ToolTip.Tip="复制网址"
-                                            AutomationProperties.Name="复制网址"
-                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}"
-                                            CommandParameter="{Binding}">
-                                      <PathIcon Data="{StaticResource IconCopy}" Width="12" Height="12" />
-                                    </Button>
+                                    <controls:CopyIconButton ButtonClasses="row-icon copy"
+                                                             IconSize="12"
+                                                             ToolTipText="复制网址"
+                                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}"
+                                                             CommandParameter="{Binding}" />
                                     <Button Classes="row-icon open"
                                             ToolTip.Tip="打开链接"
                                             AutomationProperties.Name="打开链接"
@@ -1645,29 +1695,20 @@
                                         Background="{DynamicResource SurfaceContainerLowBrush}">
                                   <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="Auto,54,*">
-                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
-                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制标题"
-                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteTitleCommand}" CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource SecondaryBrush}" />
-                                      </Button>
+                                      <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制标题"
+                                                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteTitleCommand}" CommandParameter="{Binding}" />
                                       <TextBlock Grid.Column="1" Text="标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                       <TextBlock Grid.Column="2" Text="{Binding CustomTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceBrush}" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,54,*">
-                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
-                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制原标题"
-                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteOriginalTitleCommand}" CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource SecondaryBrush}" />
-                                      </Button>
+                                      <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制原标题"
+                                                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteOriginalTitleCommand}" CommandParameter="{Binding}" />
                                       <TextBlock Grid.Column="1" Text="原标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                       <TextBlock Grid.Column="2" Text="{Binding OriginalTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,54,*">
-                                      <Button Grid.Column="0" Classes="ghost" Width="26" Height="26" Padding="0" Margin="0,0,6,0" VerticalAlignment="Top"
-                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="复制网址"
-                                              Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}" CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource IconCopy}" Width="13" Height="13" Foreground="{DynamicResource PrimaryBrush}" />
-                                      </Button>
+                                      <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource PrimaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制网址"
+                                                               Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}" CommandParameter="{Binding}" />
                                       <TextBlock Grid.Column="1" Text="网址" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                       <TextBlock Grid.Column="2" Text="{Binding Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
                                     </Grid>
@@ -1951,20 +1992,14 @@
                                        PasswordChar="•"
                                        Watermark="粘贴数据库 Auth Token"
                                        AutomationProperties.Name="Auth Token" />
-                              <Button Grid.Column="1"
-                                      Classes="ghost"
-                                      Width="28" Height="28"
-                                      Padding="0"
-                                      CornerRadius="6"
-                                      Margin="6,0,0,0"
-                                      HorizontalContentAlignment="Center"
-                                      VerticalContentAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      ToolTip.Tip="复制 Auth Token"
-                                      AutomationProperties.Name="复制 Auth Token"
-                                      Command="{Binding CopyTursoTokenCommand}">
-                                <PathIcon Data="{StaticResource IconCopy}" Width="14" Height="14" />
-                              </Button>
+                              <controls:CopyIconButton Grid.Column="1"
+                                                       ButtonClasses="ghost"
+                                                       ButtonSize="28"
+                                                       IconSize="14"
+                                                       Margin="6,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       ToolTipText="复制 Auth Token"
+                                                       Command="{Binding CopyTursoTokenCommand}" />
                             </Grid>
                           </Border>
                         </StackPanel>
@@ -2231,10 +2266,10 @@
                           <Border Classes="row-card" Margin="0,0,0,10">
                             <Grid ColumnDefinitions="*,Auto,Auto">
                               <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,12,0">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                  <Border Background="{DynamicResource SurfaceContainerBrush}" CornerRadius="6" Padding="8,2">
-                                    <TextBlock Text="{Binding Browser}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource SecondaryBrush}" />
-                                  </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                  <controls:BrowserIcon Browser="{Binding Browser}"
+                                                        IconSize="20"
+                                                        VerticalAlignment="Center" />
                                   <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
                                   <TextBlock Text="{Binding ProfileId}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                 </StackPanel>

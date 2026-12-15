@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.Controls.DeviceTag"
+             x:Name="Root">
+  <Border x:Name="TagBorder"
+          CornerRadius="4"
+          BorderThickness="0"
+          Padding="4.5,1"
+          VerticalAlignment="Center">
+    <TextBlock x:Name="TagText"
+               FontSize="9.5"
+               FontWeight="SemiBold"
+               VerticalAlignment="Center" />
+  </Border>
+</UserControl>

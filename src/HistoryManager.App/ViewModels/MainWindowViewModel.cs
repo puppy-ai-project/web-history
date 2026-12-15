@@ -58,6 +58,7 @@ public partial class VisitItemViewModel : ObservableObject
     public DateOnly LocalDate { get; }
     public string DateGroupKey { get; }
     public string SubtitleLabel { get; }
+    public string DomainTimeLabel { get; }
     [ObservableProperty]
     private Avalonia.Thickness _rowBorderThickness = new(0, 0, 0, 1);
 
@@ -106,6 +107,7 @@ public partial class VisitItemViewModel : ObservableObject
         LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
         SubtitleLabel = $"{Domain} · {DeviceName} · {FullTimeLabel}";
+        DomainTimeLabel = $"{Domain} · {FullTimeLabel}";
     }
 
     private static string FormatDateHeader(DateTime date)
@@ -308,7 +310,6 @@ public partial class MainWindowViewModel : ObservableObject
     private bool _initialConnectionLoading = true;
 
     private CancellationTokenSource? _searchDebounceCts { get => _activeHistoryState.SearchDebounce; set => _activeHistoryState.SearchDebounce = value; }
-    private bool _suppressBrowserFilterSync;
     private HistoryCursor? _nextHistoryCursor { get => _activeHistoryState.Cursor; set => _activeHistoryState.Cursor = value; }
     private Dictionary<DateOnly, long> _dailyTotalCounts { get => _activeHistoryState.DailyCounts; set => _activeHistoryState.DailyCounts = value; }
 
@@ -644,7 +645,7 @@ public partial class MainWindowViewModel : ObservableObject
         : $"共 {TotalHistoryCount:N0} 条记录";
 
     public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups => _activeHistoryState.Groups;
-    public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部"];
+    public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部", "chrome", "edge", "brave", "firefox", "safari"];
     public ObservableCollection<VisitItemViewModel> HistoryItems => _activeHistoryState.Items;
     private HashSet<DateOnly> _selectedDayGroups => _activeHistoryState.SelectedDays;
     private bool _suppressItemSelectionCountUpdate;
@@ -1324,7 +1325,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedBrowserFilterChanged(string value)
     {
-        if (_suppressBrowserFilterSync || string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrWhiteSpace(value))
             return;
         TriggerImmediateHistorySearch();
     }
@@ -1420,6 +1421,14 @@ public partial class MainWindowViewModel : ObservableObject
         if (item is null || string.IsNullOrWhiteSpace(item.Url)) return;
         CopyTextRequested?.Invoke(item.Url);
         ShowToast($"已复制链接：{item.Domain}");
+    }
+
+    [RelayCommand]
+    private void CopyDomain(string? domain)
+    {
+        if (string.IsNullOrWhiteSpace(domain)) return;
+        CopyTextRequested?.Invoke(domain);
+        ShowToast($"已复制域名：{domain}");
     }
 
     [RelayCommand]
@@ -1576,38 +1585,6 @@ public partial class MainWindowViewModel : ObservableObject
                 ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedEndDate.Value.Date.AddDays(1), DateTimeKind.Local))) : null);
     }
 
-    private async Task RefreshBrowserFilterOptionsAsync(CancellationToken ct)
-    {
-        try
-        {
-            var browsers = await _historyRepository.GetDistinctBrowsersAsync(ct);
-            var desired = new List<string> { "全部" };
-            desired.AddRange(browsers);
-
-            if (!BrowserFilterOptions.SequenceEqual(desired))
-            {
-                _suppressBrowserFilterSync = true;
-                try
-                {
-                    var current = SelectedBrowserFilter;
-                    var currentFav = FavSelectedBrowserFilter;
-                    BrowserFilterOptions.Clear();
-                    foreach (var b in desired) BrowserFilterOptions.Add(b);
-                    SelectedBrowserFilter = desired.Contains(current) ? current : "全部";
-                    FavSelectedBrowserFilter = desired.Contains(currentFav) ? currentFav : "全部";
-                }
-                finally
-                {
-                    _suppressBrowserFilterSync = false;
-                }
-            }
-        }
-        catch
-        {
-            // Keep existing options on transient error
-        }
-    }
-
     private async Task LoadHistoryAsync(bool reset, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(TursoUrl))
@@ -1636,10 +1613,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            if (reset)
-            {
-                await RefreshBrowserFilterOptionsAsync(ct);
-            }
             if (generation != Interlocked.Read(ref state.Generation)) return;
             if (!reset && cursor is null)
             {

@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.Controls.BrowserIcon"
+             x:Name="Root">
+  <Panel VerticalAlignment="Center" HorizontalAlignment="Center">
+    <Image x:Name="IconImage"
+           Width="{Binding #Root.IconSize}"
+           Height="{Binding #Root.IconSize}"
+           Stretch="Uniform"
+           RenderOptions.BitmapInterpolationMode="HighQuality"
+           VerticalAlignment="Center"
+           HorizontalAlignment="Center"
+           IsVisible="False" />
+    <PathIcon x:Name="GlobeFallbackIcon"
+              Data="{StaticResource IconGlobe}"
+              Width="{Binding #Root.IconSize}"
+              Height="{Binding #Root.IconSize}"
+              Foreground="{DynamicResource PrimaryBrush}"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center"
+              IsVisible="False" />
+    <Border x:Name="FallbackBadge"
+            Background="{DynamicResource SurfaceContainerBrush}"
+            CornerRadius="4"
+            Padding="5,1"
+            VerticalAlignment="Center"
+            IsVisible="False">
+      <TextBlock x:Name="FallbackText"
+                 FontSize="10"
+                 FontWeight="SemiBold"
+                 Foreground="{DynamicResource SecondaryBrush}" />
+    </Border>
+  </Panel>
+</UserControl>

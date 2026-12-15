@@ -629,6 +629,85 @@ public sealed class MainWindowHeadlessTests
         Assert.False(startup.SystemEnabled);
     }
 
+    [AvaloniaFact]
+    public void BrowserIconLoadsAllEmbeddedOfficialIconsAndFallsBackForUnknown()
+    {
+        foreach (var browser in new[] { "chrome", "edge", "brave", "firefox", "safari", "Chrome", "SAFARI" })
+        {
+            var icon = BrowserIcon.GetEmbeddedIcon(browser);
+            Assert.NotNull(icon);
+        }
+
+        Assert.Null(BrowserIcon.GetEmbeddedIcon("unknown-browser"));
+
+        var control = new BrowserIcon { Browser = "chrome", IconSize = 14 };
+        var window = new Window { Content = control };
+        window.Show();
+        window.UpdateLayout();
+
+        var img = control.FindControl<Image>("IconImage")!;
+        var fallback = control.FindControl<Border>("FallbackBadge")!;
+        Assert.True(img.IsVisible);
+        Assert.NotNull(img.Source);
+        Assert.False(fallback.IsVisible);
+
+        control.Browser = "custom-browser";
+        window.UpdateLayout();
+        Assert.False(img.IsVisible);
+        Assert.True(fallback.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DeviceTagComputesDeterministicColorAndCopyDomainWorks()
+    {
+        // 相同设备名始终计算同一色相，不同设备名可得到不同配色
+        Assert.Equal(DeviceTag.ComputeHue("公司"), DeviceTag.ComputeHue(" 公司 "));
+        Assert.NotEqual(DeviceTag.ComputeHue("公司"), DeviceTag.ComputeHue("家里1"));
+        var distinctHues = new[] { "公司", "家里1", "家里", "MacBook Pro", "iMac" }
+            .Select(DeviceTag.ComputeHue)
+            .Distinct()
+            .Count();
+        Assert.Equal(5, distinctHues);
+
+        var tag = new DeviceTag { DeviceName = "公司" };
+        var window = new Window { Content = tag };
+        window.Show();
+        window.UpdateLayout();
+        Assert.True(tag.IsVisible);
+        Assert.Equal("公司", tag.FindControl<TextBlock>("TagText")!.Text);
+        Assert.NotNull(tag.FindControl<Border>("TagBorder")!.Background);
+        window.Close();
+
+        var vm = CreateTestViewModel(PlatformKind.MacOS);
+        string? copied = null;
+        vm.CopyTextRequested += text => copied = text;
+        vm.CopyDomainCommand.Execute("scp-admin.zhumanggroup.com");
+        Assert.Equal("scp-admin.zhumanggroup.com", copied);
+
+        // 验证 CopyIconButton 点击后切换为对勾反馈
+        var copyBtn = new CopyIconButton
+        {
+            Command = vm.CopyDomainCommand,
+            CommandParameter = "withqq.com",
+            ToolTipText = "复制域名"
+        };
+        var copyWindow = new Window { Content = copyBtn };
+        copyWindow.Show();
+        copyWindow.UpdateLayout();
+        Assert.False(copyBtn.IsCopied);
+        Assert.True(copyBtn.FindControl<PathIcon>("CopyIcon")!.IsVisible);
+        Assert.False(copyBtn.FindControl<PathIcon>("CheckIcon")!.IsVisible);
+
+        copyBtn.TriggerCopy();
+        copyWindow.UpdateLayout();
+        Assert.Equal("withqq.com", copied);
+        Assert.True(copyBtn.IsCopied);
+        Assert.False(copyBtn.FindControl<PathIcon>("CopyIcon")!.IsVisible);
+        Assert.True(copyBtn.FindControl<PathIcon>("CheckIcon")!.IsVisible);
+        copyWindow.Close();
+    }
+
     private sealed class MutablePermissionDiscovery : Core.Interfaces.IBrowserDiscovery
     {
         public bool Accessible;

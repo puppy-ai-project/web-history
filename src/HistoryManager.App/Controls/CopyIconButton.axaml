@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HistoryManager.App.Controls.CopyIconButton"
+             x:Name="Root">
+  <Button x:Name="InnerButton"
+          Click="OnInnerButtonClick"
+          HorizontalContentAlignment="Center"
+          VerticalContentAlignment="Center">
+    <Panel>
+      <PathIcon x:Name="CopyIcon"
+                Data="{StaticResource IconCopy}"
+                Width="{Binding #Root.IconSize}"
+                Height="{Binding #Root.IconSize}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center" />
+      <PathIcon x:Name="CheckIcon"
+                Data="{StaticResource IconCheck}"
+                Width="{Binding #Root.IconSize}"
+                Height="{Binding #Root.IconSize}"
+                Foreground="{DynamicResource SuccessBrush}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="False" />
+    </Panel>
+  </Button>
+</UserControl>

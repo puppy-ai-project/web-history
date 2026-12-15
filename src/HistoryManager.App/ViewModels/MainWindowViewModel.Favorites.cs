@@ -71,6 +71,7 @@ public partial class FavoriteItemViewModel : ObservableObject
     public string VisitedTimeLabel { get; }
     public string FavoritedTimeLabel { get; }
     public string SubtitleLabel { get; }
+    public string DomainTimeLabel { get; }
 
     [ObservableProperty]
     private string _groupId;
@@ -115,6 +116,7 @@ public partial class FavoriteItemViewModel : ObservableObject
         VisitedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(item.VisitedAtUtcUs).ToString("yyyy-MM-dd HH:mm");
         FavoritedTimeLabel = TimestampConverter.ToLocalDateTimeOffset(item.FavoritedAtUtcUs).ToString("yyyy-MM-dd HH:mm");
         SubtitleLabel = $"{Domain} · {DeviceName} · 收藏于 {FavoritedTimeLabel}";
+        DomainTimeLabel = $"{Domain} · 收藏于 {FavoritedTimeLabel}";
     }
 }
 
