@@ -52,14 +52,21 @@ public partial class VisitItemViewModel : ObservableObject
     public Avalonia.CornerRadius HistoryCorners { get; private set; }
     public Avalonia.Thickness HistoryOutline { get; private set; }
 
+    [ObservableProperty]
+    private int _rowNumber;
+
+    public string RowNumberLabel => RowNumber > 0 ? RowNumber.ToString() : string.Empty;
+
+    partial void OnRowNumberChanged(int value) => OnPropertyChanged(nameof(RowNumberLabel));
+
     internal void SetHistoryPosition(HistoryDayGroupViewModel group, int index)
     {
         HistoryGroup = group;
         IsAlternateRow = index % 2 != 0;
         var top = index == 0;
         var bottom = index == group.Items.Count - 1;
-        HistoryCorners = new(top ? 12 : 0, top ? 12 : 0, bottom ? 12 : 0, bottom ? 12 : 0);
-        HistoryOutline = new(1, top ? 1 : 0, 1, bottom ? 1 : 0);
+        HistoryCorners = new(0);
+        HistoryOutline = new(0, top ? 1 : 0, 0, bottom ? 1 : 0);
         OnPropertyChanged(nameof(IsAlternateRow));
         OnPropertyChanged(nameof(HistoryCorners));
         OnPropertyChanged(nameof(HistoryOutline));
@@ -157,6 +164,8 @@ public partial class VisitItemViewModel : ObservableObject
 }
 
 public sealed record HistoryFooterRow(bool HasMore);
+
+public sealed record HistoryDetailRow(VisitItemViewModel Visit);
 
 public partial class HistoryDayGroupViewModel : ObservableObject
 {
@@ -632,6 +641,11 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isStickyHeaderVisible;
 
+    public bool ShowStickyHeader => IsStickyHeaderVisible && !IsHistoryLoading;
+
+    partial void OnIsStickyHeaderVisibleChanged(bool value)
+        => OnPropertyChanged(nameof(ShowStickyHeader));
+
     [ObservableProperty]
     private string _stickyDateHeaderTitle = string.Empty;
 
@@ -883,6 +897,9 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action<string>? ThemeModeChanged;
     public event Action<string>? CopyTextRequested;
     public event Action<bool>? OpenPreferencesRequested;
+    public event Action? HistoryScrollToTopRequested;
+    public event Action? TrashScrollToTopRequested;
+    public event Action? FavoritesScrollToTopRequested;
 
     public MainWindowViewModel(
         IWindowPlatform windowPlatform,
@@ -1314,6 +1331,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void AppendHistoryGroups(HistoryListState state, IReadOnlyList<VisitItemViewModel> added)
     {
         if (HistoryRows.LastOrDefault() is HistoryFooterRow) HistoryRows.RemoveAt(HistoryRows.Count - 1);
+        var nextRowNumber = Math.Max(1, state.Items.Count - added.Count + 1);
         foreach (var day in added.GroupBy(x => x.LocalDate))
         {
             // Pages are ordered by descending visit time; only the last day can continue.
@@ -1336,8 +1354,13 @@ public partial class MainWindowViewModel : ObservableObject
             for (var i = start; i < group.Items.Count; i++)
             {
                 var item = group.Items[i];
+                item.RowNumber = nextRowNumber++;
                 item.SetHistoryPosition(group, i);
                 HistoryRows.Add(item);
+                if (item.IsExpanded)
+                {
+                    HistoryRows.Add(new HistoryDetailRow(item));
+                }
             }
         }
         if (state.Items.Count > 0) HistoryRows.Add(new HistoryFooterRow(state.HasMore));
@@ -1345,6 +1368,30 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
         OnPropertyChanged(nameof(ShowEndOfHistory));
+    }
+
+    public void ToggleHistoryVisitExpanded(VisitItemViewModel item)
+    {
+        item.IsExpanded = !item.IsExpanded;
+    }
+
+    private void SyncHistoryDetailRow(VisitItemViewModel item)
+    {
+        var index = HistoryRows.IndexOf(item);
+        if (index < 0) return;
+
+        var hasDetail = index + 1 < HistoryRows.Count &&
+            HistoryRows[index + 1] is HistoryDetailRow detail &&
+            ReferenceEquals(detail.Visit, item);
+
+        if (item.IsExpanded && !hasDetail)
+        {
+            HistoryRows.Insert(index + 1, new HistoryDetailRow(item));
+        }
+        else if (!item.IsExpanded && hasDetail)
+        {
+            HistoryRows.RemoveAt(index + 1);
+        }
     }
 
     private void InvalidateHistoryState(HistoryListState state)
@@ -1649,7 +1696,13 @@ public partial class MainWindowViewModel : ObservableObject
             generation = Interlocked.Increment(ref state.Generation);
             state.Dirty = true;
             state.Searching = true;
-            if (ReferenceEquals(state, _activeHistoryState)) IsSearching = true;
+            if (ReferenceEquals(state, _activeHistoryState))
+            {
+                IsStickyHeaderVisible = false;
+                StickyDayGroup = null;
+                HistoryScrollToTopRequested?.Invoke();
+                IsSearching = true;
+            }
         }
         else
         {
@@ -1711,6 +1764,8 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     if (ReferenceEquals(state, _activeHistoryState) && !_suppressItemSelectionCountUpdate && args.PropertyName == nameof(VisitItemViewModel.IsSelected))
                         SelectedVisitCount = state.Items.Count(x => x.IsSelected);
+                    else if (ReferenceEquals(state, _activeHistoryState) && args.PropertyName == nameof(VisitItemViewModel.IsExpanded))
+                        SyncHistoryDetailRow(vm);
                 };
                 state.Items.Add(vm);
                 addedItems.Add(vm);
@@ -1751,6 +1806,8 @@ public partial class MainWindowViewModel : ObservableObject
             if (reset)
             {
                 StickyDayGroup = null;
+                IsStickyHeaderVisible = false;
+                HistoryScrollToTopRequested?.Invoke();
                 RebuildHistoryGroups(state);
             }
             else AppendHistoryGroups(state, addedItems);
@@ -1866,6 +1923,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanExecuteHistorySearch));
         OnPropertyChanged(nameof(IsHistoryLoading));
+        OnPropertyChanged(nameof(ShowStickyHeader));
         OnPropertyChanged(nameof(ShowHistoryEmpty));
         OnPropertyChanged(nameof(ShowEndOfHistory));
     }
@@ -2510,6 +2568,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (!_initialConnectionLoading) return;
         _initialConnectionLoading = false;
         OnPropertyChanged(nameof(IsHistoryLoading));
+        OnPropertyChanged(nameof(ShowStickyHeader));
         OnPropertyChanged(nameof(ShowHistoryEmpty));
         OnPropertyChanged(nameof(ShowEndOfHistory));
     }

@@ -92,6 +92,13 @@ public partial class FavoriteItemViewModel : ObservableObject
     [ObservableProperty]
     private Avalonia.Thickness _rowBorderThickness = new(0, 0, 0, 1);
 
+    [ObservableProperty]
+    private int _rowNumber;
+
+    public string RowNumberLabel => RowNumber > 0 ? RowNumber.ToString() : string.Empty;
+
+    partial void OnRowNumberChanged(int value) => OnPropertyChanged(nameof(RowNumberLabel));
+
     public bool HasFavicon => Favicon is not null;
 
     partial void OnFaviconChanged(Bitmap? value) => OnPropertyChanged(nameof(HasFavicon));
@@ -467,6 +474,7 @@ public partial class MainWindowViewModel
 
             if (reset)
             {
+                FavoritesScrollToTopRequested?.Invoke();
                 FavoriteItems.Clear();
             }
 
@@ -823,6 +831,7 @@ public partial class MainWindowViewModel
     {
         for (var i = 0; i < FavoriteItems.Count; i++)
         {
+            FavoriteItems[i].RowNumber = i + 1;
             FavoriteItems[i].RowBorderThickness = i < FavoriteItems.Count - 1
                 ? new Avalonia.Thickness(0, 0, 0, 1)
                 : new Avalonia.Thickness(0);

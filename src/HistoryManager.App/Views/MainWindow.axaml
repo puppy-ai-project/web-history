@@ -724,12 +724,17 @@
                           </TextBox>
                         </Grid>
                       </Border>
-                      <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
-                              MinHeight="0" Padding="18,0"
-                              CornerRadius="0,8,8,0" FontSize="12"
+                      <Button Grid.Column="1" Classes="primary" Height="36" Width="44"
+                              MinHeight="0" Padding="0"
+                              CornerRadius="0,8,8,0"
                               Command="{Binding ExecuteSearchCommand}"
                               IsEnabled="{Binding CanExecuteHistorySearch}"
-                              AutomationProperties.Name="执行搜索" />
+                              ToolTip.Tip="搜索"
+                              AutomationProperties.Name="执行搜索">
+                        <PathIcon Data="{StaticResource IconSearch}" Width="16" Height="16"
+                                  Foreground="{DynamicResource OnPrimaryBrush}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Button>
                     </Grid>
                   </StackPanel>
                 </StackPanel>
@@ -822,13 +827,39 @@
                     <Style Selector="ListBoxItem">
                       <Setter Property="Focusable" Value="False" />
                       <Setter Property="FocusAdorner" Value="{x:Null}" />
+                      <Setter Property="Padding" Value="0" />
+                      <Setter Property="Margin" Value="0" />
+                      <Setter Property="BorderThickness" Value="0" />
+                      <Setter Property="Background" Value="Transparent" />
                       <Setter Property="Template">
                         <ControlTemplate>
                           <ContentPresenter Name="PART_ContentPresenter"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="0"
                                             Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
                                             HorizontalContentAlignment="Stretch" />
                         </ControlTemplate>
                       </Setter>
+                    </Style>
+                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:pressed /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected:pressed /template/ ContentPresenter">
+                      <Setter Property="Background" Value="Transparent" />
+                    </Style>
+                    <Style Selector="Border.timeline-row">
+                      <Setter Property="Padding" Value="12,11,20,11" />
                     </Style>
                     <Style Selector="Border.timeline-row.alternate">
                       <Setter Property="Background" Value="{DynamicResource ListRowAlternateBrush}" />
@@ -836,14 +867,20 @@
                     <Style Selector="Border.timeline-row:pointerover">
                       <Setter Property="Background" Value="{DynamicResource ListRowHoverBrush}" />
                     </Style>
+                    <Style Selector="ListBoxItem:selected Border.timeline-row">
+                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+                    </Style>
+                    <Style Selector="ListBoxItem:selected Border.timeline-row:pointerover">
+                      <Setter Property="Background" Value="{DynamicResource SurfaceVariantTintBrush}" />
+                    </Style>
                   </ListBox.Styles>
                   <ListBox.DataTemplates>
                     <DataTemplate DataType="{x:Type vm:HistoryDayGroupViewModel}">
-                      <Grid ColumnDefinitions="*,Auto" Margin="28,18,28,10">
+                      <Grid ColumnDefinitions="*,Auto" Margin="14,18,20,10">
                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                           <CheckBox IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBatchMode}"
                                     IsChecked="{Binding IsDaySelected}"
-                                    Margin="12,0,2,0"
+                                    Margin="0,0,2,0"
                                     VerticalAlignment="Center"
                                     ToolTip.Tip="全选/取消全选该日已加载记录"
                                     AutomationProperties.Name="{Binding DateHeader}" />
@@ -870,14 +907,14 @@
                     <DataTemplate DataType="{x:Type vm:VisitItemViewModel}">
                       <Border Background="{DynamicResource SurfaceContainerLowestBrush}"
                               BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
-                              Margin="24,0" ClipToBounds="True"
+                              Margin="0" ClipToBounds="True"
                               BorderThickness="{Binding HistoryOutline}" CornerRadius="{Binding HistoryCorners}">
                         <Border Classes="timeline-row" Classes.alternate="{Binding IsAlternateRow}"
                                 BorderThickness="{Binding RowBorderThickness}"
                                 DoubleTapped="OnTimelineRowDoubleTapped">
                           <StackPanel Spacing="0">
                             <!-- Main Row -->
-                            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                               <CheckBox Grid.Column="0"
                                         IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsBatchMode}"
                                         IsChecked="{Binding IsSelected}"
@@ -885,13 +922,23 @@
                                         Margin="0,0,10,0"
                                         AutomationProperties.Name="{Binding Title}" />
                               <TextBlock Grid.Column="1"
+                                         Text="{Binding RowNumberLabel}"
+                                         FontFamily="Menlo, Consolas, monospace"
+                                         FontSize="11"
+                                         MinWidth="20"
+                                         Margin="0,0,8,0"
+                                         TextAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         Opacity="0.55"
+                                         Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                              <TextBlock Grid.Column="2"
                                          Text="{Binding TimeOnlyLabel}"
                                          FontFamily="Menlo, Consolas, monospace"
                                          FontSize="12"
                                          Width="46"
                                          VerticalAlignment="Center"
                                          Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                              <Panel Grid.Column="2"
+                              <Panel Grid.Column="3"
                                      Width="34" Height="34"
                                      Margin="0,0,12,0"
                                      VerticalAlignment="Center">
@@ -912,7 +959,7 @@
                                                               Initial="{Binding DomainInitial}"
                                                               IsVisible="{Binding !HasFavicon}" />
                               </Panel>
-                              <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                              <StackPanel Grid.Column="4" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="{Binding Title}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
@@ -940,7 +987,7 @@
                                   </StackPanel>
                                 </StackPanel>
                               </StackPanel>
-                              <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                              <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                 <Button Classes="row-icon fav"
                                         IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsHistoryTabVisible}"
                                         Classes.favorited="{Binding IsFavorited}"
@@ -977,140 +1024,139 @@
                                 </Button>
                               </StackPanel>
                             </Grid>
-
-                            <!-- Expandable Detail Drawer (Double-click row to toggle) -->
-                            <Border IsVisible="{Binding IsExpanded}"
-                                    Margin="0,10,0,2"
-                                    Padding="12,10"
-                                    CornerRadius="8"
-                                    Background="{DynamicResource SurfaceContainerLowBrush}">
-                              <StackPanel Spacing="6">
-                                <Grid ColumnDefinitions="32,60,*">
-                                  <controls:CopyIconButton Grid.Column="0"
-                                                           ButtonClasses="ghost"
-                                                           ButtonSize="26"
-                                                           IconSize="13"
-                                                           Margin="0,0,6,0"
-                                                           VerticalAlignment="Top"
-                                                           ToolTipText="复制名称"
-                                                           Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitTitleCommand}"
-                                                           CommandParameter="{Binding}" />
-                                  <TextBlock Grid.Column="1"
-                                             Text="名称"
-                                             FontSize="11"
-                                             FontWeight="SemiBold"
-                                             Margin="0,6,8,0"
-                                             VerticalAlignment="Top"
-                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  <TextBlock Grid.Column="2"
-                                             Text="{Binding Title}"
-                                             FontSize="12.5"
-                                             Margin="0,4,0,0"
-                                             TextWrapping="Wrap"
-                                             VerticalAlignment="Top"
-                                             Foreground="{DynamicResource OnSurfaceBrush}" />
-                                </Grid>
-                                <Grid ColumnDefinitions="32,60,*">
-                                  <controls:CopyIconButton Grid.Column="0"
-                                                           ButtonClasses="ghost"
-                                                           ButtonSize="26"
-                                                           IconSize="13"
-                                                           IconForeground="{DynamicResource PrimaryBrush}"
-                                                           Margin="0,0,6,0"
-                                                           VerticalAlignment="Top"
-                                                           ToolTipText="复制网址"
-                                                           Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
-                                                           CommandParameter="{Binding}" />
-                                  <TextBlock Grid.Column="1"
-                                             Text="网址"
-                                             FontSize="11"
-                                             FontWeight="SemiBold"
-                                             Margin="0,6,8,0"
-                                             VerticalAlignment="Top"
-                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  <TextBlock Grid.Column="2"
-                                             Text="{Binding Url}"
-                                             FontFamily="Menlo, Consolas, monospace"
-                                             FontSize="12"
-                                             Margin="0,5,0,0"
-                                             TextWrapping="Wrap"
-                                             VerticalAlignment="Top"
-                                             Foreground="{DynamicResource PrimaryBrush}" />
-                                </Grid>
-                                <Grid ColumnDefinitions="32,60,*">
-                                  <Border Grid.Column="0"
-                                          Width="26" Height="26"
-                                          Margin="0,0,6,0"
-                                          VerticalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconGlobe}"
-                                              Width="13" Height="13"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Opacity="0.6"
-                                              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  </Border>
-                                  <TextBlock Grid.Column="1"
-                                             Text="Profile"
-                                             FontSize="11"
-                                             FontWeight="SemiBold"
-                                             Margin="0,0,8,0"
-                                             VerticalAlignment="Center"
-                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  <TextBlock Grid.Column="2"
-                                             Text="{Binding ProfileId}"
-                                             FontFamily="Menlo, Consolas, monospace"
-                                             FontSize="12"
-                                             TextWrapping="Wrap"
-                                             VerticalAlignment="Center"
-                                             Foreground="{DynamicResource OnSurfaceBrush}" />
-                                </Grid>
-                                <Grid ColumnDefinitions="32,60,*">
-                                  <Border Grid.Column="0"
-                                          Width="26" Height="26"
-                                          Margin="0,0,6,0"
-                                          VerticalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconClock}"
-                                              Width="13" Height="13"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Opacity="0.6"
-                                              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  </Border>
-                                  <TextBlock Grid.Column="1"
-                                             Text="收集时间"
-                                             FontSize="11"
-                                             FontWeight="SemiBold"
-                                             Margin="0,0,8,0"
-                                             VerticalAlignment="Center"
-                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  <TextBlock Grid.Column="2"
-                                             Text="{Binding CollectedTimeLabel}"
-                                             FontFamily="Menlo, Consolas, monospace"
-                                             FontSize="12"
-                                             VerticalAlignment="Center"
-                                             Foreground="{DynamicResource OnSurfaceBrush}" />
-                                </Grid>
-                                <Grid ColumnDefinitions="32,60,*" IsVisible="{Binding HasDeletedTime}">
-                                  <Border Grid.Column="0"
-                                          Width="26" Height="26"
-                                          Margin="0,0,6,0"
-                                          VerticalAlignment="Center">
-                                    <PathIcon Data="{StaticResource IconDelete}"
-                                              Width="13" Height="13"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              Opacity="0.6"
-                                              Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  </Border>
-                                  <TextBlock Grid.Column="1" Text="删除时间" FontSize="11" FontWeight="SemiBold"
-                                             Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                  <TextBlock Grid.Column="2" Text="{Binding DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
-                                             FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
-                                </Grid>
-                              </StackPanel>
-                            </Border>
                           </StackPanel>
                         </Border>
+                      </Border>
+                    </DataTemplate>
+                    <DataTemplate DataType="{x:Type vm:HistoryDetailRow}">
+                      <Border Background="{DynamicResource SurfaceContainerLowBrush}"
+                              BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                              BorderThickness="0,0,0,1"
+                              Padding="14,10,20,12">
+                        <StackPanel Spacing="6">
+                          <Grid ColumnDefinitions="32,60,*">
+                            <controls:CopyIconButton Grid.Column="0"
+                                                     ButtonClasses="ghost"
+                                                     ButtonSize="26"
+                                                     IconSize="13"
+                                                     Margin="0,0,6,0"
+                                                     VerticalAlignment="Top"
+                                                     ToolTipText="复制名称"
+                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitTitleCommand}"
+                                                     CommandParameter="{Binding Visit}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="名称"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,6,8,0"
+                                       VerticalAlignment="Top"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Visit.Title}"
+                                       FontSize="12.5"
+                                       Margin="0,4,0,0"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Top"
+                                       Foreground="{DynamicResource OnSurfaceBrush}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="32,60,*">
+                            <controls:CopyIconButton Grid.Column="0"
+                                                     ButtonClasses="ghost"
+                                                     ButtonSize="26"
+                                                     IconSize="13"
+                                                     IconForeground="{DynamicResource PrimaryBrush}"
+                                                     Margin="0,0,6,0"
+                                                     VerticalAlignment="Top"
+                                                     ToolTipText="复制网址"
+                                                     Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyVisitUrlCommand}"
+                                                     CommandParameter="{Binding Visit}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="网址"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,6,8,0"
+                                       VerticalAlignment="Top"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Visit.Url}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       Margin="0,5,0,0"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Top"
+                                       Foreground="{DynamicResource PrimaryBrush}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="32,60,*">
+                            <Border Grid.Column="0"
+                                    Width="26" Height="26"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                              <PathIcon Data="{StaticResource IconGlobe}"
+                                        Width="13" Height="13"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Opacity="0.6"
+                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1"
+                                       Text="Profile"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Visit.ProfileId}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceBrush}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="32,60,*">
+                            <Border Grid.Column="0"
+                                    Width="26" Height="26"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                              <PathIcon Data="{StaticResource IconClock}"
+                                        Width="13" Height="13"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Opacity="0.6"
+                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1"
+                                       Text="收集时间"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Visit.CollectedTimeLabel}"
+                                       FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceBrush}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="32,60,*" IsVisible="{Binding Visit.HasDeletedTime}">
+                            <Border Grid.Column="0"
+                                    Width="26" Height="26"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                              <PathIcon Data="{StaticResource IconDelete}"
+                                        Width="13" Height="13"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Opacity="0.6"
+                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="删除时间" FontSize="11" FontWeight="SemiBold"
+                                       Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Visit.DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
+                                       FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
+                          </Grid>
+                        </StackPanel>
                       </Border>
                     </DataTemplate>
                     <DataTemplate DataType="{x:Type vm:HistoryFooterRow}">
@@ -1131,17 +1177,17 @@
                                           IsVisible="{Binding IsLoadingMore}" Text="正在加载更多历史记录…" />
 
                 <!-- Sticky Date Group Header Overlay -->
-                <Border Grid.Row="1" IsVisible="{Binding IsStickyHeaderVisible}"
+                <Border Grid.Row="1" IsVisible="{Binding ShowStickyHeader}"
                         VerticalAlignment="Top"
                         Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
                         BorderThickness="0,0,0,1"
-                        Padding="28,10">
+                        Padding="14,10">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <CheckBox IsVisible="{Binding IsBatchMode}"
                                 IsChecked="{Binding IsStickyDaySelected}"
-                                Margin="12,0,2,0"
+                                Margin="0,0,2,0"
                                 VerticalAlignment="Center"
                                 ToolTip.Tip="全选/取消全选该日已加载记录"
                                 AutomationProperties.Name="{Binding StickyDateHeaderTitle}" />
@@ -1288,8 +1334,11 @@
                         </TextBox>
                       </Grid>
                     </Border>
-                    <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36" MinHeight="0" Padding="18,0" CornerRadius="0,8,8,0" FontSize="12"
-                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding SearchTrashCommand}" />
+                    <Button Grid.Column="1" Classes="primary" Height="36" Width="44" MinHeight="0" Padding="0" CornerRadius="0,8,8,0"
+                            IsEnabled="{Binding !IsTrashLoading}" Command="{Binding SearchTrashCommand}"
+                            ToolTip.Tip="搜索" AutomationProperties.Name="搜索回收站按钮">
+                      <PathIcon Data="{StaticResource IconSearch}" Width="16" Height="16" Foreground="{DynamicResource OnPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Button>
                   </Grid>
                 </StackPanel>
               </Border>
@@ -1319,20 +1368,21 @@
                                   <DataTemplate x:DataType="vm:VisitItemViewModel">
                                     <Border Classes="timeline-row" BorderThickness="{Binding RowBorderThickness}" DoubleTapped="OnTimelineRowDoubleTapped">
                                       <StackPanel Spacing="0">
-                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                                           <CheckBox Grid.Column="0" IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsTrashBatchMode}" IsChecked="{Binding IsSelected}" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                          <TextBlock Grid.Column="1" Text="{Binding TimeOnlyLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Width="46" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                                          <Panel Grid.Column="2" Width="34" Height="34" Margin="0,0,12,0">
+                                          <TextBlock Grid.Column="1" Text="{Binding RowNumberLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" MinWidth="20" Margin="0,0,8,0" TextAlignment="Center" VerticalAlignment="Center" Opacity="0.55" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                          <TextBlock Grid.Column="2" Text="{Binding TimeOnlyLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Width="46" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                                          <Panel Grid.Column="3" Width="34" Height="34" Margin="0,0,12,0">
                                             <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
                                               <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                                             </Border>
                                             <controls:DomainFallbackBadge Domain="{Binding Domain}" Initial="{Binding DomainInitial}" IsVisible="{Binding !HasFavicon}" />
                                           </Panel>
-                                          <StackPanel Grid.Column="3" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                                          <StackPanel Grid.Column="4" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceBrush}" />
                                             <StackPanel Orientation="Horizontal" Spacing="6"><controls:BrowserIcon Browser="{Binding Browser}" IconSize="14" VerticalAlignment="Center" /><controls:DeviceTag DeviceName="{Binding DeviceName}" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center"><controls:CopyIconButton ButtonClasses="inline-copy" IconSize="10" IsVisible="{Binding HasDomain}" ToolTipText="复制域名" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyDomainCommand}" CommandParameter="{Binding Domain}" /><TextBlock Text="{Binding DomainTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource OnSurfaceVariantBrush}" /></StackPanel></StackPanel>
                                           </StackPanel>
-                                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                          <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Button Classes="secondary" Content="恢复" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RestoreTrashItemCommand}" CommandParameter="{Binding}" />
                                             <Button Classes="trash-delete" Content="永久删除" Padding="10,4" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteTrashItemCommand}" CommandParameter="{Binding}" />
                                           </StackPanel>
@@ -1546,11 +1596,17 @@
                             </TextBox>
                           </Grid>
                         </Border>
-                        <Button Grid.Column="1" Classes="primary" Content="搜索" Height="36"
-                                MinHeight="0" Padding="18,0"
-                                CornerRadius="0,8,8,0" FontSize="12"
+                        <Button Grid.Column="1" Classes="primary" Height="36" Width="44"
+                                MinHeight="0" Padding="0"
+                                CornerRadius="0,8,8,0"
                                 Command="{Binding ExecuteFavoriteSearchCommand}"
-                                IsEnabled="{Binding !IsLoadingFavorites}" />
+                                IsEnabled="{Binding !IsLoadingFavorites}"
+                                ToolTip.Tip="搜索"
+                                AutomationProperties.Name="搜索收藏按钮">
+                          <PathIcon Data="{StaticResource IconSearch}" Width="16" Height="16"
+                                    Foreground="{DynamicResource OnPrimaryBrush}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
                       </Grid>
                     </StackPanel>
                   </StackPanel>
@@ -1615,9 +1671,20 @@
                                     BorderThickness="{Binding RowBorderThickness}"
                                     DoubleTapped="OnFavoriteRowDoubleTapped">
                               <StackPanel Spacing="0">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                  <!-- Row Number -->
+                                  <TextBlock Grid.Column="0"
+                                             Text="{Binding RowNumberLabel}"
+                                             FontFamily="Menlo, Consolas, monospace"
+                                             FontSize="11"
+                                             MinWidth="20"
+                                             Margin="0,0,8,0"
+                                             TextAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             Opacity="0.55"
+                                             Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                   <!-- Favicon / Fallback -->
-                                  <Panel Grid.Column="0" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
+                                  <Panel Grid.Column="1" Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center">
                                     <Border Width="24" Height="24" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasFavicon}">
                                       <Image Source="{Binding Favicon}" Width="24" Height="24" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                                     </Border>
@@ -1625,7 +1692,7 @@
                                   </Panel>
 
                                   <!-- Title + Group Pill + Browser + Meta -->
-                                  <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
+                                  <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                       <TextBlock Text="{Binding CustomTitle}"
                                                  FontSize="13.5"
@@ -1667,7 +1734,7 @@
                                   </StackPanel>
 
                                   <!-- Actions -->
-                                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                     <Button Classes="row-icon edit"
                                             ToolTip.Tip="编辑收藏"
                                             AutomationProperties.Name="编辑收藏"

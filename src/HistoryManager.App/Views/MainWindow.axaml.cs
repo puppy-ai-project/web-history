@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private (PixelPoint Position, Size Size)? _beforeFullScreen;
     private CancellationTokenSource? _boundsSaveCts;
     private const double ScrollToTopThreshold = 240;
+    private ScrollViewer? _historyScrollViewer;
     private ScrollToTopButton? _historyScrollToTopButton;
     private ScrollToTopButton? _trashScrollToTopButton;
     private ScrollToTopButton? _favoritesScrollToTopButton;
@@ -94,6 +95,9 @@ public partial class MainWindow : Window
             }
         };
         _viewModel.OpenPreferencesRequested += OpenPreferencesWindow;
+        _viewModel.HistoryScrollToTopRequested += ResetHistoryScrollToTop;
+        _viewModel.TrashScrollToTopRequested += () => ResetScrollViewerToTop(this.FindControl<ScrollViewer>("TrashScrollViewer"), _trashScrollToTopButton);
+        _viewModel.FavoritesScrollToTopRequested += () => ResetScrollViewerToTop(this.FindControl<ScrollViewer>("FavoritesScrollViewer"), _favoritesScrollToTopButton);
         if (this.FindControl<PreferencesWindow>("PreferencesPanel") is { } prefPanel)
         {
             prefPanel.CloseRequested += () => _viewModel.IsPreferencesOpen = false;
@@ -464,7 +468,15 @@ public partial class MainWindow : Window
     {
         if (sender is Control { DataContext: VisitItemViewModel item })
         {
-            item.IsExpanded = !item.IsExpanded;
+            if (_viewModel.IsHistoryTabVisible)
+            {
+                _viewModel.ToggleHistoryVisitExpanded(item);
+            }
+            else
+            {
+                item.IsExpanded = !item.IsExpanded;
+            }
+            e.Handled = true;
         }
     }
 
@@ -478,9 +490,36 @@ public partial class MainWindow : Window
 
     private void OnHistoryTemplateApplied(object? sender, Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
     {
+        _historyScrollViewer = e.NameScope.Find<ScrollViewer>("HistoryScrollViewer");
         _historyScrollToTopButton = this.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
         if (_historyScrollToTopButton is not null)
-            _historyScrollToTopButton.TargetScrollViewer = e.NameScope.Find<ScrollViewer>("HistoryScrollViewer");
+            _historyScrollToTopButton.TargetScrollViewer = _historyScrollViewer;
+    }
+
+    private void ResetHistoryScrollToTop()
+    {
+        if (HistoryList is not null)
+            HistoryList.SelectedIndex = -1;
+        _viewModel.IsStickyHeaderVisible = false;
+        _viewModel.StickyDayGroup = null;
+        ResetScrollViewerToTop(_historyScrollViewer, _historyScrollToTopButton);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_historyScrollViewer is not null)
+                _historyScrollViewer.Offset = new Vector(0, 0);
+            if (_historyScrollToTopButton is not null)
+                _historyScrollToTopButton.IsShown = false;
+            _viewModel.IsStickyHeaderVisible = false;
+            _viewModel.StickyDayGroup = null;
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static void ResetScrollViewerToTop(ScrollViewer? scrollViewer, ScrollToTopButton? backToTopButton)
+    {
+        if (scrollViewer is not null)
+            scrollViewer.Offset = new Vector(0, 0);
+        if (backToTopButton is not null)
+            backToTopButton.IsShown = false;
     }
 
     private void OnHistoryScrollChanged(object? sender, ScrollChangedEventArgs e)
@@ -502,6 +541,7 @@ public partial class MainWindow : Window
                 {
                     HistoryDayGroupViewModel header => header,
                     VisitItemViewModel visit => visit.HistoryGroup,
+                    HistoryDetailRow detail => detail.Visit.HistoryGroup,
                     _ => null
                 };
                 if (day is null) continue;

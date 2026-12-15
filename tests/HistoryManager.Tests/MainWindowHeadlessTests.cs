@@ -524,7 +524,9 @@ public sealed class MainWindowHeadlessTests
             vm.HistoryDayGroups[0].IsDaySelected = true;
             window.UpdateLayout();
             Assert.Equal(150, vm.SelectedVisitCount);
-            Assert.True(list.ContainerFromIndex(1)!.Bounds.Height > collapsedHeight);
+            Assert.Equal(collapsedHeight, list.ContainerFromIndex(1)!.Bounds.Height);
+            Assert.IsType<HistoryDetailRow>(list.ContainerFromIndex(2)!.DataContext);
+            Assert.True(list.ContainerFromIndex(2)!.Bounds.Height > 0);
             list.ScrollIntoView(list.ItemCount - 1);
             window.UpdateLayout();
             var last = list.GetRealizedContainers().ToArray();
@@ -539,7 +541,8 @@ public sealed class MainWindowHeadlessTests
             window.UpdateLayout();
             Assert.Same(first, list.ContainerFromIndex(1)!.DataContext);
             Assert.True(first.IsExpanded);
-            Assert.True(list.ContainerFromIndex(1)!.Bounds.Height > collapsedHeight);
+            Assert.IsType<HistoryDetailRow>(list.ContainerFromIndex(2)!.DataContext);
+            Assert.True(list.ContainerFromIndex(2)!.Bounds.Height > 0);
             Assert.True(first.IsSelected);
             Assert.False(vm.IsStickyHeaderVisible);
             Assert.NotEmpty(initial.Intersect(list.GetRealizedContainers()));

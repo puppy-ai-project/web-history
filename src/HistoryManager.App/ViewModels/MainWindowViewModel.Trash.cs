@@ -92,8 +92,10 @@ public partial class MainWindowViewModel
     private void RebuildTrashGroups()
     {
         TrashDayGroups.Clear();
+        var rowNumber = 1;
         foreach (var group in TrashItems.GroupBy(x => x.LocalDate))
         {
+            foreach (var item in group) item.RowNumber = rowNumber++;
             _trashState.DailyCounts.TryGetValue(group.Key, out var total);
             TrashDayGroups.Add(new HistoryDayGroupViewModel(group.Key, group.First().DateGroupKey, group,
                 total > 0 ? total : null, _trashState.SelectedDays.Contains(group.Key), OnTrashDaySelectionChanged));
@@ -131,7 +133,7 @@ public partial class MainWindowViewModel
         var state = _trashState;
         var generation = reset ? Interlocked.Increment(ref state.Generation) : Interlocked.Read(ref state.Generation);
         var query = BuildTrashQuery(reset ? null : state.Cursor);
-        if (reset) { state.Searching = true; state.Dirty = true; IsTrashLoadingMore = false; IsTrashLoading = true; TrashError = string.Empty; }
+        if (reset) { TrashScrollToTopRequested?.Invoke(); state.Searching = true; state.Dirty = true; IsTrashLoadingMore = false; IsTrashLoading = true; TrashError = string.Empty; }
         else IsTrashLoadingMore = true;
         try
         {
@@ -164,6 +166,8 @@ public partial class MainWindowViewModel
             if (reset) RebuildTrashGroups();
             else
             {
+                var nextRowNumber = Math.Max(1, TrashItems.Count - added.Count + 1);
+                foreach (var item in added) item.RowNumber = nextRowNumber++;
                 foreach (var chunk in added.Chunk(20))
                 {
                     if (generation != Interlocked.Read(ref state.Generation)) return;
