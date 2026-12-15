@@ -101,7 +101,12 @@ public partial class CopyIconButton : UserControl
         InitializeComponent();
         PropertyChanged += (_, args) =>
         {
-            if (args.Property == ButtonClassesProperty) ApplyButtonClasses();
+            if (args.Property == DataContextProperty && IsCopied)
+            {
+                StopTimer();
+                IsCopied = false;
+            }
+            else if (args.Property == ButtonClassesProperty) ApplyButtonClasses();
             else if (args.Property == ButtonSizeProperty) ApplyButtonSize();
             else if (args.Property == ToolTipTextProperty) UpdateVisualState();
             else if (args.Property == IconForegroundProperty) ApplyIconForeground();

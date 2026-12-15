@@ -84,7 +84,9 @@ public class CollectorVersionTests
         var client = new SqliteSchemaClient(db);
         var uri = new Uri("https://example.invalid/v2/pipeline");
         await TursoSchemaMigrator.InitializeAsync(client, uri, "test");
+        var previousCalls = client.PipelineCalls;
         await TursoSchemaMigrator.InitializeAsync(client, uri, "test");
+        Assert.Equal(previousCalls + 1, client.PipelineCalls);
         await using var read = db.CreateCommand();
         read.CommandText = "SELECT collector_version FROM visits WHERE id='old'";
         Assert.Equal(DBNull.Value, await read.ExecuteScalarAsync());
@@ -198,11 +200,13 @@ public class CollectorVersionTests
 
     private sealed class SqliteSchemaClient(SqliteConnection db) : ITursoPipelineClient
     {
+        public int PipelineCalls { get; private set; }
         public int AlterCount { get; private set; }
         public bool FailAlter { get; init; }
         public bool ConcurrentSuccess { get; init; }
         public async Task<IReadOnlyList<TursoExecuteResult>> ExecutePipelineAsync(Uri uri, string token, IReadOnlyList<TursoStatement> statements, CancellationToken ct = default)
         {
+            PipelineCalls++;
             var results = new List<TursoExecuteResult>();
             foreach (var statement in statements)
             {

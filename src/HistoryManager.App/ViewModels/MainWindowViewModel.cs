@@ -47,8 +47,34 @@ public partial class VisitItemViewModel : ObservableObject
     public bool HasDomain { get; }
     public string DomainInitial { get; }
     public string Browser { get; }
+    internal HistoryDayGroupViewModel? HistoryGroup { get; private set; }
+    public bool IsAlternateRow { get; private set; }
+    public Avalonia.CornerRadius HistoryCorners { get; private set; }
+    public Avalonia.Thickness HistoryOutline { get; private set; }
+
+    internal void SetHistoryPosition(HistoryDayGroupViewModel group, int index)
+    {
+        HistoryGroup = group;
+        IsAlternateRow = index % 2 != 0;
+        var top = index == 0;
+        var bottom = index == group.Items.Count - 1;
+        HistoryCorners = new(top ? 12 : 0, top ? 12 : 0, bottom ? 12 : 0, bottom ? 12 : 0);
+        HistoryOutline = new(1, top ? 1 : 0, 1, bottom ? 1 : 0);
+        OnPropertyChanged(nameof(IsAlternateRow));
+        OnPropertyChanged(nameof(HistoryCorners));
+        OnPropertyChanged(nameof(HistoryOutline));
+    }
+
     public string DeviceId { get; }
-    public string DeviceName { get; }
+    private string _deviceName = string.Empty;
+    public string DeviceName
+    {
+        get => _deviceName;
+        internal set
+        {
+            if (SetProperty(ref _deviceName, value)) OnPropertyChanged(nameof(SubtitleLabel));
+        }
+    }
     public string ProfileId { get; }
     public long VisitedAtUtcUs { get; }
     public string TimeOnlyLabel { get; }
@@ -58,7 +84,7 @@ public partial class VisitItemViewModel : ObservableObject
     public bool HasDeletedTime { get; }
     public DateOnly LocalDate { get; }
     public string DateGroupKey { get; }
-    public string SubtitleLabel { get; }
+    public string SubtitleLabel => HasDomain ? $"{Domain} · {DeviceName} · {FullTimeLabel}" : $"{DeviceName} · {FullTimeLabel}";
     public string DomainTimeLabel { get; }
     [ObservableProperty]
     private Avalonia.Thickness _rowBorderThickness = new(0, 0, 0, 1);
@@ -108,7 +134,6 @@ public partial class VisitItemViewModel : ObservableObject
         DeletedTimeLabel = visit.DeletedAtUtcUs.HasValue ? TimestampConverter.ToLocalDateTimeOffset(visit.DeletedAtUtcUs.Value).ToString("yyyy-MM-dd HH:mm:ss") : string.Empty;
         LocalDate = DateOnly.FromDateTime(local.Date);
         DateGroupKey = FormatDateHeader(local.Date);
-        SubtitleLabel = HasDomain ? $"{Domain} · {DeviceName} · {FullTimeLabel}" : $"{DeviceName} · {FullTimeLabel}";
         DomainTimeLabel = HasDomain ? $"{Domain} · {FullTimeLabel}" : FullTimeLabel;
     }
 
@@ -130,6 +155,8 @@ public partial class VisitItemViewModel : ObservableObject
         return $"{date:yyyy年MM月dd日} · {dow}";
     }
 }
+
+public sealed record HistoryFooterRow(bool HasMore);
 
 public partial class HistoryDayGroupViewModel : ObservableObject
 {
@@ -646,6 +673,8 @@ public partial class MainWindowViewModel : ObservableObject
         ? $"共 {TotalHistoryCount:N0} 条记录（已加载 {HistoryItems.Count:N0}）"
         : $"共 {TotalHistoryCount:N0} 条记录";
 
+    // A single virtualizing panel must see both headers and individual visits.
+    public ObservableCollection<object> HistoryRows { get; } = new();
     public ObservableCollection<HistoryDayGroupViewModel> HistoryDayGroups => _activeHistoryState.Groups;
     public ObservableCollection<string> BrowserFilterOptions { get; } = ["全部", "chrome", "edge", "brave", "firefox", "safari"];
     public ObservableCollection<VisitItemViewModel> HistoryItems => _activeHistoryState.Items;
@@ -1274,44 +1303,44 @@ public partial class MainWindowViewModel : ObservableObject
     private void RebuildHistoryGroups(HistoryListState? listState = null)
     {
         var state = listState ?? _activeHistoryState;
-        var active = ReferenceEquals(state, _activeHistoryState);
-        var previousStickyDate = active ? StickyDayGroup?.LocalDate : null;
+        var previousStickyDate = StickyDayGroup?.LocalDate;
         state.Groups.Clear();
-        foreach (var g in state.Items.GroupBy(x => x.LocalDate))
-        {
-            var first = g.First();
-            long? dayTotal = state.DailyCounts.TryGetValue(g.Key, out var cnt) ? cnt : null;
-            var isDaySelected = state.SelectedDays.Contains(g.Key);
-            state.Groups.Add(new HistoryDayGroupViewModel(
-                g.Key,
-                first.DateGroupKey,
-                g,
-                dayTotal,
-                isDaySelected,
-                OnDayGroupSelectionChanged));
-        }
-        if (!active) return;
-        if (previousStickyDate.HasValue)
-        {
-            StickyDayGroup = HistoryDayGroups.FirstOrDefault(g => g.LocalDate == previousStickyDate.Value);
-        }
-        OnPropertyChanged(nameof(IsHistoryEmpty));
-        OnPropertyChanged(nameof(ShowHistoryEmpty));
-        OnPropertyChanged(nameof(VisibleHistoryCountLabel));
-        OnPropertyChanged(nameof(ShowEndOfHistory));
+        HistoryRows.Clear();
+        AppendHistoryGroups(state, state.Items);
+        StickyDayGroup = state.Groups.FirstOrDefault(g => g.LocalDate == previousStickyDate);
+        if (StickyDayGroup is null) IsStickyHeaderVisible = false;
     }
 
     private void AppendHistoryGroups(HistoryListState state, IReadOnlyList<VisitItemViewModel> added)
     {
-        foreach (var group in added.GroupBy(x => x.LocalDate))
+        if (HistoryRows.LastOrDefault() is HistoryFooterRow) HistoryRows.RemoveAt(HistoryRows.Count - 1);
+        foreach (var day in added.GroupBy(x => x.LocalDate))
         {
-            var existing = state.Groups.FirstOrDefault(x => x.LocalDate == group.Key);
-            long? total = state.DailyCounts.TryGetValue(group.Key, out var count) ? count : null;
-            if (existing is not null) existing.AppendItems(group, total);
-            else state.Groups.Add(new HistoryDayGroupViewModel(group.Key, group.First().DateGroupKey, group, total,
-                state.SelectedDays.Contains(group.Key), OnDayGroupSelectionChanged));
+            // Pages are ordered by descending visit time; only the last day can continue.
+            var group = state.Groups.LastOrDefault();
+            long? total = state.DailyCounts.TryGetValue(day.Key, out var count) ? count : null;
+            var start = 0;
+            if (group is not null && group.LocalDate == day.Key)
+            {
+                start = group.Items.Count;
+                group.AppendItems(day, total);
+                group.Items[start - 1].SetHistoryPosition(group, start - 1);
+            }
+            else
+            {
+                group = new HistoryDayGroupViewModel(day.Key, day.First().DateGroupKey, day, total,
+                    state.SelectedDays.Contains(day.Key), OnDayGroupSelectionChanged);
+                state.Groups.Add(group);
+                HistoryRows.Add(group);
+            }
+            for (var i = start; i < group.Items.Count; i++)
+            {
+                var item = group.Items[i];
+                item.SetHistoryPosition(group, i);
+                HistoryRows.Add(item);
+            }
         }
-        if (!ReferenceEquals(state, _activeHistoryState)) return;
+        if (state.Items.Count > 0) HistoryRows.Add(new HistoryFooterRow(state.HasMore));
         OnPropertyChanged(nameof(IsHistoryEmpty));
         OnPropertyChanged(nameof(ShowHistoryEmpty));
         OnPropertyChanged(nameof(VisibleHistoryCountLabel));
@@ -1323,7 +1352,10 @@ public partial class MainWindowViewModel : ObservableObject
         state.Dirty = true;
         Interlocked.Increment(ref state.Generation);
         state.Searching = false;
-        if (ReferenceEquals(state, _activeHistoryState)) IsSearching = false;
+        if (ReferenceEquals(state, _activeHistoryState))
+        {
+            IsSearching = false;
+        }
         if (ReferenceEquals(state, _trashState)) { IsTrashLoading = false; IsTrashLoadingMore = false; }
     }
 
@@ -1593,7 +1625,7 @@ public partial class MainWindowViewModel : ObservableObject
             FromUtcUs: fromUtcUs,
             ToUtcUs: toUtcUs,
             Cursor: cursor,
-            Limit: 100,
+            Limit: cursor is null ? 20 : 100,
             Trash: ReferenceEquals(_activeHistoryState, _trashState),
             DeletedFromUtcUs: ReferenceEquals(_activeHistoryState, _trashState) && DeletedStartDate.HasValue
                 ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedStartDate.Value.Date, DateTimeKind.Local))) : null,
@@ -1601,7 +1633,7 @@ public partial class MainWindowViewModel : ObservableObject
                 ? TimestampConverter.ToUnixUtcMicroseconds(new DateTimeOffset(DateTime.SpecifyKind(DeletedEndDate.Value.Date.AddDays(1), DateTimeKind.Local))) : null);
     }
 
-    private async Task LoadHistoryAsync(bool reset, CancellationToken ct)
+    private async Task LoadHistoryAsync(bool reset, CancellationToken ct, Task? devicesReady = null)
     {
         if (string.IsNullOrWhiteSpace(TursoUrl))
         {
@@ -1655,7 +1687,9 @@ public partial class MainWindowViewModel : ObservableObject
                 ? new HashSet<string>(StringComparer.Ordinal)
                 : new HashSet<string>(state.Items.Select(x => x.Id), StringComparer.Ordinal);
 
-            var deviceMap = Devices.ToDictionary(d => d.Id, d => d.Name, StringComparer.OrdinalIgnoreCase);
+            var waitingForDevices = devicesReady is { IsCompleted: false };
+            var deviceMap = waitingForDevices ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                : Devices.ToDictionary(d => d.Id, d => d.Name, StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(CurrentDeviceId) && !string.IsNullOrWhiteSpace(CurrentDeviceName))
                 deviceMap.TryAdd(CurrentDeviceId, CurrentDeviceName);
 
@@ -1666,7 +1700,7 @@ public partial class MainWindowViewModel : ObservableObject
                 if (!existingIds.Add(v.Id))
                     continue;
 
-                var devName = deviceMap.TryGetValue(v.DeviceId, out var name) ? name : v.DeviceId;
+                var devName = deviceMap.TryGetValue(v.DeviceId, out var name) ? name : waitingForDevices ? "加载中…" : v.DeviceId;
                 var vm = new VisitItemViewModel(v, devName);
                 if (!reset && ReferenceEquals(state, _activeHistoryState) && IsBatchMode && state.SelectedDays.Contains(vm.LocalDate))
                 {
@@ -1685,16 +1719,6 @@ public partial class MainWindowViewModel : ObservableObject
             if (anyAutoSelected)
             {
                 SelectedVisitCount = state.Items.Count(x => x.IsSelected);
-            }
-
-            if (addedItems.Count > 0 && _faviconService is not null)
-            {
-                PopulateFaviconsAsync(addedItems);
-            }
-
-            if (addedItems.Count > 0 && _favoriteRepository is not null)
-            {
-                _ = PopulateFavoritedStatesAsync(addedItems);
             }
 
             if (page.DailyCounts is not null)
@@ -1724,15 +1748,21 @@ public partial class MainWindowViewModel : ObservableObject
             state.Loaded = true;
             state.Dirty = false;
             if (ReferenceEquals(state, _activeHistoryState)) { TotalHistoryCount = state.Total; HasMoreHistory = state.HasMore; }
-            if (reset) RebuildHistoryGroups(state);
-            else
+            if (reset)
             {
-                foreach (var chunk in addedItems.Chunk(20))
-                {
-                    if (generation != Interlocked.Read(ref state.Generation)) return;
-                    AppendHistoryGroups(state, chunk);
-                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                }
+                StickyDayGroup = null;
+                RebuildHistoryGroups(state);
+            }
+            else AppendHistoryGroups(state, addedItems);
+
+            if (addedItems.Count > 0 && _faviconService is not null)
+            {
+                PopulateFaviconsAsync(addedItems);
+            }
+
+            if (addedItems.Count > 0 && _favoriteRepository is not null)
+            {
+                _ = PopulateFavoritedStatesAsync(addedItems);
             }
         }
         catch (OperationCanceledException)
@@ -2330,21 +2360,7 @@ public partial class MainWindowViewModel : ObservableObject
                 try
                 {
                     await _historyRepository.InitializeSchemaAsync(ct);
-                    var registered = await _identityService.RegisterCurrentDeviceAsync(CurrentDeviceName, ct);
-                    CurrentDeviceId = registered.Id;
-                    CurrentDeviceName = registered.Name;
-
-                    IsConnected = true;
-                    IsStorageSetupModalVisible = false;
-                    StorageSetupModalError = string.Empty;
-                    IsStorageSetupError = false;
-                    SelectedNavIndex = 3; // 全部历史
-                    StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
-                    BackgroundStatus = HeadlessSyncAgentHost.IsAgentRunning() ? "后台服务已启动" : "后台服务未运行";
-#if DEBUG
-                    if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
-#endif
-                    await RefreshConnectedDataAsync(ct);
+                    await RefreshConnectedDataAsync(ct, autoConnect: true);
                 }
                 catch (Exception connEx)
                 {
@@ -2374,10 +2390,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         finally
         {
-            _initialConnectionLoading = false;
-            OnPropertyChanged(nameof(IsHistoryLoading));
-            OnPropertyChanged(nameof(ShowHistoryEmpty));
-            OnPropertyChanged(nameof(ShowEndOfHistory));
+            FinishInitialHistoryLoading();
         }
     }
 
@@ -2492,12 +2505,53 @@ public partial class MainWindowViewModel : ObservableObject
         finally { IsBusy = false; }
     }
 
-    private async Task RefreshConnectedDataAsync(CancellationToken ct)
+    private void FinishInitialHistoryLoading()
+    {
+        if (!_initialConnectionLoading) return;
+        _initialConnectionLoading = false;
+        OnPropertyChanged(nameof(IsHistoryLoading));
+        OnPropertyChanged(nameof(ShowHistoryEmpty));
+        OnPropertyChanged(nameof(ShowEndOfHistory));
+    }
+
+    private async Task RegisterAndLoadDevicesAsync(CancellationToken ct)
+    {
+        var registered = await _identityService.RegisterCurrentDeviceAsync(CurrentDeviceName, ct);
+        CurrentDeviceId = registered.Id;
+        CurrentDeviceName = registered.Name;
+
+        IsConnected = true;
+        IsStorageSetupModalVisible = false;
+        StorageSetupModalError = string.Empty;
+        IsStorageSetupError = false;
+        SelectedNavIndex = 3; // 全部历史
+        StatusMessage = $"已自动连接到云端（{registered.Name}），正在加载历史并启动后台采集...";
+        BackgroundStatus = HeadlessSyncAgentHost.IsAgentRunning() ? "后台服务已启动" : "后台服务未运行";
+#if DEBUG
+        if (Program.DebugAgentError is not null) BackgroundStatus = Program.DebugAgentError;
+#endif
+        await LoadDevicesAsync(silent: true, ct);
+    }
+
+    private async Task RefreshConnectedDataAsync(CancellationToken ct, bool autoConnect = false)
     {
         InvalidateHistoryState(_historyState);
         InvalidateHistoryState(_trashState);
-        await LoadDevicesAsync(silent: true, ct);
-        await LoadHistoryAsync(reset: true, ct);
+        var devicesReady = autoConnect ? RegisterAndLoadDevicesAsync(ct) : LoadDevicesAsync(silent: true, ct);
+        await LoadHistoryAsync(reset: true, ct, devicesReady);
+        FinishInitialHistoryLoading();
+        try
+        {
+            await devicesReady;
+        }
+        finally
+        {
+            // Update the existing rows in place, including when registration failed.
+            var names = Devices.ToDictionary(d => d.Id, d => d.Name, StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(CurrentDeviceId)) names.TryAdd(CurrentDeviceId, CurrentDeviceName);
+            foreach (var item in HistoryItems)
+                item.DeviceName = names.GetValueOrDefault(item.DeviceId, item.DeviceId);
+        }
         await RefreshFavoriteGroupsAsync(ct);
         await LoadFavoritesAsync(reset: true, ct);
     }

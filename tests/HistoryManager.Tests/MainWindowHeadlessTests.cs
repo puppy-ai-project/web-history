@@ -425,6 +425,128 @@ public sealed class MainWindowHeadlessTests
         Assert.True(favorites.FavoriteQueries > 1);
     }
 
+    [AvaloniaFact]
+    public async Task StartupOverlapsRegistrationAndHistoryAndShowsResultsBeforeFavorites()
+    {
+        var devices = new TestDevices { RegistrationGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var history = new TestHistory
+        {
+            QueryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            QueryOverride = _ => Task.FromResult(new PagedResult<Visit>([MakeVisit("early", false)], null, false))
+        };
+        var favorites = new TestFavorites { GroupsGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: devices, historyOverride: history,
+            favoriteOverride: favorites, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.SaveConnectionCommand.ExecuteAsync(null);
+        var startup = vm.LoadSavedConnectionAsync();
+        try
+        {
+            await history.QueryStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(vm.IsHistoryLoading);
+            var early = Assert.Single(vm.HistoryItems);
+            Assert.Equal("加载中…", early.DeviceName);
+            devices.RegistrationGate.SetResult();
+            await favorites.GroupsStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(vm.IsHistoryLoading);
+            Assert.Same(early, Assert.Single(vm.HistoryItems));
+            Assert.Equal("d", early.DeviceName);
+            Assert.Single(vm.Devices);
+            Assert.Equal(1, history.Queries);
+        }
+        finally
+        {
+            devices.RegistrationGate.TrySetResult();
+            favorites.GroupsGate.TrySetResult();
+            await startup;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task HistoryStartsWithTwentyThenPagesByOneHundredWithoutGaps()
+    {
+        var visits = Enumerable.Range(1, 125).Select(i => MakeVisit(i.ToString(), false)).ToArray();
+        var requests = new List<(int Offset, int Limit)>();
+        var history = new TestHistory
+        {
+            QueryOverride = query =>
+            {
+                var start = query.Cursor is null ? 0 : int.Parse(query.Cursor.Id);
+                requests.Add((start, query.Limit));
+                var rows = visits.Skip(start).Take(query.Limit).ToArray();
+                var more = start + rows.Length < visits.Length;
+                return Task.FromResult(new PagedResult<Visit>(rows,
+                    more ? new HistoryCursor(1, rows[^1].Id) : null, more));
+            }
+        };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(),
+            historyOverride: history, providerOverride: new TestProvider());
+        vm.TursoUrl = "https://example.com";
+        vm.TursoToken = "token";
+        await vm.TestAndInitializeCommand.ExecuteAsync(null);
+        Assert.Equal(20, vm.HistoryItems.Count);
+        await vm.TryLoadMoreHistoryAsync();
+        Assert.Equal(120, vm.HistoryItems.Count);
+        await vm.TryLoadMoreHistoryAsync();
+        Assert.False(vm.HasMoreHistory);
+        Assert.Equal(visits.Select(v => v.Id), vm.HistoryItems.Select(v => v.Id));
+        Assert.Equal(new[] { (0, 20), (20, 100), (120, 100) }, requests);
+    }
+
+    [AvaloniaFact]
+    public async Task HistoryRecyclesRowsAcrossDaysAndPreservesSelectionAndExpansion()
+    {
+        var visits = Enumerable.Range(1, 300).Select(i => MakeVisit(i.ToString(), false) with
+            { VisitedAtUtcUs = i <= 150 ? 86400000000L : 1L }).ToArray();
+        var history = new TestHistory { QueryOverride = _ => Task.FromResult(new PagedResult<Visit>(visits, null, false)) };
+        var vm = CreateTestViewModel(PlatformKind.MacOS, deviceOverride: new TestDevices(),
+            historyOverride: history, providerOverride: new TestProvider());
+        var window = new MainWindow(vm);
+        window.Show();
+        try
+        {
+            vm.TursoUrl = "https://example.com";
+            vm.TursoToken = "token";
+            await vm.TestAndInitializeCommand.ExecuteAsync(null);
+            window.UpdateLayout();
+            var list = window.FindControl<ListBox>("HistoryList")!;
+            var scroll = window.FindControl<ScrollToTopButton>("HistoryScrollToTopButton")!.TargetScrollViewer!;
+            Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
+            Assert.Equal(303, list.ItemCount);
+            var initial = list.GetRealizedContainers().ToArray();
+            Assert.InRange(initial.Length, 2, 30);
+            Assert.Same(vm.HistoryDayGroups[0], initial[0].DataContext);
+            var first = vm.HistoryItems[0];
+            var collapsedHeight = list.ContainerFromIndex(1)!.Bounds.Height;
+            first.IsExpanded = true;
+            vm.IsBatchMode = true;
+            vm.HistoryDayGroups[0].IsDaySelected = true;
+            window.UpdateLayout();
+            Assert.Equal(150, vm.SelectedVisitCount);
+            Assert.True(list.ContainerFromIndex(1)!.Bounds.Height > collapsedHeight);
+            list.ScrollIntoView(list.ItemCount - 1);
+            window.UpdateLayout();
+            var last = list.GetRealizedContainers().ToArray();
+            Assert.InRange(last.Length, 2, 30);
+            Assert.DoesNotContain(last, c => ReferenceEquals(c.DataContext, first));
+            Assert.Contains(last, c => c.DataContext is HistoryFooterRow { HasMore: false });
+            Assert.True(scroll.Offset.Y > 0);
+            Assert.Same(vm.HistoryDayGroups[1], vm.StickyDayGroup);
+            Assert.False(vm.IsStickyDaySelected);
+            Assert.False(vm.HistoryItems[^1].IsExpanded);
+            list.ScrollIntoView(0);
+            window.UpdateLayout();
+            Assert.Same(first, list.ContainerFromIndex(1)!.DataContext);
+            Assert.True(first.IsExpanded);
+            Assert.True(list.ContainerFromIndex(1)!.Bounds.Height > collapsedHeight);
+            Assert.True(first.IsSelected);
+            Assert.False(vm.IsStickyHeaderVisible);
+            Assert.NotEmpty(initial.Intersect(list.GetRealizedContainers()));
+        }
+        finally { window.Close(); }
+    }
+
     private sealed class TestProvider : ICloudStorageProvider
     {
         public string ProviderId => "test";
@@ -438,7 +560,12 @@ public sealed class MainWindowHeadlessTests
         private Device? _device;
         public Task<Device?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult(_device);
         public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Device>>(_device is null ? [] : [_device]);
-        public Task UpsertAsync(Device device, CancellationToken ct = default) { _device = device; return Task.CompletedTask; }
+        public TaskCompletionSource? RegistrationGate;
+        public async Task UpsertAsync(Device device, CancellationToken ct = default)
+        {
+            if (RegistrationGate != null) await RegistrationGate.Task.WaitAsync(ct);
+            _device = device;
+        }
         public Task RenameAsync(string id, string name, long time, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SetDisabledAsync(string id, long? time, long updated, CancellationToken ct = default) => throw new NotSupportedException();
         public Task TouchLastSeenAsync(string id, long time, CancellationToken ct = default) => throw new NotSupportedException();
@@ -467,7 +594,15 @@ public sealed class MainWindowHeadlessTests
     {
         public int GroupQueries;
         public int FavoriteQueries;
-        public Task<IReadOnlyList<FavoriteGroup>> ListGroupsAsync(CancellationToken ct = default) { GroupQueries++; return Task.FromResult<IReadOnlyList<FavoriteGroup>>([]); }
+        public TaskCompletionSource? GroupsGate;
+        public TaskCompletionSource GroupsStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<IReadOnlyList<FavoriteGroup>> ListGroupsAsync(CancellationToken ct = default)
+        {
+            GroupQueries++;
+            GroupsStarted.TrySetResult();
+            if (GroupsGate != null) await GroupsGate.Task.WaitAsync(ct);
+            return [];
+        }
         public Task<PagedResult<FavoriteItem>> QueryFavoritesAsync(FavoriteQuery query, CancellationToken ct = default) { FavoriteQueries++; return Task.FromResult(new PagedResult<FavoriteItem>([], null, false)); }
         public Task<FavoriteGroup> CreateGroupAsync(string name, CancellationToken ct = default) => throw new NotSupportedException();
         public Task RenameGroupAsync(string id, string name, CancellationToken ct = default) => throw new NotSupportedException();

@@ -26,7 +26,6 @@ public partial class MainWindow : Window
     private (PixelPoint Position, Size Size)? _beforeFullScreen;
     private CancellationTokenSource? _boundsSaveCts;
     private const double ScrollToTopThreshold = 240;
-    private ItemsControl? _historyDayGroupsControl;
     private ScrollToTopButton? _historyScrollToTopButton;
     private ScrollToTopButton? _trashScrollToTopButton;
     private ScrollToTopButton? _favoritesScrollToTopButton;
@@ -477,51 +476,45 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnHistoryTemplateApplied(object? sender, Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+    {
+        _historyScrollToTopButton = this.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
+        if (_historyScrollToTopButton is not null)
+            _historyScrollToTopButton.TargetScrollViewer = e.NameScope.Find<ScrollViewer>("HistoryScrollViewer");
+    }
+
     private void OnHistoryScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        var scrollViewer = sender as ScrollViewer;
-        if (scrollViewer is null || !scrollViewer.IsEffectivelyVisible) return;
+        if (sender is not ScrollViewer scrollViewer || !scrollViewer.IsEffectivelyVisible) return;
+        if (_historyScrollToTopButton is not null)
+            _historyScrollToTopButton.IsShown = scrollViewer.Offset.Y > ScrollToTopThreshold;
 
-        var backToTop = _historyScrollToTopButton ??= this.FindControl<ScrollToTopButton>("HistoryScrollToTopButton");
-        if (backToTop is not null)
+        // Only inspect realized rows. The day's header itself may already be recycled.
+        HistoryDayGroupViewModel? activeGroup = null;
+        if (scrollViewer.Offset.Y > 12)
         {
-            backToTop.IsShown = scrollViewer.Offset.Y > ScrollToTopThreshold;
-        }
-
-        var dayGroupsControl = _historyDayGroupsControl ??= this.FindControl<ItemsControl>("DayGroupsControl");
-        if (scrollViewer is null || dayGroupsControl is null || _viewModel.HistoryDayGroups.Count == 0)
-        {
-            _viewModel.IsStickyHeaderVisible = false;
-            _viewModel.StickyDayGroup = null;
-            return;
-        }
-
-        if (scrollViewer.Offset.Y <= 12)
-        {
-            _viewModel.IsStickyHeaderVisible = false;
-            _viewModel.StickyDayGroup = null;
-            return;
-        }
-
-        HistoryDayGroupViewModel? activeGroup = _viewModel.HistoryDayGroups[0];
-        for (var i = 0; i < _viewModel.HistoryDayGroups.Count; i++)
-        {
-            if (dayGroupsControl.ContainerFromIndex(i) is Control container)
+            var nearest = double.NegativeInfinity;
+            foreach (var container in HistoryList.GetRealizedContainers())
             {
-                var pos = container.TranslatePoint(new Point(0, 0), scrollViewer);
-                if (pos.HasValue && pos.Value.Y <= 16)
+                if (container.TranslatePoint(default, scrollViewer) is not { } point ||
+                    point.Y > 16 || point.Y <= nearest) continue;
+                var day = container.DataContext switch
                 {
-                    activeGroup = _viewModel.HistoryDayGroups[i];
-                }
+                    HistoryDayGroupViewModel header => header,
+                    VisitItemViewModel visit => visit.HistoryGroup,
+                    _ => null
+                };
+                if (day is null) continue;
+                nearest = point.Y;
+                activeGroup = day;
             }
         }
-
-        if (activeGroup is not null)
+        _viewModel.IsStickyHeaderVisible = activeGroup != null;
+        _viewModel.StickyDayGroup = activeGroup;
+        if (activeGroup != null)
         {
-            _viewModel.StickyDayGroup = activeGroup;
             _viewModel.StickyDateHeaderTitle = activeGroup.DateHeader;
             _viewModel.StickyDateHeaderCount = activeGroup.CountLabel;
-            _viewModel.IsStickyHeaderVisible = true;
         }
 
         // Infinite scroll: trigger only when user actively scrolls downward near bottom
@@ -533,10 +526,11 @@ public partial class MainWindow : Window
             _viewModel.IsConnected)
         {
             var remaining = scrollViewer.Extent.Height - (scrollViewer.Offset.Y + scrollViewer.Viewport.Height);
-            if (remaining <= 180)
-            {
+            // Extent is estimated for unrealized, variable-height rows.
+            var nearLastRow = HistoryList.ItemsPanelRoot is VirtualizingStackPanel panel &&
+                panel.LastRealizedIndex >= HistoryList.ItemCount - 4;
+            if (remaining <= 180 || nearLastRow)
                 _ = _viewModel.TryLoadMoreHistoryAsync();
-            }
         }
     }
 

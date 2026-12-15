@@ -5,15 +5,18 @@ public static class TursoSchemaMigrator
 {
     public static async Task InitializeAsync(ITursoPipelineClient client, Uri uri, string token, CancellationToken ct = default)
     {
-        await client.ExecutePipelineAsync(uri, token,
-            TursoSchema.InitializeStatements.Select(sql => new TursoStatement(sql)).ToList(), ct).ConfigureAwait(false);
-        await EnsureColumnAsync(client, uri, token, "collector_version", "ALTER TABLE visits ADD COLUMN collector_version TEXT", ct).ConfigureAwait(false);
-        await EnsureColumnAsync(client, uri, token, "is_recoverable", "ALTER TABLE visits ADD COLUMN is_recoverable INTEGER NOT NULL DEFAULT 0", ct).ConfigureAwait(false);
+        // The pipeline executes in order, including when visits is created on first use.
+        var statements = TursoSchema.InitializeStatements.Select(sql => new TursoStatement(sql))
+            .Append(new TursoStatement("PRAGMA table_info(visits)")).ToList();
+        var results = await client.ExecutePipelineAsync(uri, token, statements, ct).ConfigureAwait(false);
+        var schema = results[statements.Count - 1];
+        await EnsureColumnAsync(client, uri, token, schema, "collector_version", "ALTER TABLE visits ADD COLUMN collector_version TEXT", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(client, uri, token, schema, "is_recoverable", "ALTER TABLE visits ADD COLUMN is_recoverable INTEGER NOT NULL DEFAULT 0", ct).ConfigureAwait(false);
     }
 
-    private static async Task EnsureColumnAsync(ITursoPipelineClient client, Uri uri, string token, string column, string sql, CancellationToken ct)
+    private static async Task EnsureColumnAsync(ITursoPipelineClient client, Uri uri, string token, TursoExecuteResult schema, string column, string sql, CancellationToken ct)
     {
-        if (await HasColumnAsync(client, uri, token, column, ct).ConfigureAwait(false)) return;
+        if (HasColumn(schema, column)) return;
         try
         {
             await client.ExecutePipelineAsync(uri, token,
@@ -24,14 +27,13 @@ public static class TursoSchemaMigrator
         {
             // A concurrent client may have completed the same additive migration.
             // Recheck; otherwise preserve the original error and stop initialization.
-            if (!await HasColumnAsync(client, uri, token, column, ct).ConfigureAwait(false)) throw;
+            var check = await client.ExecutePipelineAsync(uri, token, [new TursoStatement("PRAGMA table_info(visits)")], ct).ConfigureAwait(false);
+            if (!HasColumn(check[0], column)) throw;
         }
     }
 
-    private static async Task<bool> HasColumnAsync(ITursoPipelineClient client, Uri uri, string token, string column, CancellationToken ct)
+    private static bool HasColumn(TursoExecuteResult result, string column)
     {
-        var results = await client.ExecutePipelineAsync(uri, token, [new TursoStatement("PRAGMA table_info(visits)")], ct).ConfigureAwait(false);
-        var result = results.FirstOrDefault() ?? throw new InvalidOperationException("Unable to inspect visits schema.");
         var nameIndex = result.Columns.ToList().FindIndex(name => string.Equals(name, "name", StringComparison.OrdinalIgnoreCase));
         if (nameIndex < 0) throw new InvalidOperationException("Unable to inspect visits schema columns.");
         return result.Rows.Any(row => row.Count > nameIndex && string.Equals(row[nameIndex], column, StringComparison.OrdinalIgnoreCase));
