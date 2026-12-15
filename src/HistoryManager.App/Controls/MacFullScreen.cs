@@ -8,7 +8,7 @@ namespace HistoryManager.App.Controls;
 /// <summary>Observes one NSWindow without replacing Avalonia's delegate.</summary>
 internal sealed class MacFullScreen : IDisposable
 {
-    private const nint Resizable = 1 << 3, FullScreen = 1 << 14, Primary = 1 << 7;
+    private const nint FullScreen = 1 << 14, Primary = 1 << 7;
     private readonly nint _window, _observer;
     private readonly Action _changed, _refreshInsets;
     private readonly DispatcherTimer _watchdog = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -39,6 +39,7 @@ internal sealed class MacFullScreen : IDisposable
         _refreshInsets = refreshInsets;
         EnsureFlag("collectionBehavior", "setCollectionBehavior:", Primary);
         Active = IsFullScreen();
+        if (Active) HideEmptyTitleBar();
         if (_observerClass == 0)
         {
             _observerClass = objc_allocateClassPair(objc_getClass("NSObject"), "HistoryManagerWindowObserver", 0);
@@ -63,7 +64,7 @@ internal sealed class MacFullScreen : IDisposable
         if ((flags & flag) == 0) Send(_window, Sel(setter), flags | flag);
     }
 
-    // Avalonia's undecorated zoom frame can be overwritten during native Space exit.
+    // The saved zoom frame can be overwritten during native Space exit.
     // Keep the original window frame only for undoing an explicit Option-click.
     private (PixelPoint Position, Size Size)? _beforeZoom;
 
@@ -86,8 +87,8 @@ internal sealed class MacFullScreen : IDisposable
         owner.Position = frame.Position;
     }
 
-    // AppKit can magnify the clipped window snapshot during Space entry.
-    // Move only windows crossing a side edge, keeping their size and display.
+    // AppKit can magnify a clipped snapshot even with native decorations.
+    // Move only the off-screen portion into view, without resizing the window.
     public void RevealForEntry(Window owner)
     {
         Dispatcher.UIThread.VerifyAccess();
@@ -103,7 +104,7 @@ internal sealed class MacFullScreen : IDisposable
         else
             frame = ReadFrame(_window, selector);
         if (frame.Width > bounds.Width) return;
-        frame.X = bounds.X + Math.Round((bounds.Width - frame.Width) / 2);
+        frame.X = Math.Clamp(frame.X, bounds.X, bounds.Right - frame.Width);
         SetFrame(_window, Sel("setFrame:display:animate:"), frame, 1, 1);
     }
 
@@ -124,10 +125,28 @@ internal sealed class MacFullScreen : IDisposable
 
     private bool IsFullScreen() => (Read(_window, Sel("styleMask")) & FullScreen) != 0;
 
+    // AppKit hosts the native traffic lights in a separate window in full screen.
+    // NoChrome hides the buttons, but their empty host still covers our title bar.
+    private void HideEmptyTitleBar()
+    {
+        var button = StandardButton(_window, Sel("standardWindowButton:"), 0);
+        if (button == 0 || (Read(button, Sel("isHidden")) & 1) == 0) return;
+        var host = Read(button, Sel("window"));
+        if (host == 0 || host == _window) return;
+        Send(host, Sel("setIgnoresMouseEvents:"), 1);
+        Send(host, Sel("setHasShadow:"), 0);
+        Send(host, Sel("setOpaque:"), 0);
+        Send(host, Sel("setBackgroundColor:"), Read(objc_getClass("NSColor"), Sel("clearColor")));
+        Send(Read(host, Sel("contentView")), Sel("setHidden:"), 1);
+    }
+
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint StandardButton(nint obj, nint sel, nint button);
+
     private void Finish()
     {
         _watchdog.Stop();
         Active = IsFullScreen();
+        if (Active) HideEmptyTitleBar();
         Busy = false;
         _changed();
     }
@@ -141,10 +160,6 @@ internal sealed class MacFullScreen : IDisposable
         }
         else if (selector == Sel("WillEnterFullScreen:") || selector == Sel("WillExitFullScreen:"))
         {
-            // Avalonia 11.2.3 strips Resizable from the borderless mask on both
-            // transitions. Without it AppKit moves the frame on exit while it
-            // still has the full-screen height, pushing its top off screen.
-            instance.EnsureFlag("styleMask", "setStyleMask:", Resizable);
             if (!instance.Busy) instance.Begin(Read(instance._window, Sel("isZoomed")) != 0);
         }
         else

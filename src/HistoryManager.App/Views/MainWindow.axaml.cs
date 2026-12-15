@@ -62,6 +62,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _viewModel = viewModel;
+        if (OperatingSystem.IsMacOS() && viewModel.WindowControlsOnLeft)
+        {
+            SystemDecorations = SystemDecorations.Full;
+            ExtendClientAreaChromeHints = Avalonia.Platform.ExtendClientAreaChromeHints.NoChrome;
+            ExtendClientAreaTitleBarHeightHint = 0;
+            ExtendClientAreaToDecorationsHint = true;
+        }
         DataContext = _viewModel;
 
         _viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
@@ -315,7 +322,7 @@ public partial class MainWindow : Window
         WindowChromeClip.Padding = _mac?.SafeArea ?? default;
         WindowChromeClip.CornerRadius = WindowChromeBorder.CornerRadius = new CornerRadius(expanded ? 0 : 12);
         WindowChromeBorder.IsVisible = !full && !busy;
-        ResizeGrips.IsVisible = !expanded;
+        ResizeGrips.IsVisible = !expanded && _mac == null;
         UpdateWindowChromeClip();
     }
 

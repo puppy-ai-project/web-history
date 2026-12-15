@@ -477,13 +477,19 @@ public sealed class MainWindowHeadlessTests
         public Task<IReadOnlyDictionary<string, FavoriteItem>> GetByVisitIdsAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
     }
     [AvaloniaFact]
-    public void MainWindow_UsesSystemDecorationsNone_AndMacOsPlacesControlsOnLeft()
+    public void MainWindow_MacUsesNativeFrameWithCustomControlsOnLeft()
     {
         var vm = CreateTestViewModel(PlatformKind.MacOS);
         var window = new MainWindow(vm);
         window.Show();
 
-        Assert.Equal(SystemDecorations.None, window.SystemDecorations);
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.Equal(SystemDecorations.Full, window.SystemDecorations);
+            Assert.True(window.ExtendClientAreaToDecorationsHint);
+            Assert.Equal(Avalonia.Platform.ExtendClientAreaChromeHints.NoChrome, window.ExtendClientAreaChromeHints);
+            Assert.Equal(0, window.ExtendClientAreaTitleBarHeightHint);
+        }
 
         var leftControls = window.FindControl<StackPanel>("LeftWindowControls");
         var rightControls = window.FindControl<StackPanel>("RightWindowControls");
@@ -548,6 +554,8 @@ public sealed class MainWindowHeadlessTests
 
         Assert.NotNull(leftControls);
         Assert.NotNull(rightControls);
+        Assert.Equal(SystemDecorations.None, window.SystemDecorations);
+        Assert.False(window.ExtendClientAreaToDecorationsHint);
         Assert.False(leftControls.IsVisible);
         Assert.True(rightControls.IsVisible);
         vm.ToggleMaximizeCommand.Execute(null);
