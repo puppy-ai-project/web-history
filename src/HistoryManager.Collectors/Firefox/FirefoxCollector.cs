@@ -139,7 +139,7 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
         string databaseGeneration,
         long afterVisitId,
         int batchLimit,
-        CancellationToken ct = default)
+        CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
     {
         if (batchLimit <= 0) batchLimit = 200;
         return await SnapshotHelper.ReadAsync<CollectionBatchResult>(profile.HistoryFilePath, _logger, ct, async conn =>
@@ -155,6 +155,11 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
             }
 
             var selectTitle = placesCols.Contains("title") ? "p.title" : "NULL AS title";
+            var created = HistoryCheckpoint.CreationTime(profile.HistoryFilePath);
+            var reset = await HistoryCheckpoint.Firefox.IsResetAsync(conn, previousAnchor?.Id ?? afterVisitId, previousAnchor, created, ct);
+            var generation = reset ? Guid.NewGuid().ToString("D") : databaseGeneration;
+            var cursor = reset ? 0L : afterVisitId;
+
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = $"""
                 SELECT v.id, v.visit_date, p.url, {selectTitle}
@@ -164,13 +169,13 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
                 ORDER BY v.id ASC
                 LIMIT $limit
                 """;
-            cmd.Parameters.AddWithValue("$afterId", afterVisitId);
+            cmd.Parameters.AddWithValue("$afterId", cursor);
             cmd.Parameters.AddWithValue("$limit", batchLimit);
 
             var nowUtcUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             var visits = new List<Visit>();
-            var maxId = afterVisitId;
-            CollectorAnchor? anchor = null;
+            var maxId = cursor;
+            string? lastTime = null, lastUrl = null;
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -184,16 +189,17 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
                 if (visitId > maxId)
                 {
                     maxId = visitId;
-                    anchor = new CollectorAnchor(visitId, rawStr);
+                    lastTime = rawStr;
+                    lastUrl = url;
                 }
 
-                var id = VisitIdGenerator.Generate(deviceId, "firefox", profile.ProfileId, databaseGeneration, visitId);
+                var id = VisitIdGenerator.Generate(deviceId, "firefox", profile.ProfileId, generation, visitId);
                 visits.Add(new Visit(
                     Id: id,
                     DeviceId: deviceId,
                     Browser: "firefox",
                     ProfileId: profile.ProfileId,
-                    DatabaseGeneration: databaseGeneration,
+                    DatabaseGeneration: generation,
                     VisitId: visitId,
                     RawVisitTime: rawStr,
                     VisitedAtUtcUs: TimestampConverter.FromFirefoxMicroseconds(rawVisitDate),
@@ -206,7 +212,8 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
                     DeletedAtUtcUs: null));
             }
 
-            return new CollectionBatchResult(visits, 0, 0, maxId, anchor, true);
+            var anchor = lastTime is null ? null : HistoryCheckpoint.Create(maxId, lastTime, lastUrl, created);
+            return new CollectionBatchResult(visits, 0, 0, maxId, anchor, true, ResetGeneration: reset ? generation : null);
         });
     }
 }

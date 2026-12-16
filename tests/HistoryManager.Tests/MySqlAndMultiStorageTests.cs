@@ -163,7 +163,7 @@ public sealed class MySqlAndMultiStorageTests
 
     private sealed class RecordingHistoryRepo : IHistoryRepository
     {
-        public Task InitializeSchemaAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null) => Task.CompletedTask;
         public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) => Task.FromResult(new PagedResult<Visit>([], null, false));
         public Task CommitCollectorBatchAsync(string deviceId, string browser, string profileId, CollectorProfileState updatedState, IReadOnlyList<Visit> visits, CancellationToken ct = default) => Task.CompletedTask;
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default) => Task.FromResult(0);
@@ -184,7 +184,7 @@ public sealed class MySqlAndMultiStorageTests
             string databaseGeneration,
             long afterVisitId,
             int batchLimit,
-            CancellationToken ct = default)
+            CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
         {
             LastAfterVisitId = afterVisitId;
             return Task.FromResult(new CollectionBatchResult([], 0, 0, afterVisitId, null, true));

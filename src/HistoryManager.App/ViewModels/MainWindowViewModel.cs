@@ -308,6 +308,33 @@ public partial class DeviceItemViewModel : ObservableObject
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    [ObservableProperty] private string _historyLoadingText = "正在加载历史记录…";
+    [ObservableProperty] private int _migrationPercent;
+    [ObservableProperty] private bool _isMigratingHistory;
+
+    private async Task InitializeHistoryWithProgressAsync(CancellationToken ct)
+    {
+        var active = true;
+        try
+        {
+            HistoryLoadingText = "正在检查历史记录指纹…";
+            await HistorySchemaStartup.InitializeAsync(_historyRepository, _activeStorageTargetKey ?? "", ct, (done, total) =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!active || total <= 0) return;
+                    IsMigratingHistory = true;
+                    MigrationPercent = (int)Math.Min(100, 100d * done / total);
+                    HistoryLoadingText = $"正在生成历史记录指纹  {done:N0} / {total:N0} 条  ·  {MigrationPercent}%";
+                }, DispatcherPriority.Send));
+        }
+        finally
+        {
+            active = false;
+            IsMigratingHistory = false;
+            HistoryLoadingText = "正在加载历史记录…";
+        }
+    }
+
     private sealed class HistoryListState
     {
         public ObservableCollection<VisitItemViewModel> Items { get; } = [];
@@ -953,7 +980,7 @@ public partial class MainWindowViewModel : ObservableObject
         IsConnected && IsSelectedStorageDifferentFromActive();
 
     public string StorageActionHint => IsSwitchingStorageTarget
-        ? $"当前生效数据源：{ActiveCloudProviderDisplayName}。点击「切换」并输入 1 确认后，将自动保存连接信息、验证连接、初始化表并切换到 {SelectedCloudProvider?.DisplayName ?? "目标数据源"}。"
+        ? $"当前生效数据源：{ActiveCloudProviderDisplayName}。点击「切换」并输入 1 确认后，将自动保存连接信息、验证连接、初始化表并切换到 {SelectedCloudProvider?.DisplayName ?? "目标数据源"}，切换成功后软件将自动重启。"
         : $"当前生效数据源：{ActiveCloudProviderDisplayName}。「测试连接」仅检测连通性；「保存连接」仅保存表单参数；「切换」会自动保存、验证并切换/应用为当前数据源。";
 
     private string? ComputeEditedStorageTargetKey(string? providerId)
@@ -1011,6 +1038,7 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action? MinimizeRequested;
     public event Action? MaximizeRestoreRequested;
     public event Action? CloseRequested;
+    public event Func<bool>? RestartRequested;
     public event Action<string>? ThemeModeChanged;
     public event Action<string>? CopyTextRequested;
     public event Action<bool>? OpenPreferencesRequested;
@@ -2579,7 +2607,7 @@ public partial class MainWindowViewModel : ObservableObject
                 StatusMessage = $"正在自动连接 {activeProvider.DisplayName} 并初始化...";
                 try
                 {
-                    await _historyRepository.InitializeSchemaAsync(ct);
+                    await InitializeHistoryWithProgressAsync(ct);
                     await RefreshConnectedDataAsync(ct, autoConnect: true);
                 }
                 catch (Exception connEx)
@@ -2824,9 +2852,9 @@ public partial class MainWindowViewModel : ObservableObject
         if (isSwitching)
         {
             RequestConfirm(
-                title: "确认切换数据源",
-                message: $"当前正在使用「{ActiveCloudProviderDisplayName}」，即将切换为「{provider.DisplayName}」（{normalizedDisplay}）。\n\n确认后将自动保存连接信息、验证连接、初始化数据表、注册本机设备，并通知后台同步服务按新数据源的独立水位重新采集。",
-                confirmLabel: "确认切换",
+                title: "切换数据源并重启软件",
+                message: $"当前正在使用「{ActiveCloudProviderDisplayName}」，即将切换为「{provider.DisplayName}」（{normalizedDisplay}）。\n\n切换成功后，软件将自动关闭并重新打开。请先保存未完成的操作。重启后将使用新数据源独立同步。",
+                confirmLabel: "切换并重启",
                 expectedInput: "1",
                 inputPrompt: "请输入 1 以确认切换数据源：",
                 inputWatermark: "输入 1 确认",
@@ -2895,6 +2923,10 @@ public partial class MainWindowViewModel : ObservableObject
                 _favoritesDirty = true;
                 _favoritesLoaded = false;
                 HistorySyncProgress = string.Empty;
+                if (RestartRequested?.Invoke() == true) return;
+                logs.Add("数据源已切换，自动重启失败，请手动重启软件。");
+                VerificationLog = string.Join(Environment.NewLine, logs);
+                ShowToast("数据源已切换，自动重启失败，请手动重启软件。");
             }
 
             IsConnected = true;

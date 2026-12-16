@@ -515,7 +515,7 @@ public static class HeadlessSyncAgentHost
                     {
                         if (isConfigured && !string.IsNullOrEmpty(currentTargetKey))
                         {
-                            await historyRepo.InitializeSchemaAsync(ct).ConfigureAwait(false);
+                            await HistorySchemaStartup.InitializeAsync(historyRepo, currentTargetKey, ct).ConfigureAwait(false);
                             var (_, deviceName) = await identityService.GetOrCreateLocalIdentityAsync(ct: ct).ConfigureAwait(false);
                             await identityService.RegisterCurrentDeviceAsync(deviceName, ct).ConfigureAwait(false);
 

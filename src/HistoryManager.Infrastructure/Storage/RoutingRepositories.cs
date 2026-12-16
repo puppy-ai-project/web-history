@@ -79,8 +79,8 @@ public sealed class RoutingHistoryRepository : IHistoryRepository
             : _turso;
     }
 
-    public async Task InitializeSchemaAsync(CancellationToken ct = default)
-        => await (await ResolveAsync(ct).ConfigureAwait(false)).InitializeSchemaAsync(ct).ConfigureAwait(false);
+    public async Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null)
+        => await (await ResolveAsync(ct).ConfigureAwait(false)).InitializeSchemaAsync(ct, migrationProgress).ConfigureAwait(false);
 
     public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default)
         => await (await ResolveAsync(ct).ConfigureAwait(false)).QueryAsync(query, ct).ConfigureAwait(false);

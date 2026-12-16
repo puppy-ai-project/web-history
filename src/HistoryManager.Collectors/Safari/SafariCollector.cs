@@ -102,7 +102,7 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
         string databaseGeneration,
         long afterVisitId,
         int batchLimit,
-        CancellationToken ct = default)
+        CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
     {
         if (batchLimit <= 0) batchLimit = 200;
         return await SnapshotHelper.ReadAsync<CollectionBatchResult>(profile.HistoryFilePath, _logger, ct, async conn =>
@@ -120,6 +120,11 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
             var selectTitle = visitsCols.Contains("title") ? "v.title" : "NULL AS title";
             var selectOrigin = visitsCols.Contains("origin") ? "v.origin" : "0 AS origin";
 
+            var created = HistoryCheckpoint.CreationTime(profile.HistoryFilePath);
+            var reset = await HistoryCheckpoint.Safari.IsResetAsync(conn, previousAnchor?.Id ?? afterVisitId, previousAnchor, created, ct);
+            var generation = reset ? Guid.NewGuid().ToString("D") : databaseGeneration;
+            var cursor = reset ? 0L : afterVisitId;
+
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = $"""
                 SELECT v.id, v.visit_time, i.url, {selectTitle}, {selectOrigin}
@@ -129,14 +134,14 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
                 ORDER BY v.id ASC
                 LIMIT $limit
                 """;
-            cmd.Parameters.AddWithValue("$afterId", afterVisitId);
+            cmd.Parameters.AddWithValue("$afterId", cursor);
             cmd.Parameters.AddWithValue("$limit", batchLimit);
 
             var nowUtcUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             var visits = new List<Visit>();
             var skippedSynced = 0;
-            var maxId = afterVisitId;
-            CollectorAnchor? anchor = null;
+            var maxId = cursor;
+            string? lastTime = null, lastUrl = null;
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -151,7 +156,8 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
                 if (visitId > maxId)
                 {
                     maxId = visitId;
-                    anchor = new CollectorAnchor(visitId, rawStr);
+                    lastTime = rawStr;
+                    lastUrl = url;
                 }
 
                 // In Safari History.db, origin == 0 is local, non-zero (e.g. 1) is iCloud synced.
@@ -161,13 +167,13 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
                     continue;
                 }
 
-                var id = VisitIdGenerator.Generate(deviceId, "safari", profile.ProfileId, databaseGeneration, visitId);
+                var id = VisitIdGenerator.Generate(deviceId, "safari", profile.ProfileId, generation, visitId);
                 visits.Add(new Visit(
                     Id: id,
                     DeviceId: deviceId,
                     Browser: "safari",
                     ProfileId: profile.ProfileId,
-                    DatabaseGeneration: databaseGeneration,
+                    DatabaseGeneration: generation,
                     VisitId: visitId,
                     RawVisitTime: rawStr,
                     VisitedAtUtcUs: TimestampConverter.FromSafariSeconds(rawSeconds),
@@ -180,7 +186,8 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
                     DeletedAtUtcUs: null));
             }
 
-            return new CollectionBatchResult(visits, skippedSynced, 0, maxId, anchor, true);
+            var anchor = lastTime is null ? null : HistoryCheckpoint.Create(maxId, lastTime, lastUrl, created);
+            return new CollectionBatchResult(visits, skippedSynced, 0, maxId, anchor, true, ResetGeneration: reset ? generation : null);
         });
     }
 }

@@ -76,6 +76,12 @@ public partial class MainWindow : Window
         _viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
         _viewModel.MaximizeRestoreRequested += ToggleMaximizeRestore;
         _viewModel.CloseRequested += Close;
+        _viewModel.RestartRequested += () =>
+        {
+            if (!Program.TryStartReplacement()) return false;
+            Dispatcher.UIThread.Post(Close);
+            return true;
+        };
         _viewModel.ThemeModeChanged += mode =>
         {
             if (Application.Current is not null)

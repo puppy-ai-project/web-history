@@ -51,6 +51,21 @@ public partial class App : Application
             ApplyAppIcon(mainWindow);
             desktop.MainWindow = mainWindow;
 
+            // A replacement process may start behind the app that received focus on exit.
+            // Activate once after native window creation, independent of database loading.
+            mainWindow.Opened += ActivateOnFirstOpen;
+            void ActivateOnFirstOpen(object? sender, EventArgs e)
+            {
+                mainWindow.Opened -= ActivateOnFirstOpen;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (!mainWindow.IsVisible || mainWindow.IsActive) return;
+                    if (OperatingSystem.IsMacOS())
+                        MacDockIconHelper.TrySetDockVisibility(true);
+                    mainWindow.BringToFront();
+                }, Avalonia.Threading.DispatcherPriority.Loaded);
+            }
+
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
             {
                 activatable.Activated += (_, _) =>

@@ -1,3 +1,4 @@
+using HistoryManager.Collectors.Chromium;
 using HistoryManager.Core.Models;
 using HistoryManager.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -60,11 +61,75 @@ public class CollectorVersionTests
         Assert.All(events, progress => Assert.True(progress.IsInitial));
     }
 
+    [Fact]
+    public async Task PendingResetReplacesLargerCloudCursorBeforeIncrementalRead()
+    {
+        var devices = new DeviceRepo { Collectors = """{"chrome":{"p":{"generation":"old","last_visit_id":100}}}""" };
+        var anchor = new CollectorAnchor(2, "20", new string('A', 64), 42);
+        var queue = new MemoryQueue { Batch = new PendingBatch("b", "chrome", "p", "new", 2, anchor, [], 1) };
+        var collector = new EmptyCollector();
+        var sync = new HistorySyncOrchestrator(devices, new RecordingHistory(), queue, NullLogger<HistorySyncOrchestrator>.Instance);
+        var profile = new BrowserProfileInfo("chrome", "p", "test", "synthetic", true);
+        await sync.SyncProfileAsync("d", profile, collector);
+        Assert.Equal(("new", 2L, anchor), collector.Checkpoint);
+        devices.Collectors = HistoryManager.Core.Rules.CollectorCheckpointMerger.MergeProfileState(
+            "{}", "chrome", "p", new CollectorProfileState("p", "new", 2, 1, true, anchor));
+        var restored = new EmptyCollector();
+        await sync.SyncProfileAsync("d", profile, restored);
+        Assert.Equal(collector.Checkpoint, restored.Checkpoint);
+    }
+
+    [Fact]
+    public async Task EmptyDatabaseRotatesLegacyCheckpointOnceThenStartsAtOne()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm_clear_{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await ChromiumCollectorTests.CreateChromiumFixtureAsync(path);
+            await using var writer = new SqliteConnection($"Data Source={path};Pooling=False");
+            await writer.OpenAsync();
+            await using var cmd = writer.CreateCommand();
+            cmd.CommandText = "DELETE FROM visits";
+            await cmd.ExecuteNonQueryAsync();
+            var devices = new DeviceRepo { Collectors = """{"chrome":{"p":{"generation":"old","last_visit_id":3,"anchor":{"id":3,"raw_time":"13380163320000000"}}}}""" };
+            var history = new RecordingHistory();
+            var queue = new MemoryQueue();
+            var sync = new HistorySyncOrchestrator(devices, history, queue, NullLogger<HistorySyncOrchestrator>.Instance);
+            var profile = new BrowserProfileInfo("chrome", "p", "test", path, true);
+            var collector = new ChromiumHistoryCollector("chrome", NullLogger<ChromiumHistoryCollector>.Instance);
+            await sync.SyncProfileAsync("d", profile, collector);
+            var cleared = Assert.IsType<CollectorProfileState>(history.State);
+            Assert.NotEqual("old", cleared.Generation);
+            Assert.Equal(0, cleared.LastVisitId);
+            Assert.Null(cleared.Anchor);
+            devices.Collectors = HistoryManager.Core.Rules.CollectorCheckpointMerger.MergeProfileState(
+                devices.Collectors, "chrome", "p", cleared);
+            await sync.SyncProfileAsync("d", profile, collector);
+            Assert.Equal(1, queue.Committed);
+            cmd.CommandText = "INSERT INTO visits VALUES(1,10,13380163330000000,0,'')";
+            await cmd.ExecuteNonQueryAsync();
+            await sync.SyncProfileAsync("d", profile, collector);
+            Assert.Equal(cleared.Generation, Assert.Single(history.Uploaded!).DatabaseGeneration);
+            Assert.Equal(1, history.State!.LastVisitId);
+            Assert.NotNull(history.State.Anchor!.Fingerprint);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + "-wal");
+            File.Delete(path + "-shm");
+        }
+    }
+
     private sealed class EmptyCollector : IHistoryCollector
     {
+        public (string Generation, long Id, CollectorAnchor? Anchor) Checkpoint;
         public string BrowserName => "chrome";
-        public Task<CollectionBatchResult> CollectIncrementalAsync(string deviceId, BrowserProfileInfo profile, string generation, long afterVisitId, int batchLimit, CancellationToken ct = default) =>
-            Task.FromResult(new CollectionBatchResult([], 0, 0, afterVisitId, null, true));
+        public Task<CollectionBatchResult> CollectIncrementalAsync(string deviceId, BrowserProfileInfo profile, string generation, long afterVisitId, int batchLimit, CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
+        {
+            Checkpoint = (generation, afterVisitId, previousAnchor);
+            return Task.FromResult(new CollectionBatchResult([], 0, 0, afterVisitId, null, true));
+        }
     }
 
     [Fact]
@@ -147,14 +212,14 @@ public class CollectorVersionTests
     private sealed class OneVisitCollector : IHistoryCollector
     {
         public string BrowserName => "chrome";
-        public Task<CollectionBatchResult> CollectIncrementalAsync(string deviceId, BrowserProfileInfo profile, string generation, long afterVisitId, int batchLimit, CancellationToken ct = default)
+        public Task<CollectionBatchResult> CollectIncrementalAsync(string deviceId, BrowserProfileInfo profile, string generation, long afterVisitId, int batchLimit, CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
         {
             if (afterVisitId >= 1) return Task.FromResult(new CollectionBatchResult([], 0, 0, afterVisitId, null, true));
             var visit = new Visit("id", deviceId, "chrome", "p", generation, 1, "1", 1, "https://example.invalid", null, null, null, VisitSourceType.Local, 1, null);
             return Task.FromResult(new CollectionBatchResult([visit], 0, 0, 1, new CollectorAnchor(1, "1"), true));
         }
     }
-    private sealed class MemoryQueue : IPendingQueue
+    internal sealed class MemoryQueue : IPendingQueue
     {
         public PendingBatch? Batch;
         public int Committed;
@@ -183,15 +248,17 @@ public class CollectorVersionTests
     }
     private sealed class RecordingHistory : IHistoryRepository
     {
+        public CollectorProfileState? State;
         public bool Fail;
         public IReadOnlyList<Visit>? Uploaded;
         public Task CommitCollectorBatchAsync(string deviceId, string browser, string profileId, CollectorProfileState state, IReadOnlyList<Visit> visits, CancellationToken ct = default)
         {
             if (Fail) throw new InvalidOperationException("synthetic failure");
+            State = state;
             Uploaded = visits;
             return Task.CompletedTask;
         }
-        public Task InitializeSchemaAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null) => throw new NotSupportedException();
         public Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> ids, long time, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();
@@ -215,8 +282,7 @@ public class CollectorVersionTests
                 var isAlter = statement.Sql.StartsWith("ALTER TABLE", StringComparison.OrdinalIgnoreCase);
                 if (isAlter) AlterCount++;
                 if (isAlter && FailAlter && !ConcurrentSuccess) throw new InvalidOperationException("synthetic migration failure");
-                await using var command = db.CreateCommand();
-                command.CommandText = statement.Sql;
+                await using var command = TrashIntegrationTests.CreateCommand(db, statement);
                 await using var reader = await command.ExecuteReaderAsync(ct);
                 if (isAlter && FailAlter) throw new InvalidOperationException("synthetic concurrent migration");
                 var columns = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToList();

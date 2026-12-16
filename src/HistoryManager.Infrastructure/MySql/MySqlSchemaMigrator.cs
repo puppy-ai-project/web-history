@@ -1,3 +1,4 @@
+using HistoryManager.Core.Rules;
 using MySqlConnector;
 
 namespace HistoryManager.Infrastructure.MySql;
@@ -44,6 +45,8 @@ public static class MySqlSchemaMigrator
             deleted_at BIGINT NULL,
             is_recoverable TINYINT NOT NULL DEFAULT 0,
             collector_version VARCHAR(64) NULL,
+            visit_fingerprint CHAR(64) CHARACTER SET ascii NULL,
+            UNIQUE KEY uq_visits_fingerprint (visit_fingerprint),
             UNIQUE KEY uq_visits_id (id),
             UNIQUE KEY uq_visits_source (device_id, browser, profile_id(128), database_generation, visit_id),
             KEY idx_visits_device_time (device_id, deleted_at, visited_at, id),
@@ -92,7 +95,7 @@ public static class MySqlSchemaMigrator
         """
     ];
 
-    public static async Task InitializeAsync(string connectionString, CancellationToken ct = default)
+    public static async Task InitializeAsync(string connectionString, CancellationToken ct = default, Action<long, long>? progress = null)
     {
         await using var conn = new MySqlConnection(connectionString);
         await conn.OpenAsync(ct).ConfigureAwait(false);
@@ -111,6 +114,75 @@ public static class MySqlSchemaMigrator
 
         await EnsureColumnAsync(conn, "visits", "collector_version", "ALTER TABLE visits ADD COLUMN collector_version VARCHAR(64) NULL", ct).ConfigureAwait(false);
         await EnsureColumnAsync(conn, "visits", "is_recoverable", "ALTER TABLE visits ADD COLUMN is_recoverable TINYINT NOT NULL DEFAULT 0", ct).ConfigureAwait(false);
+        await EnsureColumnAsync(conn, "visits", "visit_fingerprint", "ALTER TABLE visits ADD COLUMN visit_fingerprint CHAR(64) CHARACTER SET ascii NULL", ct);
+        if (!await HasIndexAsync(conn, "visits", "uq_visits_fingerprint", ct))
+        {
+            await using var create = new MySqlCommand("CREATE UNIQUE INDEX uq_visits_fingerprint ON visits(visit_fingerprint)", conn);
+            try { await create.ExecuteNonQueryAsync(ct); }
+            catch (MySqlException ex) when (ex.Number == 1061)
+            {
+                if (!await HasIndexAsync(conn, "visits", "uq_visits_fingerprint", ct)) throw;
+            }
+        }
+        await using var migrations = new MySqlCommand(
+            "CREATE TABLE IF NOT EXISTS hm_migrations (name VARCHAR(128) PRIMARY KEY) ENGINE=InnoDB", conn);
+        await migrations.ExecuteNonQueryAsync(ct);
+        await using var check = new MySqlCommand(
+            "SELECT 1 FROM hm_migrations WHERE name='visit_fingerprint_v1'", conn);
+        if (await check.ExecuteScalarAsync(ct) is not null) return;
+
+        await BackfillAsync(conn, ct, progress);
+        await using var complete = new MySqlCommand(
+            "INSERT IGNORE INTO hm_migrations(name) VALUES ('visit_fingerprint_v1')", conn);
+        await complete.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task BackfillAsync(MySqlConnection conn, CancellationToken ct, Action<long, long>? progress)
+    {
+        const int limit = 400;
+        long total = 0, done = 0;
+        if (progress != null)
+        {
+            await using var count = new MySqlCommand("SELECT COUNT(*) FROM visits WHERE visit_fingerprint IS NULL AND (url IS NOT NULL OR deleted_at IS NULL)", conn);
+            total = Convert.ToInt64(await count.ExecuteScalarAsync(ct));
+            if (total > 0) progress(0, total);
+        }
+        ulong after = 0;
+        while (true)
+        {
+            await using var read = new MySqlCommand($"""
+                SELECT seq_id, device_id, browser, profile_id, raw_visit_time, url FROM visits
+                WHERE visit_fingerprint IS NULL AND (url IS NOT NULL OR deleted_at IS NULL)
+                  AND seq_id > @after ORDER BY seq_id LIMIT {limit}
+                """, conn);
+            read.Parameters.AddWithValue("@after", after);
+            await using var write = new MySqlCommand { Connection = conn };
+            var cases = new List<string>();
+            var keys = new List<string>();
+            await using (var reader = await read.ExecuteReaderAsync(ct))
+            {
+                while (await reader.ReadAsync(ct))
+                {
+                    after = reader.GetUInt64(0);
+                    var hash = VisitFingerprint.Generate(reader.GetString(1), reader.GetString(2),
+                        reader.GetString(3), reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5));
+                    var n = keys.Count;
+                    keys.Add($"@id{n}");
+                    cases.Add($"WHEN @id{n} THEN @fp{n}");
+                    write.Parameters.AddWithValue($"@id{n}", after);
+                    write.Parameters.AddWithValue($"@fp{n}", hash);
+                }
+            }
+            if (keys.Count == 0) return;
+            write.CommandText = $"""
+                UPDATE IGNORE visits SET visit_fingerprint = CASE seq_id {string.Join(" ", cases)} END
+                WHERE visit_fingerprint IS NULL AND seq_id IN ({string.Join(",", keys)})
+                """;
+            await write.ExecuteNonQueryAsync(ct);
+            done += keys.Count;
+            if (total > 0) progress?.Invoke(done, total);
+            if (keys.Count < limit) return;
+        }
     }
 
     private static async Task EnsureAutoIncrementPrimaryKeyAsync(

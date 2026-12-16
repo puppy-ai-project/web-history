@@ -170,7 +170,9 @@ public static class CollectorCheckpointMerger
             profileNode["anchor"] = new JsonObject
             {
                 ["id"] = state.Anchor.Id,
-                ["raw_time"] = state.Anchor.RawTime
+                ["raw_time"] = state.Anchor.RawTime,
+                ["fingerprint"] = state.Anchor.Fingerprint,
+                ["file_created_ticks"] = state.Anchor.FileCreatedTicks
             };
         }
 

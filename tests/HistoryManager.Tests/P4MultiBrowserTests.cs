@@ -49,6 +49,14 @@ public sealed class P4MultiBrowserTests
             Assert.Equal(1, await collector.CountRemainingAsync(profiles[0], 0));
             Assert.Equal(0, await collector.CountRemainingAsync(profiles[0], 10));
             var batch = await collector.CollectIncrementalAsync("dev-1", profiles[0], "gen-1", 0, 100);
+            var next = await collector.CollectIncrementalAsync("dev-1", profiles[0], "gen-1",
+                batch.ScannedMaxVisitId, 100, previousAnchor: batch.LatestAnchor);
+            Assert.Null(next.ResetGeneration);
+            Assert.Empty(next.LocalVisits);
+            var reused = await collector.CollectIncrementalAsync("dev-1", profiles[0], "gen-1",
+                batch.ScannedMaxVisitId, 100, previousAnchor: batch.LatestAnchor! with { Fingerprint = new string('0', 64) });
+            Assert.NotNull(reused.ResetGeneration);
+            Assert.Equal(reused.ResetGeneration, Assert.Single(reused.LocalVisits).DatabaseGeneration);
 
             Assert.True(batch.SchemaCompatible);
             Assert.Single(batch.LocalVisits);
@@ -88,6 +96,14 @@ public sealed class P4MultiBrowserTests
             Assert.Equal(2, await collector.CountRemainingAsync(profile, 0));
             Assert.Equal(1, await collector.CountRemainingAsync(profile, 1));
             var batch = await collector.CollectIncrementalAsync("dev-1", profile, "gen-1", 0, 100);
+            var next = await collector.CollectIncrementalAsync("dev-1", profile, "gen-1",
+                batch.ScannedMaxVisitId, 100, previousAnchor: batch.LatestAnchor);
+            Assert.Null(next.ResetGeneration);
+            Assert.Empty(next.LocalVisits);
+            var reused = await collector.CollectIncrementalAsync("dev-1", profile, "gen-1",
+                batch.ScannedMaxVisitId, 100, previousAnchor: batch.LatestAnchor! with { Fingerprint = new string('0', 64) });
+            Assert.NotNull(reused.ResetGeneration);
+            Assert.Equal(reused.ResetGeneration, Assert.Single(reused.LocalVisits).DatabaseGeneration);
 
             Assert.True(batch.SchemaCompatible);
             Assert.Equal(2, batch.ScannedMaxVisitId);

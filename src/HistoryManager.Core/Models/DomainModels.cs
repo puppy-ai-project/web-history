@@ -42,7 +42,7 @@ public sealed record Visit(
     long? DeletedAtUtcUs,
     string? CollectorVersion = null);
 
-public sealed record CollectorAnchor(long Id, string RawTime);
+public sealed record CollectorAnchor(long Id, string RawTime, string? Fingerprint = null, long? FileCreatedTicks = null);
 
 public sealed record CollectorProfileState(
     string ProfileId,
@@ -111,7 +111,8 @@ public sealed record CollectionBatchResult(
     long ScannedMaxVisitId,
     CollectorAnchor? LatestAnchor,
     bool SchemaCompatible,
-    string? WarningMessage = null);
+    string? WarningMessage = null,
+    string? ResetGeneration = null);
 
 public sealed record FavoriteGroup(
     string Id,

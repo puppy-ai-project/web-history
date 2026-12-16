@@ -50,7 +50,7 @@ public sealed class P3ExporterTests
 
     private sealed class FakePagedHistoryRepo : IHistoryRepository
     {
-        public Task InitializeSchemaAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null) => Task.CompletedTask;
         public Task CommitCollectorBatchAsync(string deviceId, string browser, string profileId, CollectorProfileState updatedState, IReadOnlyList<Visit> visits, CancellationToken ct = default) => Task.CompletedTask;
         public Task<int> SoftDeleteAsync(IReadOnlyList<string> visitIds, long deletedAtUtcUs, CancellationToken ct = default) => Task.FromResult(0);
         public Task<int> RestoreAsync(IReadOnlyList<string> ids, CancellationToken ct = default) => throw new NotSupportedException();

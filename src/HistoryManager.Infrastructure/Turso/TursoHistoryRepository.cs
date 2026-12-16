@@ -22,10 +22,10 @@ public sealed class TursoHistoryRepository : IHistoryRepository
         _deviceRepository = deviceRepository;
     }
 
-    public async Task InitializeSchemaAsync(CancellationToken ct = default)
+    public async Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null)
     {
         var (uri, token) = await _connectionProvider.GetConnectionAsync(ct);
-        await TursoSchemaMigrator.InitializeAsync(_client, uri, token, ct);
+        await TursoSchemaMigrator.InitializeAsync(_client, uri, token, ct, migrationProgress);
     }
 
     public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default)
@@ -223,8 +223,8 @@ public sealed class TursoHistoryRepository : IHistoryRepository
                 INSERT INTO visits (
                     id, device_id, browser, profile_id, database_generation, visit_id,
                     raw_visit_time, visited_at, url, title, domain, duration_us,
-                    source_type, created_at, deleted_at, collector_version
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                    source_type, created_at, deleted_at, visit_fingerprint, collector_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
                 ON CONFLICT DO NOTHING
                 """,
                 [
@@ -242,6 +242,7 @@ public sealed class TursoHistoryRepository : IHistoryRepository
                     TursoArg.Integer(v.DurationUs),
                     TursoArg.Text(v.SourceType.ToString().ToLowerInvariant()),
                     TursoArg.Integer(v.CreatedAtUtcUs),
+                    TursoArg.Text(VisitFingerprint.Generate(v)),
                     TursoArg.Text(v.CollectorVersion)
                 ]));
         }

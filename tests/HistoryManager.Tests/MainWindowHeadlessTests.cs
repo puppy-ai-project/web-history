@@ -435,6 +435,41 @@ public sealed class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public async Task AgentMigrationProgressAppearsInHistoryWindow()
+    {
+        var host = $"migration-{Guid.NewGuid():N}.example.com";
+        var vm = CreateTestViewModel(PlatformKind.MacOS, historyOverride: new TestHistory(),
+            providerOverride: new TestProvider());
+        vm.TursoUrl = "https://" + host;
+        vm.TursoToken = "test";
+        await vm.SaveConnectionCommand.ExecuteAsync(null);
+        var agent = new TestHistory { MigrationGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var owner = HistoryManager.Infrastructure.Sync.HistorySchemaStartup.InitializeAsync(
+            agent, "turso:" + host, CancellationToken.None);
+        var window = new MainWindow(vm);
+        try
+        {
+            window.Show();
+            var bar = window.FindControl<ProgressBar>("MigrationProgressBar")!;
+            for (var n = 0; n < 60 && !bar.IsEffectivelyVisible; n++) await Task.Delay(50);
+            window.UpdateLayout();
+            Assert.True(bar.IsEffectivelyVisible);
+            Assert.True(bar.Bounds.Width > 0);
+            Assert.Equal(40, bar.Value);
+            Assert.Contains("40%", vm.HistoryLoadingText);
+            agent.MigrationGate.SetResult();
+            await owner;
+            for (var n = 0; n < 60 && bar.IsEffectivelyVisible; n++) await Task.Delay(50);
+            Assert.False(bar.IsEffectivelyVisible);
+        }
+        finally
+        {
+            agent.MigrationGate.TrySetResult();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task StartupOverlapsRegistrationAndHistoryAndShowsResultsBeforeFavorites()
     {
         var devices = new TestDevices { RegistrationGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
@@ -595,7 +630,13 @@ public sealed class MainWindowHeadlessTests
         public TaskCompletionSource? QueryStarted;
         public TaskCompletionSource? QueryRelease;
         public Func<HistoryQuery, Task<PagedResult<Visit>>>? QueryOverride;
-        public Task InitializeSchemaAsync(CancellationToken ct = default) => Task.CompletedTask;
+        public TaskCompletionSource? MigrationGate;
+        public Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null)
+        {
+            if (MigrationGate == null) return Task.CompletedTask;
+            migrationProgress?.Invoke(400, 1000);
+            return MigrationGate.Task.WaitAsync(ct);
+        }
         public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default) { Queries++; LastQuery = query; QueryStarted?.TrySetResult(); if (QueryRelease is not null) await QueryRelease.Task.WaitAsync(ct); return QueryOverride is null ? new PagedResult<Visit>([], null, false) : await QueryOverride(query); }
         public Task<IReadOnlyList<string>> GetDistinctBrowsersAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task CommitCollectorBatchAsync(string id, string browser, string profile, CollectorProfileState state, IReadOnlyList<Visit> visits, CancellationToken ct = default) => throw new NotSupportedException();

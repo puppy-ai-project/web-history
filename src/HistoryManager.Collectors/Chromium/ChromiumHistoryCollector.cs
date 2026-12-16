@@ -35,7 +35,7 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
         string databaseGeneration,
         long afterVisitId,
         int batchLimit,
-        CancellationToken ct = default)
+        CancellationToken ct = default, CollectorAnchor? previousAnchor = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
         ArgumentNullException.ThrowIfNull(profile);
@@ -76,6 +76,11 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
             var selectSource = hasVisitSourceTable ? "vs.source" : "NULL AS source";
             var joinSource = hasVisitSourceTable ? "LEFT JOIN visit_source vs ON vs.id = v.id" : string.Empty;
 
+            var created = HistoryCheckpoint.CreationTime(profile.HistoryFilePath);
+            var reset = await HistoryCheckpoint.Chromium.IsResetAsync(conn, previousAnchor?.Id ?? afterVisitId, previousAnchor, created, ct);
+            var generation = reset ? Guid.NewGuid().ToString("D") : databaseGeneration;
+            var cursor = reset ? 0L : afterVisitId;
+
             var sql = $"""
                 SELECT v.id, v.visit_time, u.url, {selectTitle}, {selectDuration}, {selectOriginator}, {selectSource}
                 FROM visits v
@@ -88,15 +93,15 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
 
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
-            cmd.Parameters.AddWithValue("$afterId", afterVisitId);
+            cmd.Parameters.AddWithValue("$afterId", cursor);
             cmd.Parameters.AddWithValue("$limit", batchLimit);
 
             var nowUtcUs = TimestampConverter.ToUnixUtcMicroseconds(DateTimeOffset.UtcNow);
             var localVisits = new List<Visit>();
             var skippedSynced = 0;
             var skippedUnknown = 0;
-            var maxId = afterVisitId;
-            CollectorAnchor? latestAnchor = null;
+            var maxId = cursor;
+            string? lastTime = null, lastUrl = null;
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -113,7 +118,8 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                 if (visitId > maxId)
                 {
                     maxId = visitId;
-                    latestAnchor = new CollectorAnchor(visitId, rawTimeStr);
+                    lastTime = rawTimeStr;
+                    lastUrl = url;
                 }
 
                 var sourceType = ChromiumSourceClassifier.Classify(
@@ -135,14 +141,14 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                 }
 
                 var visitedAtUtcUs = TimestampConverter.FromChromiumMicroseconds(rawVisitTime);
-                var id = VisitIdGenerator.Generate(deviceId, profile.Browser, profile.ProfileId, databaseGeneration, visitId);
+                var id = VisitIdGenerator.Generate(deviceId, profile.Browser, profile.ProfileId, generation, visitId);
 
                 localVisits.Add(new Visit(
                     Id: id,
                     DeviceId: deviceId,
                     Browser: profile.Browser,
                     ProfileId: profile.ProfileId,
-                    DatabaseGeneration: databaseGeneration,
+                    DatabaseGeneration: generation,
                     VisitId: visitId,
                     RawVisitTime: rawTimeStr,
                     VisitedAtUtcUs: visitedAtUtcUs,
@@ -159,6 +165,7 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                 ? $"Skipped {skippedUnknown} visit(s) with unverified source metadata."
                 : null;
 
+            var latestAnchor = lastTime is null ? null : HistoryCheckpoint.Create(maxId, lastTime, lastUrl, created);
             return new CollectionBatchResult(
                 LocalVisits: localVisits,
                 SkippedNonLocalCount: skippedSynced,
@@ -166,7 +173,8 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                 ScannedMaxVisitId: maxId,
                 LatestAnchor: latestAnchor,
                 SchemaCompatible: true,
-                WarningMessage: warning);
+                WarningMessage: warning,
+                ResetGeneration: reset ? generation : null);
         });
     }
 }

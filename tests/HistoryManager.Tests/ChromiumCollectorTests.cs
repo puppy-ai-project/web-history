@@ -9,6 +9,53 @@ namespace HistoryManager.Tests;
 
 public sealed class ChromiumCollectorTests
 {
+    [Theory]
+    [InlineData("DELETE FROM visits WHERE id=3", false, 3)]
+    [InlineData("DELETE FROM visits", true, 0)]
+    [InlineData("DELETE FROM visits; INSERT INTO visits VALUES(1,10,13380163330000000,0,'')", true, 1)]
+    [InlineData("UPDATE visits SET visit_time=visit_time+1 WHERE id=3", true, 3)]
+    [InlineData("UPDATE urls SET url='https://changed.example' WHERE id=12; INSERT INTO visits VALUES(4,10,13380163330000000,0,'')", true, 4)]
+    [InlineData("UPDATE urls SET title='changed'; INSERT INTO visits VALUES(4,10,13380163330000000,0,'')", false, 4)]
+    public async Task DetectsReusedIdsWithoutResettingOnPruning(string sql, bool reset, long expectedId)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hm_reset_{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            await CreateChromiumFixtureAsync(path);
+            var profile = new BrowserProfileInfo("chrome", "p", "test", path, true);
+            var collector = new ChromiumHistoryCollector("chrome", NullLogger<ChromiumHistoryCollector>.Instance);
+            var first = await collector.CollectIncrementalAsync("d", profile, "g", 0, 200);
+            Assert.Equal(64, first.LatestAnchor!.Fingerprint!.Length);
+            await using var writer = new SqliteConnection($"Data Source={path};Pooling=False");
+            await writer.OpenAsync();
+            await using var cmd = writer.CreateCommand();
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync();
+            var next = await collector.CollectIncrementalAsync("d", profile, "g", 3, 200, previousAnchor: first.LatestAnchor);
+            Assert.Equal(reset, next.ResetGeneration != null);
+            Assert.Equal(expectedId, next.ScannedMaxVisitId);
+            if (reset && expectedId > 0)
+            {
+                Assert.Equal(expectedId == 1 ? 1 : expectedId - 1, next.LocalVisits.Count);
+                Assert.All(next.LocalVisits, visit => Assert.Equal(next.ResetGeneration, visit.DatabaseGeneration));
+                Assert.NotEqual(first.LocalVisits[0].Id, next.LocalVisits[0].Id);
+            }
+            else if (expectedId > 3)
+            {
+                var added = Assert.Single(next.LocalVisits);
+                Assert.Equal(4, added.VisitId);
+                Assert.Equal("g", added.DatabaseGeneration);
+            }
+            else Assert.Empty(next.LocalVisits);
+        }
+        finally
+        {
+            TryDelete(path);
+            TryDelete(path + "-wal");
+            TryDelete(path + "-shm");
+        }
+    }
+
     [Fact]
     public async Task IncrementalReadSeesNewWalCommitButNotUncommittedRows()
     {
@@ -113,7 +160,7 @@ public sealed class ChromiumCollectorTests
         }
     }
 
-    private static async Task CreateChromiumFixtureAsync(string dbPath)
+    internal static async Task CreateChromiumFixtureAsync(string dbPath)
     {
         await using var conn = new SqliteConnection($"Data Source={dbPath};Pooling=False");
         await conn.OpenAsync();

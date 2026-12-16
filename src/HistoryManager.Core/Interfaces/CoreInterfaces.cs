@@ -4,7 +4,7 @@ namespace HistoryManager.Core.Interfaces;
 
 public interface IHistoryRepository
 {
-    Task InitializeSchemaAsync(CancellationToken ct = default);
+    Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null);
     Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default);
     Task CommitCollectorBatchAsync(
         string deviceId,
@@ -62,7 +62,7 @@ public interface IHistoryCollector
         string databaseGeneration,
         long afterVisitId,
         int batchLimit,
-        CancellationToken ct = default);
+        CancellationToken ct = default, CollectorAnchor? previousAnchor = null);
 }
 
 public interface IHistoryCollectionEstimator

@@ -15,10 +15,10 @@ public sealed class MySqlHistoryRepository : IHistoryRepository
         _connectionProvider = connectionProvider;
     }
 
-    public async Task InitializeSchemaAsync(CancellationToken ct = default)
+    public async Task InitializeSchemaAsync(CancellationToken ct = default, Action<long, long>? migrationProgress = null)
     {
         var cs = await _connectionProvider.GetConnectionStringAsync(ct).ConfigureAwait(false);
-        await MySqlSchemaMigrator.InitializeAsync(cs, ct).ConfigureAwait(false);
+        await MySqlSchemaMigrator.InitializeAsync(cs, ct, migrationProgress).ConfigureAwait(false);
     }
 
     public async Task<PagedResult<Visit>> QueryAsync(HistoryQuery query, CancellationToken ct = default)
@@ -203,7 +203,7 @@ public sealed class MySqlHistoryRepository : IHistoryRepository
                 INSERT IGNORE INTO visits (
                     id, device_id, browser, profile_id, database_generation, visit_id,
                     raw_visit_time, visited_at, url, title, domain, duration_us,
-                    source_type, created_at, deleted_at, collector_version
+                    source_type, created_at, deleted_at, visit_fingerprint, collector_version
                 ) VALUES 
                 """);
             await using var insertCmd = new MySqlCommand { Connection = conn, Transaction = tx };
@@ -211,7 +211,7 @@ public sealed class MySqlHistoryRepository : IHistoryRepository
             {
                 if (i > 0) sql.Append(',');
                 var v = visits[offset + i];
-                sql.Append($"(@id{i},@dev{i},@br{i},@pr{i},@gen{i},@vid{i},@rt{i},@vt{i},@url{i},@ti{i},@dom{i},@dur{i},@st{i},@ct{i},NULL,@cv{i})");
+                sql.Append($"(@id{i},@dev{i},@br{i},@pr{i},@gen{i},@vid{i},@rt{i},@vt{i},@url{i},@ti{i},@dom{i},@dur{i},@st{i},@ct{i},NULL,@fp{i},@cv{i})");
                 insertCmd.Parameters.AddWithValue($"@id{i}", v.Id);
                 insertCmd.Parameters.AddWithValue($"@dev{i}", v.DeviceId);
                 insertCmd.Parameters.AddWithValue($"@br{i}", v.Browser);
@@ -226,6 +226,7 @@ public sealed class MySqlHistoryRepository : IHistoryRepository
                 insertCmd.Parameters.AddWithValue($"@dur{i}", v.DurationUs.HasValue ? v.DurationUs.Value : DBNull.Value);
                 insertCmd.Parameters.AddWithValue($"@st{i}", v.SourceType.ToString().ToLowerInvariant());
                 insertCmd.Parameters.AddWithValue($"@ct{i}", v.CreatedAtUtcUs);
+                insertCmd.Parameters.AddWithValue($"@fp{i}", VisitFingerprint.Generate(v));
                 insertCmd.Parameters.AddWithValue($"@cv{i}", (object?)v.CollectorVersion ?? DBNull.Value);
             }
             insertCmd.CommandText = sql.ToString();

@@ -136,12 +136,8 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 "当前设备已在云端停用，跳过采集。");
         }
 
-        var (generation, lastVisitId) = ReadExistingCheckpoint(device.CollectorsJson, profile.Browser, profile.ProfileId);
-        if (resetCheckpoint)
-        {
-            lastVisitId = 0;
-        }
-        var isInitial = lastVisitId == 0;
+        var (generation, lastVisitId, anchor) = ReadExistingCheckpoint(device.CollectorsJson, profile.Browser, profile.ProfileId);
+        var isInitial = resetCheckpoint || lastVisitId == 0;
         var totalUploaded = 0;
         var totalSkippedSynced = 0;
         var totalSkippedUnknown = 0;
@@ -178,11 +174,12 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             await _pendingQueue.MarkCommittedAsync(pending.BatchId, ct);
             totalUploaded += pending.Visits.Count;
             Report();
-            if (pending.NewLastVisitId > lastVisitId)
-            {
-                lastVisitId = pending.NewLastVisitId;
-            }
+            generation = pending.DatabaseGeneration;
+            lastVisitId = pending.NewLastVisitId;
+            anchor = pending.NewAnchor;
         }
+
+        if (resetCheckpoint) lastVisitId = 0;
 
         // 2. Collect new incremental batches
         for (var round = 0; round < maxBatchesPerRun; round++)
@@ -201,7 +198,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                 generation,
                 afterVisitId: lastVisitId,
                 batchLimit: batchSize,
-                ct: ct);
+                ct: ct, previousAnchor: anchor);
 
             if (!collected.SchemaCompatible)
             {
@@ -217,8 +214,17 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             totalSkippedSynced += collected.SkippedNonLocalCount;
             totalSkippedUnknown += collected.SkippedUnknownSourceCount;
 
-            // Nothing new scanned
-            if (collected.ScannedMaxVisitId <= lastVisitId)
+            // Commit an empty reset too, so the next visit can start at ID 1.
+            if (collected.ResetGeneration is { } nextGeneration)
+            {
+                generation = nextGeneration;
+                lastVisitId = 0;
+                isInitial = true;
+                scanned = 0;
+                total = null;
+                Report();
+            }
+            else if (collected.ScannedMaxVisitId <= lastVisitId)
             {
                 reachedTip = true;
                 break;
@@ -227,7 +233,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             if (!reported) Report();
 
             var scannedCount = collected.LocalVisits.Count + collected.SkippedNonLocalCount + collected.SkippedUnknownSourceCount;
-            if (round == 0 && collector is IHistoryCollectionEstimator estimator && ProgressChanged is not null)
+            if ((round == 0 || collected.ResetGeneration is not null) && collector is IHistoryCollectionEstimator estimator && ProgressChanged is not null)
             {
                 try { total = scannedCount < batchSize ? scannedCount : await estimator.CountRemainingAsync(profile, lastVisitId, ct); Report(); }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -260,6 +266,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
 
             totalUploaded += collected.LocalVisits.Count;
             lastVisitId = collected.ScannedMaxVisitId;
+            anchor = collected.LatestAnchor;
             scanned += scannedCount;
             Report();
 
@@ -357,7 +364,7 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
         }
     }
 
-    private static (string Generation, long LastVisitId) ReadExistingCheckpoint(
+    private static (string Generation, long LastVisitId, CollectorAnchor? Anchor) ReadExistingCheckpoint(
         string? collectorsJson,
         string browser,
         string profileId)
@@ -374,7 +381,19 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
                     var lastId = profileNode["last_visit_id"]?.GetValue<long>() ?? 0L;
                     if (!string.IsNullOrWhiteSpace(gen))
                     {
-                        return (gen, lastId);
+                        CollectorAnchor? anchor = null;
+                        if (profileNode["anchor"] is JsonObject saved
+                            && saved["id"] is JsonValue id && id.TryGetValue<long>(out var key) && key == lastId
+                            && saved["raw_time"] is JsonValue raw && raw.TryGetValue<string>(out var time)
+                            && !string.IsNullOrWhiteSpace(time))
+                        {
+                            var hash = saved["fingerprint"] as JsonValue;
+                            var ticks = saved["file_created_ticks"] as JsonValue;
+                            anchor = new(key, time,
+                                hash != null && hash.TryGetValue<string>(out var h) && h?.Length == 64 ? h : null,
+                                ticks != null && ticks.TryGetValue<long>(out var t) ? t : null);
+                        }
+                        return (gen, lastId, anchor);
                     }
                 }
             }
@@ -384,6 +403,6 @@ public sealed class HistorySyncOrchestrator : IHistorySyncOrchestrator, IProfile
             }
         }
 
-        return (Guid.NewGuid().ToString("D"), 0L);
+        return (Guid.NewGuid().ToString("D"), 0L, null);
     }
 }

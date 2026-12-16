@@ -145,6 +145,7 @@ public static class TursoSchema
          deleted_at INTEGER,
          is_recoverable INTEGER NOT NULL DEFAULT 0,
          collector_version TEXT,
+         visit_fingerprint TEXT,
          UNIQUE(device_id,browser,profile_id,database_generation,visit_id)
         )
         """,

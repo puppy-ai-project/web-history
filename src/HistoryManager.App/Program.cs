@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using HistoryManager.App.Services;
@@ -33,9 +34,39 @@ public static partial class Program
         }
     }
 
+    internal static bool TryStartReplacement()
+    {
+        try
+        {
+            if (Environment.ProcessPath is not { } executable) return false;
+            var start = new ProcessStartInfo(executable) { UseShellExecute = false };
+            if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add("--restart-after");
+            start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            using var replacement = Process.Start(start);
+            return replacement is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
+        // Wait before single-instance detection and before launching the debug agent.
+        if (args is ["--restart-after", var parent] && int.TryParse(parent, out var pid) && pid > 0)
+        {
+            try
+            {
+                using var previous = Process.GetProcessById(pid);
+                if (!previous.WaitForExit(30000)) return 1;
+            }
+            catch (ArgumentException) { /* Already exited. */ }
+            args = [];
+        }
 #if DEBUG
         // Debug UI and agent never register or control the installed production service.
         Environment.SetEnvironmentVariable("HM_AGENT_SCOPE", "debug");

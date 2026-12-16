@@ -772,6 +772,11 @@
                   </Border>
 
                   <!-- Loading and empty states -->
+                  <StackPanel IsVisible="{Binding IsMigratingHistory}" Margin="0,16,0,0" Spacing="8">
+                    <TextBlock Text="{Binding HistoryLoadingText}" FontWeight="SemiBold" />
+                    <ProgressBar x:Name="MigrationProgressBar" Value="{Binding MigrationPercent, Mode=OneWay}" Maximum="100"
+                                 Height="6" HorizontalAlignment="Stretch" CornerRadius="3" />
+                  </StackPanel>
                   <controls:ListLoadingSkeleton x:Name="HistoryLoadingSkeleton" Margin="0,18,0,0"
                                                 IsVisible="{Binding IsHistoryLoading}"
                                                 LoadingText="正在加载历史记录…" />
@@ -2562,7 +2567,7 @@
                         <Button Classes="storage-primary"
                                 Command="{Binding TestAndInitializeCommand}"
                                 IsEnabled="{Binding !IsBusy}"
-                                ToolTip.Tip="自动保存连接信息并验证，验证通过后建表、注册本机并切换为当前数据源"
+                                ToolTip.Tip="自动保存连接信息并验证，验证通过后建表、注册本机并切换为当前数据源。切换到其他数据源后软件将自动重启。"
                                 AutomationProperties.Name="切换数据源">
                           <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                             <PathIcon Data="{StaticResource IconSwapHorizontal}" Width="15" Height="15" VerticalAlignment="Center" />
