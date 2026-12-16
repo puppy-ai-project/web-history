@@ -692,6 +692,30 @@ public sealed class MainWindowHeadlessTests
     }
 
     [AvaloniaFact]
+    public void DoubleClickingTitleBarZoomsAndRestoresWithoutFullScreen()
+    {
+        var window = new MainWindow(CreateTestViewModel(PlatformKind.MacOS));
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            var title = window.FindControl<Grid>("TitleBarHost")!;
+            void DoubleClick()
+            {
+                var pointer = new Pointer(1, PointerType.Mouse, true);
+                var press = new PointerPressedEventArgs(title, pointer, window, new Point(320, 20), 0,
+                    new PointerPointProperties(), KeyModifiers.None, 2);
+                title.RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, press));
+            }
+            DoubleClick();
+            Assert.Equal(WindowState.Maximized, window.WindowState);
+            DoubleClick();
+            Assert.Equal(WindowState.Normal, window.WindowState);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void MainWindow_WindowsPlacesControlsOnRight()
     {
         var vm = CreateTestViewModel(PlatformKind.Windows);

@@ -275,6 +275,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        ToggleWindowZoom();
+    }
+
+    private void ToggleWindowZoom()
+    {
+        if (WindowState == WindowState.FullScreen) return;
+        if (_mac != null)
+        {
+            _mac.ToggleZoom(this);
+            return;
+        }
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
@@ -370,7 +381,7 @@ public partial class MainWindow : Window
     private void OnTitleBarDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Visual v && (v is Button || v.FindAncestorOfType<Button>() != null)) return;
-        ToggleMaximizeRestore();
+        ToggleWindowZoom();
     }
 
     private void OnResizePointerPressed(object? sender, PointerPressedEventArgs e)
