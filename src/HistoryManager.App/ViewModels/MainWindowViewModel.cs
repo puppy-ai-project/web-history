@@ -309,7 +309,10 @@ public partial class DeviceItemViewModel : ObservableObject
 public partial class MainWindowViewModel : ObservableObject
 {
     [ObservableProperty] private string _historyLoadingText = "正在加载历史记录…";
-    [ObservableProperty] private int _migrationPercent;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MigrationPercentLabel))]
+    private int _migrationPercent;
+    public string MigrationPercentLabel => $"{MigrationPercent}%";
     [ObservableProperty] private bool _isMigratingHistory;
 
     private async Task InitializeHistoryWithProgressAsync(CancellationToken ct)
@@ -874,6 +877,27 @@ public partial class MainWindowViewModel : ObservableObject
     private double _historySyncPercent;
     [ObservableProperty]
     private bool _historySyncIndeterminate;
+    [ObservableProperty]
+    private string _historySyncBrowser = string.Empty;
+    [ObservableProperty]
+    private string _historySyncStateLabel = string.Empty;
+    [ObservableProperty]
+    private string _historySyncDetailText = string.Empty;
+    [ObservableProperty]
+    private string _historySyncPercentLabel = string.Empty;
+    [ObservableProperty]
+    private bool _isHistorySyncInterrupted;
+
+    private static string FormatBrowserTitle(string? browser) => (browser ?? string.Empty).ToLowerInvariant() switch
+    {
+        "chrome" => "Chrome",
+        "edge" => "Edge",
+        "brave" => "Brave",
+        "firefox" => "Firefox",
+        "safari" => "Safari",
+        var other when !string.IsNullOrWhiteSpace(other) => other,
+        _ => "浏览器"
+    };
 
     private static double? CollectionPercent(CollectionProgressStore.Entry entry)
     {
@@ -893,8 +917,30 @@ public partial class MainWindowViewModel : ObservableObject
             var currentPercent = current is null ? null : CollectionPercent(current);
             HistorySyncPercent = currentPercent ?? 0;
             HistorySyncIndeterminate = !currentPercent.HasValue;
-            HistorySyncProgress = current is null ? string.Empty :
-                $"{(current.State == "syncing" ? "正在同步" : current.State == "interrupted" ? "同步中断，等待重试" : "等待同步")}：{current.Browser} / {current.ProfileId} · 全量同步 · {(currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "正在计算进度")} · 已上传 {current.Uploaded:N0} 条";
+            if (current is null)
+            {
+                HistorySyncBrowser = string.Empty;
+                HistorySyncStateLabel = string.Empty;
+                HistorySyncDetailText = string.Empty;
+                HistorySyncPercentLabel = string.Empty;
+                IsHistorySyncInterrupted = false;
+                HistorySyncProgress = string.Empty;
+            }
+            else
+            {
+                HistorySyncBrowser = current.Browser;
+                IsHistorySyncInterrupted = current.State == "interrupted";
+                HistorySyncStateLabel = current.State switch
+                {
+                    "syncing" => "全量同步中",
+                    "interrupted" => "等待重试",
+                    _ => "等待同步"
+                };
+                HistorySyncDetailText = $"{FormatBrowserTitle(current.Browser)} · {current.ProfileId} · 已上传 {current.Uploaded:N0} 条";
+                HistorySyncPercentLabel = currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "计算中…";
+                HistorySyncProgress =
+                    $"{(current.State == "syncing" ? "正在同步" : current.State == "interrupted" ? "同步中断，等待重试" : "等待同步")}：{current.Browser} / {current.ProfileId} · 全量同步 · {(currentPercent.HasValue ? $"{currentPercent.Value:0}%" : "正在计算进度")} · 已上传 {current.Uploaded:N0} 条";
+            }
             foreach (var item in DiscoveredProfiles)
             {
                 var entry = entries.FirstOrDefault(x => x.Browser.Equals(item.Browser, StringComparison.OrdinalIgnoreCase) && x.ProfileId.Equals(item.ProfileId, StringComparison.OrdinalIgnoreCase));

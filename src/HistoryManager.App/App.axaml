@@ -364,6 +364,36 @@
       <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
     </Style>
 
+    <!-- Modern Pill ProgressBar (History Sync & Migration) -->
+    <Style Selector="ProgressBar.modern-progress">
+      <Setter Property="Height" Value="6" />
+      <Setter Property="MinHeight" Value="6" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground">
+        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+          <GradientStop Offset="0" Color="#2563EB" />
+          <GradientStop Offset="1" Color="#0EA5E9" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="ProgressBar.modern-progress /template/ Border#PART_Indicator">
+      <Setter Property="CornerRadius" Value="999" />
+    </Style>
+    <Style Selector="ProgressBar.modern-progress.on-tint">
+      <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowestBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.modern-progress.warning">
+      <Setter Property="Foreground">
+        <LinearGradientBrush StartPoint="0%,50%" EndPoint="100%,50%">
+          <GradientStop Offset="0" Color="#F59E0B" />
+          <GradientStop Offset="1" Color="#D97706" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+
     <!-- Filter Chip -->
     <Style Selector="Button.chip">
       <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />

@@ -563,10 +563,62 @@
                     </StackPanel>
                   </Grid>
 
-                  <Border IsVisible="{Binding HasHistorySyncProgress}" Background="{DynamicResource SurfaceContainerLowBrush}" CornerRadius="8" Padding="10,8">
-                    <StackPanel Spacing="6">
-                      <TextBlock Text="{Binding HistorySyncProgress}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
-                      <ProgressBar Value="{Binding HistorySyncPercent}" IsIndeterminate="{Binding HistorySyncIndeterminate}" Height="4" HorizontalAlignment="Stretch" />
+                  <Border IsVisible="{Binding HasHistorySyncProgress}"
+                          Background="{DynamicResource SurfaceVariantTintBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                          BorderThickness="1"
+                          CornerRadius="10"
+                          Padding="14,10">
+                    <StackPanel Spacing="8">
+                      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                        <controls:BrowserIcon Grid.Column="0"
+                                              Browser="{Binding HistorySyncBrowser}"
+                                              IconSize="16"
+                                              ShowGlobeFallback="True"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,8,0" />
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource SurfaceContainerLowestBrush}"
+                                BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                                BorderThickness="1"
+                                CornerRadius="999"
+                                Padding="8,2"
+                                Margin="0,0,10,0"
+                                VerticalAlignment="Center">
+                          <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                     Fill="{DynamicResource PrimaryBrush}"
+                                     IsVisible="{Binding !IsHistorySyncInterrupted}" />
+                            <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                     Fill="{DynamicResource WarningBrush}"
+                                     IsVisible="{Binding IsHistorySyncInterrupted}" />
+                            <TextBlock Text="{Binding HistorySyncStateLabel}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnSurfaceBrush}" />
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding HistorySyncDetailText}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding HistorySyncPercentLabel}"
+                                   FontFamily="Menlo, Consolas, monospace"
+                                   FontSize="12"
+                                   FontWeight="Bold"
+                                   Margin="12,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource PrimaryBrush}" />
+                      </Grid>
+                      <ProgressBar Classes="modern-progress on-tint"
+                                   Classes.warning="{Binding IsHistorySyncInterrupted}"
+                                   Value="{Binding HistorySyncPercent}"
+                                   IsIndeterminate="{Binding HistorySyncIndeterminate}"
+                                   HorizontalAlignment="Stretch" />
                     </StackPanel>
                   </Border>
 
@@ -772,11 +824,55 @@
                   </Border>
 
                   <!-- Loading and empty states -->
-                  <StackPanel IsVisible="{Binding IsMigratingHistory}" Margin="0,16,0,0" Spacing="8">
-                    <TextBlock Text="{Binding HistoryLoadingText}" FontWeight="SemiBold" />
-                    <ProgressBar x:Name="MigrationProgressBar" Value="{Binding MigrationPercent, Mode=OneWay}" Maximum="100"
-                                 Height="6" HorizontalAlignment="Stretch" CornerRadius="3" />
-                  </StackPanel>
+                  <Border IsVisible="{Binding IsMigratingHistory}"
+                          Margin="0,16,0,0"
+                          Background="{DynamicResource SurfaceContainerLowestBrush}"
+                          BorderBrush="{DynamicResource OutlineVariantSoftBrush}"
+                          BorderThickness="1"
+                          CornerRadius="12"
+                          Padding="16,14"
+                          BoxShadow="0 2 10 0 #0A0F172A">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Grid.Column="0"
+                                Width="28" Height="28"
+                                CornerRadius="8"
+                                Margin="0,0,10,0"
+                                Background="{DynamicResource SurfaceVariantTintBrush}"
+                                VerticalAlignment="Center">
+                          <PathIcon Data="{StaticResource IconDatabase}"
+                                    Width="14" Height="14"
+                                    Foreground="{DynamicResource PrimaryBrush}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding HistoryLoadingText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource OnSurfaceBrush}" />
+                        <Border Grid.Column="2"
+                                Background="{DynamicResource SurfaceVariantTintBrush}"
+                                CornerRadius="999"
+                                Padding="9,3"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center">
+                          <TextBlock Text="{Binding MigrationPercentLabel}"
+                                     FontFamily="Menlo, Consolas, monospace"
+                                     FontSize="11.5"
+                                     FontWeight="Bold"
+                                     Foreground="{DynamicResource PrimaryBrush}" />
+                        </Border>
+                      </Grid>
+                      <ProgressBar x:Name="MigrationProgressBar"
+                                   Classes="modern-progress"
+                                   Value="{Binding MigrationPercent, Mode=OneWay}"
+                                   Maximum="100"
+                                   HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                  </Border>
                   <controls:ListLoadingSkeleton x:Name="HistoryLoadingSkeleton" Margin="0,18,0,0"
                                                 IsVisible="{Binding IsHistoryLoading}"
                                                 LoadingText="正在加载历史记录…" />
@@ -2797,7 +2893,12 @@
                                 <TextBlock Text="{Binding LastCollectionText}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                                 <StackPanel IsVisible="{Binding HasProgress}" Spacing="4" Margin="0,4,0,0">
                                   <TextBlock Text="{Binding ProgressText}" FontSize="12" Foreground="{DynamicResource SecondaryBrush}" />
-                                  <ProgressBar IsVisible="{Binding IsSyncing}" Value="{Binding ProgressPercent}" IsIndeterminate="{Binding IsProgressIndeterminate}" Height="3" HorizontalAlignment="Stretch" />
+                                  <ProgressBar Classes="modern-progress"
+                                               IsVisible="{Binding IsSyncing}"
+                                               Value="{Binding ProgressPercent}"
+                                               IsIndeterminate="{Binding IsProgressIndeterminate}"
+                                               Height="5" MinHeight="5"
+                                               HorizontalAlignment="Stretch" />
                                 </StackPanel>
                               </StackPanel>
                               <Button Grid.Column="1" Classes="primary" Content="增量采集" Margin="0,0,8,0" VerticalAlignment="Center"
