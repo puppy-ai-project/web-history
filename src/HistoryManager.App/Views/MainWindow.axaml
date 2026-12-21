@@ -1138,7 +1138,7 @@
                                        Margin="0,6,8,0"
                                        VerticalAlignment="Top"
                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2"
+                            <SelectableTextBlock Grid.Column="2"
                                        Text="{Binding Visit.Title}"
                                        FontSize="12.5"
                                        Margin="0,4,0,0"
@@ -1164,7 +1164,7 @@
                                        Margin="0,6,8,0"
                                        VerticalAlignment="Top"
                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2"
+                            <SelectableTextBlock Grid.Column="2"
                                        Text="{Binding Visit.Url}"
                                        FontFamily="Menlo, Consolas, monospace"
                                        FontSize="12"
@@ -1192,7 +1192,7 @@
                                        Margin="0,0,8,0"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2"
+                            <SelectableTextBlock Grid.Column="2"
                                        Text="{Binding Visit.ProfileId}"
                                        FontFamily="Menlo, Consolas, monospace"
                                        FontSize="12"
@@ -1219,7 +1219,7 @@
                                        Margin="0,0,8,0"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2"
+                            <SelectableTextBlock Grid.Column="2"
                                        Text="{Binding Visit.CollectedTimeLabel}"
                                        FontFamily="Menlo, Consolas, monospace"
                                        FontSize="12"
@@ -1240,7 +1240,7 @@
                             </Border>
                             <TextBlock Grid.Column="1" Text="删除时间" FontSize="11" FontWeight="SemiBold"
                                        Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Visit.DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding Visit.DeletedTimeLabel}" FontFamily="Menlo, Consolas, monospace"
                                        FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
                           </Grid>
                         </StackPanel>
@@ -1568,10 +1568,10 @@
                               BorderThickness="0,0,0,1"
                               Padding="14,10,20,12">
                         <StackPanel Spacing="6">
-                          <TextBlock Text="{Binding Visit.Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
-                          <TextBlock Text="{Binding Visit.ProfileId, StringFormat='Profile：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <TextBlock Text="{Binding Visit.CollectedTimeLabel, StringFormat='收集时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                          <TextBlock Text="{Binding Visit.DeletedTimeLabel, StringFormat='删除时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <SelectableTextBlock Text="{Binding Visit.Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
+                          <SelectableTextBlock Text="{Binding Visit.ProfileId, StringFormat='Profile：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <SelectableTextBlock Text="{Binding Visit.CollectedTimeLabel, StringFormat='收集时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                          <SelectableTextBlock Text="{Binding Visit.DeletedTimeLabel, StringFormat='删除时间：{0}'}" FontSize="12" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                         </StackPanel>
                       </Border>
                     </DataTemplate>
@@ -2053,26 +2053,26 @@
                             <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制标题"
                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteTitleCommand}" CommandParameter="{Binding Favorite}" />
                             <TextBlock Grid.Column="1" Text="标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Favorite.CustomTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceBrush}" />
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding Favorite.CustomTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceBrush}" />
                           </Grid>
                           <Grid ColumnDefinitions="32,60,*">
                             <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource SecondaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制原标题"
                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteOriginalTitleCommand}" CommandParameter="{Binding Favorite}" />
                             <TextBlock Grid.Column="1" Text="原标题" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Favorite.OriginalTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding Favorite.OriginalTitle}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                           </Grid>
                           <Grid ColumnDefinitions="32,60,*">
                             <controls:CopyIconButton Grid.Column="0" ButtonClasses="ghost" ButtonSize="26" IconSize="13" IconForeground="{DynamicResource PrimaryBrush}" Margin="0,0,6,0" VerticalAlignment="Top" ToolTipText="复制网址"
                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyFavoriteUrlCommand}" CommandParameter="{Binding Favorite}" />
                             <TextBlock Grid.Column="1" Text="网址" FontSize="11" FontWeight="SemiBold" Margin="0,6,8,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Favorite.Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding Favorite.Url}" FontFamily="Menlo, Consolas, monospace" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryBrush}" />
                           </Grid>
                           <Grid ColumnDefinitions="32,60,*">
                             <Border Grid.Column="0" Width="26" Height="26" Margin="0,0,6,0" VerticalAlignment="Center">
                               <PathIcon Data="{StaticResource IconClock}" Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
                             </Border>
                             <TextBlock Grid.Column="1" Text="访问时间" FontSize="11" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceVariantBrush}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Favorite.VisitedTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding Favorite.VisitedTimeLabel}" FontFamily="Menlo, Consolas, monospace" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnSurfaceBrush}" />
                           </Grid>
                         </StackPanel>
                       </Border>
