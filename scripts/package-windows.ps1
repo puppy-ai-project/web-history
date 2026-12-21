@@ -8,7 +8,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
 $root = Split-Path $PSScriptRoot -Parent
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $stage = Join-Path $output 'publish-win-x64'
-$archive = Join-Path $output "XHistory-$Version-win-x64.zip"
+$archive = Join-Path $output "HistoryManager-$Version-win-x64.zip"
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 if (Test-Path $archive) { Remove-Item -Force $archive }
