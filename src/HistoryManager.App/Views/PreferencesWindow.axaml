@@ -386,19 +386,12 @@
                 <!-- Card 1: Product Identity Card (matching nova-launch) -->
                 <Border Classes="pref-card">
                   <Grid ColumnDefinitions="Auto,*">
-                    <Border Grid.Column="0"
-                            Width="56" Height="56"
-                            CornerRadius="14"
-                            Margin="0,0,16,0"
-                            BoxShadow="0 6 14 -2 #442563EB">
-                      <Border.Background>
-                        <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
-                          <GradientStop Color="#2563EB" Offset="0" />
-                          <GradientStop Color="#38BDF8" Offset="1" />
-                        </LinearGradientBrush>
-                      </Border.Background>
-                      <PathIcon Data="{StaticResource IconHistory}" Width="28" Height="28" Foreground="White" />
-                    </Border>
+                    <Image Grid.Column="0"
+                           Source="/Assets/app-icon.png"
+                           Width="62" Height="62"
+                           Margin="0,0,14,0"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                         <TextBlock Text="{Binding AppDisplayName}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource OnSurfaceBrush}" />
