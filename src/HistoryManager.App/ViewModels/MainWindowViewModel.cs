@@ -384,11 +384,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
 #if DEBUG
-    private string _title = "HistoryManager-Dev — 浏览历史管理器";
-    public string AppDisplayName => "HistoryManager-Dev";
+    private string _title = "XHistory-Dev — 浏览历史管理器";
+    public string AppDisplayName => "XHistory-Dev";
 #else
-    private string _title = "HistoryManager — 浏览历史管理器";
-    public string AppDisplayName => "HistoryManager";
+    private string _title = "XHistory — 浏览历史管理器";
+    public string AppDisplayName => "XHistory";
 #endif
 
     [ObservableProperty]
@@ -2176,7 +2176,7 @@ public partial class MainWindowViewModel : ObservableObject
             .Distinct(StringComparer.OrdinalIgnoreCase));
 
         InaccessibleBrowsersSummary = _windowPlatform.SupportsFullDiskAccessGuide
-            ? $"无法读取 {browserNames} 的历史记录。请打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，找到 HistoryManager.app 开启开关（若未列出请点左下角「+」添加）。"
+            ? $"无法读取 {browserNames} 的历史记录。请打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」，找到 XHistory.app 开启开关（若未列出请点左下角「+」添加）。"
             : $"无法读取 {browserNames} 的历史记录，请检查浏览器数据目录的读取权限。";
         HasInaccessibleProfiles = true;
     }

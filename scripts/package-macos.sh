@@ -17,7 +17,7 @@ case "${ARCH}" in arm64|x64) ;; *) echo "Unsupported macOS architecture: ${ARCH}
 if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Invalid version" >&2; exit 2; fi
 RID="osx-${ARCH}"
 
-APP_NAME="HistoryManager"
+APP_NAME="XHistory"
 BUNDLE_ID="${HISTORY_MANAGER_BUNDLE_ID:-com.withqq.web-history}"
 SIGNING_IDENTITY="${HISTORY_MANAGER_SIGNING_IDENTITY:--}"
 if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 && ( -z "${SIGNING_IDENTITY}" || "${SIGNING_IDENTITY}" == "-" ) ]]; then
@@ -86,7 +86,7 @@ if [ "${SWIFT_ARCH}" = "x64" ]; then SWIFT_ARCH="x86_64"; fi
 swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-login-starter.swift" -o "${APP_BUNDLE}/Contents/MacOS/HistoryManager.LoginStarter"
 swiftc -O -target "${SWIFT_ARCH}-apple-macosx13.0" "${SCRIPT_DIR}/macos-entry.swift" -o "${APP_BUNDLE}/Contents/MacOS/HistoryManager.Entry"
 
-AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/${APP_NAME}.app"
+AGENT_BUNDLE="${APP_BUNDLE}/Contents/Helpers/HistoryManager.app"
 mkdir -p "${AGENT_BUNDLE}/Contents/MacOS" "${AGENT_BUNDLE}/Contents/Resources"
 cp -R "${AGENT_PUBLISH_DIR}/"* "${AGENT_BUNDLE}/Contents/MacOS/"
 chmod +x "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Agent"
