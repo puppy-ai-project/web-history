@@ -208,6 +208,16 @@ public static class HeadlessSyncAgentHost
             new System.Threading.Channels.BoundedChannelOptions(1) { FullMode = System.Threading.Channels.BoundedChannelFullMode.DropWrite });
         _ = Task.Run(() => ListenForControlCommandsAsync(pipeName, collector, preferences, progressStore, preferenceGate, storageSwitchState, storageReloadSignal, cts), cts.Token);
 
+        // 收到退出信号后，若优雅停机（AppKit 主循环或采集器释放）超过 5 秒仍未结束，强制退出以释放单实例互斥锁，防止僵尸进程阻塞升级与重启
+        using var shutdownWatchdog = cts.Token.Register(() =>
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                Environment.Exit(0);
+            });
+        });
+
         var useMacAppKitHost = OperatingSystem.IsMacOS() &&
                                Environment.ProcessPath is { Length: > 0 } procPath &&
                                procPath.Contains(".app/Contents/", StringComparison.Ordinal);
@@ -237,8 +247,18 @@ public static class HeadlessSyncAgentHost
             });
 
             using var stopReg = cts.Token.Register(MacBackgroundAppHost.Stop);
-            MacBackgroundAppHost.Run();
-            loopTask.GetAwaiter().GetResult();
+            if (!cts.IsCancellationRequested)
+            {
+                MacBackgroundAppHost.Run(cts.Token);
+            }
+            try
+            {
+                loopTask.Wait(TimeSpan.FromSeconds(4));
+            }
+            catch (AggregateException)
+            {
+                // Best-effort wait during shutdown
+            }
             return exitCode;
         }
 
@@ -309,18 +329,21 @@ public static class HeadlessSyncAgentHost
             nint data1,
             nint data2);
 
-        public static void Run()
+        public static void Run(CancellationToken ct = default)
         {
             try
             {
+                if (ct.IsCancellationRequested) return;
                 if (!NativeLibrary.TryLoad(AppKitLib, out _)) return;
                 var nsAppCls = objc_getClass("NSApplication");
                 if (nsAppCls == IntPtr.Zero) return;
                 var app = objc_msgSend_IntPtr(nsAppCls, sel_registerName("sharedApplication"));
                 if (app == IntPtr.Zero) return;
                 _nsApp = app;
+                if (ct.IsCancellationRequested) return;
                 // NSApplicationActivationPolicyAccessory (1): background helper, no Dock icon.
                 objc_msgSend_Bool_Int64(app, sel_registerName("setActivationPolicy:"), 1);
+                if (ct.IsCancellationRequested) return;
                 objc_msgSend_Void(app, sel_registerName("run"));
             }
             catch
@@ -489,7 +512,14 @@ public static class HeadlessSyncAgentHost
                 {
                     if (started)
                     {
-                        await backgroundCollector.StopAsync().ConfigureAwait(false);
+                        try
+        {
+            await backgroundCollector.StopAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("Background collector did not stop within 3s; proceeding with agent shutdown.");
+        }
                         started = false;
                         activeTargetKey = null;
                     }
@@ -504,7 +534,14 @@ public static class HeadlessSyncAgentHost
                     if (started && (!isConfigured || !string.Equals(activeTargetKey, currentTargetKey, StringComparison.Ordinal)))
                     {
                         logger.LogInformation("Storage target changed ({Old} -> {New}); restarting collector for new target.", activeTargetKey, currentTargetKey);
-                        await backgroundCollector.StopAsync().ConfigureAwait(false);
+                        try
+        {
+            await backgroundCollector.StopAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("Background collector did not stop within 3s; proceeding with agent shutdown.");
+        }
                         started = false;
                         activeTargetKey = null;
                         try { failures.Clear(); } catch { /* ignore */ }
@@ -562,7 +599,14 @@ public static class HeadlessSyncAgentHost
             }
         }
 
-        await backgroundCollector.StopAsync().ConfigureAwait(false);
+        try
+        {
+            await backgroundCollector.StopAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("Background collector did not stop within 3s; proceeding with agent shutdown.");
+        }
     }
 
     private static async Task ListenForControlCommandsAsync(
