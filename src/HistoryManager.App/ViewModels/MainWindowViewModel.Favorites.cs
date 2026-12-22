@@ -124,8 +124,8 @@ public partial class FavoriteItemViewModel : ObservableObject
         VisitId = item.VisitId;
         _groupId = item.GroupId;
         _groupName = groupName;
-        _customTitle = item.CustomTitle;
-        OriginalTitle = item.OriginalTitle ?? item.CustomTitle;
+        _customTitle = BrowserTitle.Clean(item.CustomTitle);
+        OriginalTitle = BrowserTitle.Clean(item.OriginalTitle) ?? _customTitle;
         Url = item.Url;
         Domain = item.Domain?.Trim() ?? string.Empty;
         HasDomain = !string.IsNullOrEmpty(Domain);
@@ -886,7 +886,7 @@ public partial class MainWindowViewModel
 
             if (_favoriteModalEditingItem is not null)
             {
-                _favoriteModalEditingItem.CustomTitle = saved.CustomTitle;
+                _favoriteModalEditingItem.CustomTitle = BrowserTitle.Clean(saved.CustomTitle);
                 _favoriteModalEditingItem.GroupId = saved.GroupId;
                 _favoriteModalEditingItem.GroupName = groupName;
             }

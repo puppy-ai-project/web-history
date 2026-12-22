@@ -178,7 +178,7 @@ public sealed class SafariHistoryCollector : IHistoryCollector, IHistoryCollecti
                     RawVisitTime: rawStr,
                     VisitedAtUtcUs: TimestampConverter.FromSafariSeconds(rawSeconds),
                     Url: url,
-                    Title: title,
+                    Title: BrowserTitle.Clean(title),
                     Domain: QuerySanitizer.ExtractDomain(url),
                     DurationUs: null,
                     SourceType: VisitSourceType.Local,

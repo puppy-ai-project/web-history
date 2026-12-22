@@ -7,6 +7,18 @@ namespace HistoryManager.Tests;
 public sealed class CoreRulesTests
 {
     [Fact]
+    public void BrowserTitleRemovesHiddenEdgesButPreservesInteriorJoiners()
+    {
+        const string prefix = "\u2063\u200b\ufeff\u202c\u2063\u200b\u2064\ufeff\u2064\u200d\ufeff\u200b\u200d\u2062\u2061\u2063\u200b\u200b\u202c\u2063\u2061\u200b\ufeff\u2062\u200c\u202c\u2064\u2064\u2064\u200c\u2063\u200b\u200d\u2063\ufeff\u2061\u2064\u200c\u200b\u2062\u2064\u200d\u2061\u2063\u200c\u200d\u200c\u2061\u2063";
+        const string title = "软研生产发布计划2026 - 飞书云文档";
+        Assert.Equal(title, BrowserTitle.Clean(prefix + title));
+        const string joined = "👩\u200D💻 می\u200Cروم";
+        Assert.Equal(joined, BrowserTitle.Clean("\uFEFF" + joined + "\u200B"));
+        Assert.Equal("", BrowserTitle.Clean(prefix));
+        Assert.Null(BrowserTitle.Clean(null));
+    }
+
+    [Fact]
     public void VisitIdGenerator_IsDeterministic_AndAvoidsDelimiterCollision()
     {
         var id1 = VisitIdGenerator.Generate("dev-1", "chrome", "Profile 1", "gen-a", 42);

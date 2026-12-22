@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
@@ -39,7 +40,8 @@ public sealed record UpdateStateSnapshot(
     string? AssetFileName = null,
     UpdateProgressSnapshot? Progress = null,
     string? DownloadedFilePath = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? ExpectedSha256 = null);
 
 public interface IAppUpdateService
 {
@@ -249,9 +251,22 @@ public sealed partial class AppUpdateService : IAppUpdateService
             }
 
             var (downloadUrl, assetName) = SelectBestAsset(release, htmlUri);
+            string? expected = null;
+            if (OperatingSystem.IsMacOS() && assetName != null)
+            {
+                var sums = release.Assets?.SingleOrDefault(a => a.Name == "SHA256SUMS.txt");
+                if (!Uri.TryCreate(sums?.BrowserDownloadUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https")
+                    throw new InvalidDataException("缺少安装包校验文件。");
+                var manifest = await _httpClient.GetStringAsync(uri, reqCts.Token);
+                expected = manifest.Split('\n').Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                    .SingleOrDefault(parts => parts.Length == 2 && parts[1] == assetName)?[0];
+                if (expected is not { Length: 64 } || !expected.All(Uri.IsHexDigit))
+                    throw new InvalidDataException("缺少当前架构安装包的 SHA-256 校验值。");
+            }
             SetState(new UpdateStateSnapshot(
                 AppUpdateStatus.Available,
                 CurrentVersion,
+                ExpectedSha256: expected,
                 LatestVersion: latestVersion,
                 DownloadUrl: downloadUrl,
                 ReleasePageUrl: htmlUri,
@@ -360,10 +375,12 @@ public sealed partial class AppUpdateService : IAppUpdateService
                 }
             }
 
+            if (OperatingSystem.IsMacOS()) await VerifyPackageAsync(partPath, state.ExpectedSha256, dlToken);
             File.Move(partPath, destPath, overwrite: true);
             SetState(new UpdateStateSnapshot(
                 AppUpdateStatus.Downloaded,
                 CurrentVersion,
+                ExpectedSha256: state.ExpectedSha256,
                 LatestVersion: version,
                 DownloadUrl: downloadUrl,
                 ReleasePageUrl: state.ReleasePageUrl,
@@ -376,6 +393,7 @@ public sealed partial class AppUpdateService : IAppUpdateService
             SetState(new UpdateStateSnapshot(
                 AppUpdateStatus.Available,
                 CurrentVersion,
+                ExpectedSha256: state.ExpectedSha256,
                 LatestVersion: version,
                 DownloadUrl: downloadUrl,
                 ReleasePageUrl: state.ReleasePageUrl,
@@ -387,6 +405,7 @@ public sealed partial class AppUpdateService : IAppUpdateService
             SetState(new UpdateStateSnapshot(
                 AppUpdateStatus.Failed,
                 CurrentVersion,
+                ExpectedSha256: state.ExpectedSha256,
                 LatestVersion: version,
                 DownloadUrl: downloadUrl,
                 ReleasePageUrl: state.ReleasePageUrl,
@@ -443,23 +462,16 @@ public sealed partial class AppUpdateService : IAppUpdateService
         {
             if (OperatingSystem.IsMacOS())
             {
-                var stageDir = Path.Combine(_updatesDir, $"stage-{Guid.NewGuid():N}");
-                var extractedApp = await Task.Run(() => ExtractMacAppBundle(archivePath, stageDir), ct);
-                var currentAppBundle = FindRunningMacAppBundle();
-
-                if (currentAppBundle is null)
+                if (!archivePath.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("需要 macOS PKG 安装包。");
+                await VerifyPackageAsync(archivePath, state.ExpectedSha256, ct);
+                using var opener = Process.Start(new ProcessStartInfo("/usr/bin/open")
                 {
-                    // Running via `dotnet HistoryManager.App.dll` in dev mode (not inside a .app bundle)
-                    SetState(state with
-                    {
-                        Status = AppUpdateStatus.Downloaded,
-                        DownloadedFilePath = extractedApp,
-                        ErrorMessage = "已解压新版 .app（当前为开发模式运行，打包为 .app 后点击「重启安装」将自动替换并重启）。"
-                    });
-                    return;
-                }
-
-                LaunchMacReplaceAndRelaunch(extractedApp, currentAppBundle, stageDir, Environment.ProcessId);
+                    UseShellExecute = false,
+                    ArgumentList = { "-b", "com.apple.installer", archivePath }
+                }) ?? throw new InvalidOperationException("无法启动系统安装程序。");
+                await opener.WaitForExitAsync(ct);
+                if (opener.ExitCode != 0) throw new InvalidOperationException("系统安装程序未能打开安装包。");
                 requestApplicationExit();
                 return;
             }
@@ -510,131 +522,12 @@ public sealed partial class AppUpdateService : IAppUpdateService
         }
     }
 
-    private static string ExtractMacAppBundle(string zipPath, string stageDir)
+    private static async Task VerifyPackageAsync(string path, string? expected, CancellationToken ct)
     {
-        Directory.CreateDirectory(stageDir);
-        using var proc = Process.Start(new ProcessStartInfo
-        {
-            FileName = "/usr/bin/ditto",
-            ArgumentList = { "-xk", zipPath, stageDir },
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        }) ?? throw new InvalidOperationException("无法启动 /usr/bin/ditto 解压安装包。");
-
-        proc.WaitForExit(60_000);
-        if (proc.ExitCode != 0)
-            throw new InvalidOperationException($"解压安装包失败（退出码 {proc.ExitCode}）。");
-
-        return FindMacAppBundleInDirectory(stageDir)
-            ?? throw new InvalidOperationException("压缩包内未找到有效的 .app 应用程序。");
-    }
-
-    private static string? FindMacAppBundleInDirectory(string dir)
-    {
-        foreach (var entry in Directory.EnumerateDirectories(dir))
-        {
-            var name = Path.GetFileName(entry);
-            if (name == "__MACOSX") continue;
-            if (IsValidMacAppBundle(entry)) return entry;
-        }
-
-        foreach (var entry in Directory.EnumerateDirectories(dir))
-        {
-            var name = Path.GetFileName(entry);
-            if (name == "__MACOSX") continue;
-            foreach (var nested in Directory.EnumerateDirectories(entry))
-            {
-                if (IsValidMacAppBundle(nested)) return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsValidMacAppBundle(string path)
-        => path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) &&
-           File.Exists(Path.Combine(path, "Contents", "Info.plist"));
-
-    private static string? FindRunningMacAppBundle()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        string? outer = null;
-        while (dir is not null)
-        {
-            if (IsValidMacAppBundle(dir.FullName))
-                outer = dir.FullName;
-            dir = dir.Parent;
-        }
-        return outer;
-    }
-
-    private static void LaunchMacReplaceAndRelaunch(string extractedApp, string targetApp, string cleanupDir, int currentPid)
-    {
-        const string script = """
-            PID="$1"
-            NEW_APP="$2"
-            TARGET_APP="$3"
-            CLEANUP_DIR="$4"
-            i=0
-            while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 100 ]; do
-                sleep 0.1
-                i=$((i + 1))
-            done
-            if kill -0 "$PID" 2>/dev/null; then exit 1; fi
-
-            # Stage on the destination volume while the current collector is still running.
-            WORK=$(mktemp -d "${TARGET_APP}.update.XXXXXXXX") || exit 1
-            NEXT="$WORK/HistoryManager.app"
-            BACKUP="$WORK/previous"
-            HELPER="Contents/Helpers/HistoryManager.app"
-            AGENT="$HELPER/Contents/MacOS/HistoryManager.Agent"
-            start_agent() {
-                /usr/bin/open -n -g -j "$TARGET_APP/$HELPER" --args --sync-agent --wait-for-owner
-            }
-            discard_stage() {
-                rm -rf "$WORK"
-                /usr/bin/open -n "$TARGET_APP"
-                exit 1
-            }
-            [ -d "$TARGET_APP" ] || discard_stage
-            /usr/bin/ditto "$NEW_APP" "$NEXT" || discard_stage
-            xattr -dr com.apple.quarantine "$NEXT" 2>/dev/null || true
-            /usr/bin/codesign --verify --deep --strict "$NEXT" || discard_stage
-            [ -x "$NEXT/$AGENT" ] || discard_stage
-            "$NEXT/$AGENT" --stop-agent || { start_agent; discard_stage; }
-            mv "$TARGET_APP" "$BACKUP" || { start_agent; discard_stage; }
-            if mv "$NEXT" "$TARGET_APP"; then
-                if start_agent && "$TARGET_APP/$AGENT" --wait-for-agent; then
-                    rm -rf "$WORK" "$CLEANUP_DIR"
-                    /usr/bin/open -n "$TARGET_APP"
-                    exit $?
-                fi
-                # Never restore files underneath a live owner. Keep the backup if
-                # shutdown cannot be confirmed and let the UI reconcile the agent.
-                "$TARGET_APP/$AGENT" --stop-agent || { /usr/bin/open -n "$TARGET_APP"; exit 1; }
-                mv "$TARGET_APP" "$NEXT" || { start_agent; exit 1; }
-            fi
-            mv "$BACKUP" "$TARGET_APP" || exit 1
-            start_agent
-            discard_stage
-            """;
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "/bin/sh",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        psi.ArgumentList.Add("-c");
-        psi.ArgumentList.Add(script);
-        psi.ArgumentList.Add("hm-updater");
-        psi.ArgumentList.Add(currentPid.ToString());
-        psi.ArgumentList.Add(extractedApp);
-        psi.ArgumentList.Add(targetApp);
-        psi.ArgumentList.Add(cleanupDir);
-        Process.Start(psi);
+        await using var file = File.OpenRead(path);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, ct));
+        if (!string.Equals(hash, expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("安装包 SHA-256 校验失败，请重新下载。");
     }
 
     private static void LaunchWindowsReplaceAndRelaunch(string stageDir, string targetDir, string exePath, int currentPid)
@@ -658,11 +551,15 @@ public sealed partial class AppUpdateService : IAppUpdateService
         if (assets.Count == 0)
             return (fallbackHtmlUrl, null);
 
-        string[] preferredTokens = OperatingSystem.IsMacOS()
-            ? (RuntimeInformation.ProcessArchitecture == Architecture.Arm64
-                ? ["mac-arm64", "osx-arm64", "arm64"]
-                : ["mac-x64", "osx-x64", "x64"])
-            : ["win-x64", "windows", "x64"];
+        if (OperatingSystem.IsMacOS())
+        {
+            var arch = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+            var name = $"HistoryManager-{release.TagName!.TrimStart('v', 'V')}-mac-{arch}.pkg";
+            var pkg = assets.SingleOrDefault(a => a.Name == name);
+            return pkg is null ? (fallbackHtmlUrl, null) : (new Uri(pkg.BrowserDownloadUrl!), name);
+        }
+
+        string[] preferredTokens = ["win-x64", "windows", "x64"];
 
         var archives = assets.Where(a =>
             a.Name!.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||

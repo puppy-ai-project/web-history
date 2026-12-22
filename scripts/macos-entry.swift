@@ -54,7 +54,7 @@ final class EntryDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func launch(background: Bool, attempt: Int) {
-        let name = background ? "HistoryManager.app" : "HistoryManager.UI.app"
+        let name = background ? "HistoryManager.app" : "UI/HistoryManager.app"
         let target = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/\(name)")
         guard FileManager.default.fileExists(atPath: target.path) else {
             NSLog("HistoryManager component is missing: %@", name)

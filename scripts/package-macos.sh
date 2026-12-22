@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build & package HistoryManager for macOS (.app bundle + .zip archive)
+# Build & package HistoryManager for macOS (.app bundle + .pkg installer)
 # Usage:
 #   ./scripts/package-macos.sh [arm64|x64] [version]
 # Example:
@@ -28,12 +28,12 @@ OUTPUT_DIR="${HISTORY_MANAGER_OUTPUT_DIR:-${ROOT_DIR}/dist}"
 PUBLISH_DIR="${OUTPUT_DIR}/publish-${RID}"
 AGENT_PUBLISH_DIR="${OUTPUT_DIR}/publish-agent-${RID}"
 APP_BUNDLE="${OUTPUT_DIR}/${APP_NAME}.app"
-ZIP_OUT="${OUTPUT_DIR}/${APP_NAME}-${VERSION}-mac-${ARCH}.zip"
+PKG_OUT="${OUTPUT_DIR}/${APP_NAME}-${VERSION}-mac-${ARCH}.pkg"
 ICON_SRC="${ROOT_DIR}/src/HistoryManager.App/Assets/app-icon.png"
 
 echo "==> Packaging ${APP_NAME} v${VERSION} (${RID})"
 
-rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}" "${APP_BUNDLE}" "${ZIP_OUT}"
+rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}" "${APP_BUNDLE}" "${PKG_OUT}"
 mkdir -p "${OUTPUT_DIR}"
 
 echo "==> Running dotnet publish (${RID}, self-contained)"
@@ -60,7 +60,7 @@ mkdir -p "${APP_BUNDLE}/Contents/MacOS"
 mkdir -p "${APP_BUNDLE}/Contents/Resources"
 mkdir -p "${APP_BUNDLE}/Contents/Library/LaunchAgents"
 
-UI_BUNDLE="${APP_BUNDLE}/Contents/Helpers/HistoryManager.UI.app"
+UI_BUNDLE="${APP_BUNDLE}/Contents/Helpers/UI/${APP_NAME}.app"
 mkdir -p "${UI_BUNDLE}/Contents/MacOS" "${UI_BUNDLE}/Contents/Resources"
 cp -R "${PUBLISH_DIR}/"* "${UI_BUNDLE}/Contents/MacOS/"
 chmod +x "${UI_BUNDLE}/Contents/MacOS/HistoryManager.App"
@@ -193,7 +193,10 @@ CODESIGN_ARGS=(--force --deep --sign "${SIGNING_IDENTITY}")
 if [[ -n "${HISTORY_MANAGER_KEYCHAIN:-}" ]]; then
   CODESIGN_ARGS+=(--keychain "${HISTORY_MANAGER_KEYCHAIN}")
 fi
+# The UI is one directory below Helpers. Sign it explicitly before sealing the outer bundle.
+codesign "${CODESIGN_ARGS[@]}" "${UI_BUNDLE}"
 codesign "${CODESIGN_ARGS[@]}" "${APP_BUNDLE}"
+codesign --verify --deep --strict "${UI_BUNDLE}"
 codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
 if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 ]]; then
   for signed_app in "${APP_BUNDLE}" "${AGENT_BUNDLE}" "${UI_BUNDLE}" "${AGENT_BUNDLE}/Contents/MacOS/HistoryManager.Agent"; do
@@ -205,12 +208,30 @@ if [[ "${HISTORY_MANAGER_REQUIRE_SIGNING:-0}" == 1 ]]; then
   done
 fi
 
-echo "==> Creating release archive ${ZIP_OUT}"
-ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_OUT}"
+echo "==> Creating macOS installer ${PKG_OUT}"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/root"
+ditto "$APP_BUNDLE" "$STAGE/root/$APP_NAME.app"
+# Never relocate to another copy in Downloads, or merge obsolete nested helpers.
+cat > "$STAGE/components.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><array><dict>
+  <key>RootRelativeBundlePath</key><string>${APP_NAME}.app</string>
+  <key>BundleIsRelocatable</key><false/>
+  <key>BundleIsVersionChecked</key><true/>
+  <key>BundleHasStrictIdentifier</key><true/>
+  <key>BundleOverwriteAction</key><string>upgrade</string>
+</dict></array></plist>
+EOF
+pkgbuild --root "$STAGE/root" --install-location /Applications \
+  --identifier "$BUNDLE_ID.pkg" --version "$VERSION" \
+  --component-plist "$STAGE/components.plist" --scripts "$SCRIPT_DIR/macos-pkg" \
+  "$PKG_OUT"
 
 rm -rf "${PUBLISH_DIR}" "${AGENT_PUBLISH_DIR}"
 
 echo "==> Done!"
 echo "    App Bundle: ${APP_BUNDLE}"
-echo "    Zip Output: ${ZIP_OUT}"
-ls -lh "${ZIP_OUT}"
+echo "    Pkg Output: ${PKG_OUT}"
+ls -lh "${PKG_OUT}"

@@ -153,7 +153,7 @@ public sealed class ChromiumHistoryCollector : IHistoryCollector, IHistoryCollec
                     RawVisitTime: rawTimeStr,
                     VisitedAtUtcUs: visitedAtUtcUs,
                     Url: url,
-                    Title: title,
+                    Title: BrowserTitle.Clean(title),
                     Domain: QuerySanitizer.ExtractDomain(url),
                     DurationUs: durationUs,
                     SourceType: sourceType,

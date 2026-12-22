@@ -120,6 +120,9 @@ public sealed class ChromiumCollectorTests
 
             var local = result.LocalVisits[0];
             Assert.Equal(1, local.VisitId);
+            Assert.Equal("Local Page", local.Title);
+            var legacy = local with { Title = "\u200B\u2063旧标题\uFEFF" };
+            Assert.Equal("旧标题", new HistoryManager.App.ViewModels.VisitItemViewModel(legacy, "test").Title);
             Assert.Equal("https://example.com/local", local.Url);
             Assert.Equal("example.com", local.Domain);
             Assert.Equal(VisitSourceType.Local, local.SourceType);
@@ -179,7 +182,7 @@ public sealed class ChromiumCollectorTests
             CREATE TABLE visit_source (id INTEGER PRIMARY KEY, source INTEGER NOT NULL);
 
             INSERT INTO urls (id, url, title) VALUES
-                (10, 'https://example.com/local', 'Local Page'),
+                (10, 'https://example.com/local', char(8203,8291) || 'Local Page' || char(65279)),
                 (11, 'https://example.com/synced', 'Synced Page'),
                 (12, 'https://example.com/unknown', 'Unknown Page');
 

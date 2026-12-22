@@ -57,8 +57,8 @@ jobs:
           name: macos-packages
           if-no-files-found: error
           path: |
-            dist/HistoryManager-${{ needs.version.outputs.version }}-mac-arm64.zip
-            dist/HistoryManager-${{ needs.version.outputs.version }}-mac-x64.zip
+            dist/HistoryManager-${{ needs.version.outputs.version }}-mac-arm64.pkg
+            dist/HistoryManager-${{ needs.version.outputs.version }}-mac-x64.pkg
 
   publish:
     needs: [version, macos]
@@ -78,9 +78,9 @@ jobs:
           set -euo pipefail
           cd release-assets
           for platform in mac-arm64 mac-x64; do
-            test -s "HistoryManager-${RELEASE_VERSION}-${platform}.zip"
+            test -s "HistoryManager-${RELEASE_VERSION}-${platform}.pkg"
           done
-          sha256sum "HistoryManager-${RELEASE_VERSION}-mac-arm64.zip" "HistoryManager-${RELEASE_VERSION}-mac-x64.zip" > SHA256SUMS.txt
+          sha256sum "HistoryManager-${RELEASE_VERSION}-mac-arm64.pkg" "HistoryManager-${RELEASE_VERSION}-mac-x64.pkg" > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
@@ -89,6 +89,6 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            release-assets/HistoryManager-${{ needs.version.outputs.version }}-mac-arm64.zip
-            release-assets/HistoryManager-${{ needs.version.outputs.version }}-mac-x64.zip
+            release-assets/HistoryManager-${{ needs.version.outputs.version }}-mac-arm64.pkg
+            release-assets/HistoryManager-${{ needs.version.outputs.version }}-mac-x64.pkg
             release-assets/SHA256SUMS.txt

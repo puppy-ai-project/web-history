@@ -27,6 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 tests/mac_update_smoke.py
           ./scripts/package-macos.sh arm64 0.0.0
           ./scripts/package-macos.sh x64 0.0.0
       - name: Package Windows x64

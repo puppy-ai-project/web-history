@@ -204,7 +204,7 @@ public sealed class FirefoxHistoryCollector : IHistoryCollector, IHistoryCollect
                     RawVisitTime: rawStr,
                     VisitedAtUtcUs: TimestampConverter.FromFirefoxMicroseconds(rawVisitDate),
                     Url: url,
-                    Title: title,
+                    Title: BrowserTitle.Clean(title),
                     Domain: QuerySanitizer.ExtractDomain(url),
                     DurationUs: null,
                     SourceType: VisitSourceType.Local,

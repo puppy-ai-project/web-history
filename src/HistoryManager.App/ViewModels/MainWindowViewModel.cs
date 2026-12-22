@@ -123,7 +123,8 @@ public partial class VisitItemViewModel : ObservableObject
     public VisitItemViewModel(Visit visit, string deviceName)
     {
         Id = visit.Id;
-        Title = string.IsNullOrWhiteSpace(visit.Title) ? (visit.Url ?? "(无标题)") : visit.Title;
+        var title = BrowserTitle.Clean(visit.Title);
+        Title = string.IsNullOrWhiteSpace(title) ? (visit.Url ?? "(无标题)") : title;
         Url = visit.Url ?? string.Empty;
         Domain = visit.Domain?.Trim() ?? string.Empty;
         HasDomain = !string.IsNullOrEmpty(Domain);
@@ -2490,10 +2491,12 @@ public partial class MainWindowViewModel : ObservableObject
             case AppUpdateStatus.Downloaded:
                 UpdateStatusText = !string.IsNullOrWhiteSpace(snap.ErrorMessage)
                     ? snap.ErrorMessage
-                    : $"v{snap.LatestVersion} 已下载完成，点击「重启安装」完成更新。";
+                    : OperatingSystem.IsMacOS()
+                        ? $"v{snap.LatestVersion} 已下载。点击「重启安装」后应用将退出，请按系统安装向导完成更新。"
+                        : $"v{snap.LatestVersion} 已下载完成，点击「重启安装」完成更新。";
                 break;
             case AppUpdateStatus.Installing:
-                UpdateStatusText = $"正在解压并准备重启安装 v{snap.LatestVersion}…";
+                UpdateStatusText = OperatingSystem.IsMacOS() ? "正在校验并打开系统安装程序…" : $"正在解压并准备重启安装 v{snap.LatestVersion}…";
                 break;
             case AppUpdateStatus.Failed:
                 UpdateStatusText = snap.ErrorMessage ?? "检查更新失败，请稍后重试。";

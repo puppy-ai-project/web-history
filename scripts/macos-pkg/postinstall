@@ -1,0 +1,21 @@
+#!/bin/bash
+# Installer runs as root. Start HistoryManager only in the console user's GUI session.
+set -eu
+[[ "$3" == / ]] || exit 0
+uid=$(/usr/bin/stat -f %u /dev/console)
+[[ "$uid" -ge 501 && "$uid" -ne 65534 ]] || exit 0
+app=/Applications/HistoryManager.app
+helper="$app/Contents/Helpers/HistoryManager.app"
+agent="$helper/Contents/MacOS/HistoryManager.Agent"
+as_user() {
+  /bin/launchctl asuser "$uid" /usr/bin/sudo -H -u "#$uid" -- "$@"
+}
+# Only restart the worker once the new payload has been installed.
+as_user "$agent" --stop-agent || echo "Previous collector still shutting down" >&2
+as_user /usr/bin/open -n -g -j "$helper" --args --sync-agent --wait-for-owner
+as_user "$agent" --wait-for-agent || echo "Collector readiness check timed out" >&2
+# In-app updates are downloaded to this directory. Manual installs stay in the background.
+case "$1" in
+  */Library/Caches/HistoryManager/Updates/HistoryManager-*-mac-*.pkg)
+    as_user /usr/bin/open "$app" ;;
+esac
